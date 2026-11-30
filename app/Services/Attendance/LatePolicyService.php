@@ -206,6 +206,32 @@ class LatePolicyService
     }
 
     /**
+     * Pure, side-effect-free: days whose pay the Late Arrival / Early Leaving
+     * attendance action already lowered (half day / absent with "Deduct from
+     * payroll" on) — Y-m-d => day fraction taken off the payable days. The
+     * dynamic payroll (PayrollDaysService) pays these days at their lowered
+     * fraction, so LateEarlyDeductionCalculator charges only what its own rule
+     * asks for beyond this — one late day is never cut twice.
+     *
+     * @return array<string, float>
+     */
+    public function chargedDowngrades(int $userId, int $tenantId, string $yearMonth): array
+    {
+        $policy = $this->policies->forUserMonth($tenantId, $userId, $yearMonth);
+        $charged = [];
+
+        foreach ($this->outcomes($this->monthRows($tenantId, $userId, $yearMonth), $policy) as $o) {
+            $cut = $o['base_fraction'] - $o['paid_fraction'];
+            if ($cut > 0) {
+                $date = substr((string) $o['row']->date, 0, 10);
+                $charged[$date] = max($charged[$date] ?? 0.0, $cut);
+            }
+        }
+
+        return $charged;
+    }
+
+    /**
      * Each row's effective status after the monthly late / early allowances —
      * shared by applyRows() (writes it) and unpaidDowngrades() (read-only).
      * `paid_fraction` is what payroll pays for the day: the base fraction,
@@ -215,7 +241,7 @@ class LatePolicyService
      * even though the late rule is the one that set its status.
      *
      * @param  \Illuminate\Support\Collection  $rows
-     * @return list<array{row:object, policy:AttendancePolicySnapshot, effective:string, fraction:float, paid_fraction:float, note:?string}>
+     * @return list<array{row:object, policy:AttendancePolicySnapshot, effective:string, fraction:float, paid_fraction:float, base_fraction:float, note:?string}>
      */
     private function outcomes($rows, AttendancePolicySnapshot $policy): array
     {
@@ -275,7 +301,7 @@ class LatePolicyService
 
             $out[] = [
                 'row' => $row, 'policy' => $policy, 'effective' => $effective, 'fraction' => $fraction,
-                'paid_fraction' => $paid, 'note' => $note,
+                'paid_fraction' => $paid, 'base_fraction' => (float) $c['fraction'], 'note' => $note,
             ];
         }
 

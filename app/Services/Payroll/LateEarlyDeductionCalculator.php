@@ -41,7 +41,16 @@ class LateEarlyDeductionCalculator
      *     total_deduction_amount: float,
      * }
      */
-    public function calculate(User $employee, int $tenantId, string $yearMonth): array
+    /**
+     * $payableDaysAlreadyCut: the caller's payable days already lost the
+     * fraction the half-day / absent attendance action took (dynamic engine,
+     * via PayrollDaysService). Then each excess day is charged only what its
+     * deduction rule asks for BEYOND that cut — a half-day rule on a day marked
+     * half day charges nothing more, a full-day rule charges the remaining
+     * half. The legacy engine grades days by hours and ignores the action, so
+     * it keeps the full deduction (false).
+     */
+    public function calculate(User $employee, int $tenantId, string $yearMonth, bool $payableDaysAlreadyCut = false): array
     {
         $excess = $this->latePolicy->excessCounts($employee->id, $tenantId, $yearMonth);
         $calendarDays = Carbon::createFromFormat('Y-m', $yearMonth)->daysInMonth;
@@ -50,18 +59,29 @@ class LateEarlyDeductionCalculator
         $divisor = $divisorMode === 'fixed_working_days' ? max(1, $fixedDays) : max(1, $calendarDays);
         $dailyRate = $basic / $divisor;
 
+        // Rupees each day already lost through the payable days; the late rule
+        // uses it up first, the early rule whatever is left (one cut per day).
+        $alreadyCut = [];
+        if ($payableDaysAlreadyCut) {
+            foreach ($this->latePolicy->chargedDowngrades($employee->id, $tenantId, $yearMonth) as $date => $fraction) {
+                $alreadyCut[$date] = $fraction * $dailyRate;
+            }
+        }
+
         // Each excess day is priced with the deduction rule in force ON that
         // day — a change saved mid-month applies from its date.
         $late = 0.0;
-        foreach ($excess['lateExcessDays'] as $day) {
+        foreach ($excess['lateExcessDays'] as $date => $day) {
             if ($day->lateDeductionEnabled) {
-                $late += $this->amountForExcess(1, $dailyRate, $day->lateDeductionMode, $day->lateDeductionAmount, $day->lateDeductionMultiplier);
+                $late += $this->beyondCut($alreadyCut, (string) $date,
+                    $this->amountForExcess(1, $dailyRate, $day->lateDeductionMode, $day->lateDeductionAmount, $day->lateDeductionMultiplier));
             }
         }
         $early = 0.0;
-        foreach ($excess['earlyExcessDays'] as $day) {
+        foreach ($excess['earlyExcessDays'] as $date => $day) {
             if ($day->earlyDeductionEnabled) {
-                $early += $this->amountForExcess(1, $dailyRate, $day->earlyDeductionMode, $day->earlyDeductionAmount, $day->earlyDeductionMultiplier);
+                $early += $this->beyondCut($alreadyCut, (string) $date,
+                    $this->amountForExcess(1, $dailyRate, $day->earlyDeductionMode, $day->earlyDeductionAmount, $day->earlyDeductionMultiplier));
             }
         }
         $late = round($late, 2);
@@ -88,6 +108,23 @@ class LateEarlyDeductionCalculator
         }
 
         return $result;
+    }
+
+    /**
+     * The part of $amount not already taken through the payable days on
+     * $date; uses up that day's remaining cut.
+     *
+     * @param  array<string, float>  $alreadyCut
+     */
+    private function beyondCut(array &$alreadyCut, string $date, float $amount): float
+    {
+        $cut = $alreadyCut[$date] ?? 0.0;
+        if ($cut <= 0) {
+            return $amount;
+        }
+        $alreadyCut[$date] = max(0.0, $cut - $amount);
+
+        return round(max(0.0, $amount - $cut), 2);
     }
 
     /**

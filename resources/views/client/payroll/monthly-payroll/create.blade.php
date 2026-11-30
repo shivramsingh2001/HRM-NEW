@@ -722,8 +722,8 @@
 
                         <!-- Processing Options -->
                         <div class="row px-4 pb-4 g-4">
-                            <div class="col-md-12">
-                                <div class="option-card">
+                            <div class="col-md-6">
+                                <div class="option-card h-100">
                                     <div class="card-body">
                                         <h6 class="option-title">
                                             <i class="feather-users"></i>
@@ -734,7 +734,7 @@
                                                 <input type="radio" name="employee_selection" id="all_employees"
                                                     class="form-check-input" value="all" checked>
                                                 <label class="form-check-label" for="all_employees">
-                                                    Process for all active employees
+                                                    Process for all active employees with payroll assigned
                                                 </label>
                                             </div>
                                             <div class="form-check">
@@ -750,7 +750,7 @@
                             </div>
 
                             <div class="col-md-6">
-                                <div class="option-card">
+                                <div class="option-card h-100">
                                     <div class="card-body">
                                         <h6 class="option-title">
                                             <i class="feather-settings"></i>
@@ -796,11 +796,11 @@
                                             <strong>Select All Employees</strong>
                                         </label>
                                     </div>
-                                    <span id="totalEmployeesCount">{{ count($employees ?? []) }} total</span>
+                                    <span id="totalEmployeesCount" title="Active employees with payroll assigned">{{ count($employees ?? []) }} total</span>
                                 </div>
 
                                 <div class="employee-list-container" id="employeeList">
-                                    @foreach ($employees ?? [] as $employee)
+                                    @forelse ($employees ?? [] as $employee)
                                         <div class="employee-item">
                                             <div class="employee-info">
                                                 <div class="employee-avatar">
@@ -819,7 +819,9 @@
                                                 value="{{ $employee->id }}" class="employee-checkbox"
                                                 data-employee-id="{{ $employee->id }}">
                                         </div>
-                                    @endforeach
+                                    @empty
+                                        <div class="text-center text-muted py-4 fs-12">No active employee has payroll assigned yet. Assign a salary first (Payroll → Employee Structures).</div>
+                                    @endforelse
                                 </div>
                             </div>
                         </div>

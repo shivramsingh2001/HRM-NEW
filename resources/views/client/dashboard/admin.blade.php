@@ -448,10 +448,11 @@
             .main-content .row.dash-grid[data-n="5"] > *,
             .main-content .row.dash-grid[data-n="5"] > :nth-child(n+4) { grid-column: auto; }
         }
-        /* Top KPI row: Present Today (4 stats) gets more room, New Joinings (last card) less. */
+        /* Top KPI row: Present Today (4 stats) gets more room. (New Joinings count card, the narrow
+           last card, is hidden for now — $showNewJoiners — so the others share the rest evenly.) */
         @media (min-width: 1200px) {
-            .main-content .row.dash-grid.kpi-row[data-n="3"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, .75fr); }
-            .main-content .row.dash-grid.kpi-row[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, .75fr); }
+            .main-content .row.dash-grid.kpi-row[data-n="3"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); }
+            .main-content .row.dash-grid.kpi-row[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); }
         }
         @media (min-width: 1400px) {
             .main-content .row.dash-grid.kpi-row[data-n="5"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .75fr); }
@@ -602,8 +603,10 @@
             $projPct = $projBase > 0 ? round((($completed_projects ?? 0) / $projBase) * 100) : 0;
             // Number of cards a responsive row (.dash-grid) actually shows.
             $cardsShown = fn (...$flags) => count(array_filter($flags));
+            // New Joinings count card (top KPI row) is hidden for now (2026-11-30). Set true to bring it back.
+            $showNewJoiners = false;
         @endphp
-        <div class="row g-compact dash-grid kpi-row mb-2" data-n="{{ $cardsShown(true, true, $show['tasks'] ?? false, $show['projects'] ?? false, true) }}">
+        <div class="row g-compact dash-grid kpi-row mb-2" data-n="{{ $cardsShown(true, true, $show['tasks'] ?? false, $show['projects'] ?? false, $showNewJoiners) }}">
             <div class="col">
                 <a href="{{ route('employee.index') }}" class="text-decoration-none">
                     <div class="kpi5-card">
@@ -685,6 +688,7 @@
             </div>
             @endif
 
+            @if ($showNewJoiners)
             <div class="col">
                 <a href="{{ route('employee.index') }}" class="text-decoration-none">
                     <div class="kpi5-card">
@@ -702,6 +706,7 @@
                     </div>
                 </a>
             </div>
+            @endif
         </div>
 
         {{-- "Needs your action" (pending approvals per module) now lives in the top header,
@@ -762,7 +767,7 @@
             <div class="col-xl-3 col-md-6">
                 <div class="card stretch-full fixed-h-card">
                     <div class="card-header">
-                        <h5 class="card-title card-title-sm">birthdays &amp; anniversaries</h5>
+                        <h5 class="card-title card-title-sm">Birthdays &amp; Anniversaries</h5>
                         <span class="badge bg-soft-info">Next 30 days</span>
                     </div>
                     <div class="card-body p-0">

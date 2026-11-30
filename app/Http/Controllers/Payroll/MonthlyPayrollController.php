@@ -107,15 +107,10 @@ class MonthlyPayrollController extends Controller
                 $months[$date->format('Y-m')] = $date->format('F Y');
             }
 
-            $employees = User::where('status', 1)
-                ->where('role', '!=', 'admin')
-                ->whereHas('userPayrolls', fn($q) => $q->where('is_current', true))
-                ->with([
-                    'userPayrolls'                    => fn($q) => $q->where('is_current', true),
-                    'userPayrolls.payrollMaster',
-                    'jobDetails.designationRel',
-                    'jobDetails.departmentRel',
-                ])
+            // Only active employees with a salary on the company's payroll engine — the
+            // same people Process Payroll will actually pay (PayrollRunService).
+            $employees = $this->runner->eligibleEmployeesQuery($this->currentTenantId())
+                ->with('jobDetails.designationRel')
                 ->orderBy('name')
                 ->get(['id', 'name', 'employee_id', 'email']);
 

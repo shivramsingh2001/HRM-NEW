@@ -49,6 +49,30 @@ class PayrollRunService
         return $this->payslips->createDynamic($employee, $tenantId, $yearMonth, $payrollRunId, $includeLoanDeductions);
     }
 
+    /** The company is on the dynamic component engine (Phase 8 cutover: all new runs use it). */
+    public function usesDynamicEngine(?int $tenantId): bool
+    {
+        return $tenantId
+            ? (bool) DB::table('tenants')->where('id', $tenantId)->value('payroll_dynamic_ui_enabled')
+            : false;
+    }
+
+    /**
+     * Who Process Payroll can pay: active employees with a salary on the
+     * company's engine — a current dynamic salary structure (dynamic engine)
+     * or a current legacy payroll assignment. Shared by run() and the
+     * Process Payroll page's employee list, so the list never offers someone
+     * the run would refuse.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<User>
+     */
+    public function eligibleEmployeesQuery(?int $tenantId)
+    {
+        return $this->usesDynamicEngine($tenantId)
+            ? User::where('status', 1)->whereHas('currentDynamicPayrollStructure')
+            : User::where('status', 1)->whereHas('userPayrolls', fn ($q) => $q->where('is_current', true));
+    }
+
     /**
      * Process $yearMonth for every eligible employee ('all') or the selected ones.
      *
@@ -82,20 +106,13 @@ class PayrollRunService
                 throw new PayrollRunException($yearMonth.' is locked. Reopen the period before processing payroll for it.');
             }
 
-            $dynamicEngineEnabled = $tenantId
-                ? (bool) DB::table('tenants')->where('id', $tenantId)->value('payroll_dynamic_ui_enabled')
-                : false;
-
-            if ($dynamicEngineEnabled) {
-                $employeeQuery = User::where('status', 1)
-                    ->whereHas('currentDynamicPayrollStructure');
-            } else {
-                $employeeQuery = User::where('status', 1)
-                    ->whereHas('userPayrolls', fn ($q) => $q->where('is_current', true))
-                    ->with([
-                        'userPayrolls' => fn ($q) => $q->where('is_current', true)->latest(),
-                        'userPayrolls.payrollMaster',
-                    ]);
+            $dynamicEngineEnabled = $this->usesDynamicEngine($tenantId);
+            $employeeQuery = $this->eligibleEmployeesQuery($tenantId);
+            if (! $dynamicEngineEnabled) {
+                $employeeQuery->with([
+                    'userPayrolls' => fn ($q) => $q->where('is_current', true)->latest(),
+                    'userPayrolls.payrollMaster',
+                ]);
             }
 
             if ($selection === 'selected') {

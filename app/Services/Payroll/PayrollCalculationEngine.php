@@ -246,8 +246,11 @@ class PayrollCalculationEngine
         // App\Services\Payroll\LateEarlyDeductionCalculator). Injected as a
         // hand-added line item, same pattern as loan_deduction above — not a
         // seeded payroll_components catalog row.
+        // Payable days here come from PayrollDaysService, which already pays a
+        // half-day / absent late or early downgrade at its lowered fraction —
+        // so the deduction charges only what its rule asks beyond that cut.
         $lateEarly = app(\App\Services\Payroll\LateEarlyDeductionCalculator::class)
-            ->calculate($employee, $tenantId, $yearMonth);
+            ->calculate($employee, $tenantId, $yearMonth, payableDaysAlreadyCut: true);
 
         if ($lateEarly['late_deduction_amount'] > 0) {
             $lineItems[] = [
