@@ -36,10 +36,11 @@
                     <x-ui.empty-state icon="alert-triangle" title="No assets expiring in this window" />
                 @else
                     <x-ui.data-table>
-                        <thead class="asset-table"><tr><th>Code</th><th>Name</th><th>Category</th><th>Branch</th><th>Assigned To</th><th>Warranty End</th></tr></thead>
+                        <thead class="asset-table"><tr><th style="width:60px">Sr. No.</th><th>Code</th><th>Name</th><th>Category</th><th>Branch</th><th>Assigned To</th><th>Warranty End</th></tr></thead>
                         <tbody class="asset-table">
                             @foreach ($assets as $a)
                                 <tr>
+                                    <td>{{ $assets->firstItem() + $loop->index }}</td>
                                     <td>{{ $a->asset_code }}</td>
                                     <td><a href="{{ route('assets.show', encrypt($a->id)) }}">{{ $a->name }}</a></td>
                                     <td>{{ $a->category->name ?? '-' }}</td>
@@ -55,7 +56,7 @@
                             @endforeach
                         </tbody>
                     </x-ui.data-table>
-                    <div class="p-3">{{ $assets->links('pagination::bootstrap-4') }}</div>
+                    <x-ui.pagination-footer :paginator="$assets" label="assets" />
                 @endif
             </div>
         </div>

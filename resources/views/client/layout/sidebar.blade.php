@@ -20,9 +20,11 @@
         </div>
         <div class="navbar-content">
             <ul class="nxl-navbar">
+                {{-- "Navigation" caption hidden on request 2026-12-02
                 <li class="nxl-item nxl-caption">
                     <label>Navigation</label>
                 </li>
+                --}}
 
                 {{-- ==================== Tier 1: Daily core ==================== --}}
                 <li class="nxl-item nxl-hasmenu">

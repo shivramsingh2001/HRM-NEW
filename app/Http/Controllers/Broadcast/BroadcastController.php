@@ -53,7 +53,7 @@ class BroadcastController extends Controller
             $query->whereDate('created_at', '<=', $request->query('to_date'));
         }
 
-        $broadcasts = $query->orderByDesc('created_at')->paginate(15)->withQueryString();
+        $broadcasts = $query->orderByDesc('created_at')->paginate(config('app.per_page'))->withQueryString();
 
         // Stat cards reflect ALL of this admin's broadcasts, not just the
         // current filter/page — a stable "at a glance" summary, matching

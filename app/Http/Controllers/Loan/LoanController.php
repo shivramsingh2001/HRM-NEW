@@ -157,7 +157,7 @@ class LoanController extends Controller
             $query->where('loan_kind', $request->kind);
         }
 
-        $loans = $query->orderBy('created_at', 'desc')->paginate(15);
+        $loans = $query->orderBy('created_at', 'desc')->paginate(config('app.per_page'));
 
         // Calculate statistics for the logged-in user only
         $statistics = $this->getLoanStatistics();
@@ -1108,7 +1108,7 @@ class LoanController extends Controller
                 $query->where('user_id', $request->user_id);
             }
 
-            $loans = $query->paginate(15);
+            $loans = $query->paginate(config('app.per_page'));
 
             // Get categories for filter dropdown
             $categories = LoanCategory::where('status', 1)

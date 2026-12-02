@@ -411,7 +411,6 @@
             border: 1px solid #edf2f7;
             border-radius: 10px;
             padding: 12px 16px;
-            margin-bottom: 20px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -600,10 +599,9 @@
     <div class="main-content" style="padding: 20px !important;">
         <!-- Stats Cards -->
         @php
-            // $totalNet / $paidAmount are passed in from the controller, aggregated against the
-            // full filtered set -- NOT derived from $monthlyPayrolls (only the current page of 15).
-            $totalEmployees = $monthlyPayrolls->total();
-            $paymentProgress = $totalNet > 0 ? round(($paidAmount / $totalNet) * 100, 1) : 0;
+            // $cards: ONE payroll month (filtered month, else the latest) — see MonthlyPayrollCardsService.
+            $money = [\App\Services\Payroll\MonthlyPayrollCardsService::class, 'money'];
+            $forMonth = $cards['month_label'] ? ' · ' . $cards['month_label'] : '';
         @endphp
 
         <div class="stats-grid">
@@ -612,8 +610,8 @@
                     <i class="feather-users"></i>
                 </div>
                 <div class="stats-info">
-                    <h3>{{ $totalEmployees }}</h3>
-                    <p>Total Employees</p>
+                    <h3>{{ $cards['employees'] }}</h3>
+                    <p title="Different employees with a payslip for this month">Employees{{ $forMonth }}</p>
                 </div>
             </div>
             <div class="stats-card">
@@ -621,8 +619,8 @@
                     <i class="fa fa-inr"></i>
                 </div>
                 <div class="stats-info">
-                    <h3>₹{{ number_format($totalNet / 100000, 1) }}L</h3>
-                    <p>Total Payroll</p>
+                    <h3>{{ $money($cards['net']) }}</h3>
+                    <p title="Total net pay of this month's payslips">Net Payroll{{ $forMonth }}</p>
                 </div>
             </div>
             <div class="stats-card">
@@ -630,8 +628,8 @@
                     <i class="feather-credit-card"></i>
                 </div>
                 <div class="stats-info">
-                    <h3>₹{{ number_format($paidAmount / 100000, 1) }}L</h3>
-                    <p>Paid Amount</p>
+                    <h3>{{ $money($cards['paid']) }}</h3>
+                    <p title="Pending: {{ $money($cards['pending']) }} on {{ $cards['unpaid_count'] }} payslip(s)">Paid{{ $forMonth }}</p>
                 </div>
             </div>
             <div class="stats-card">
@@ -639,8 +637,8 @@
                     <i class="feather-bar-chart-2"></i>
                 </div>
                 <div class="stats-info">
-                    <h3>{{ $paymentProgress }}%</h3>
-                    <p>Progress</p>
+                    <h3>{{ $cards['progress'] }}%</h3>
+                    <p title="{{ $cards['unpaid_count'] }} payslip(s) not paid yet">Paid Progress{{ $forMonth }}</p>
                 </div>
             </div>
         </div>
@@ -652,7 +650,8 @@
                     <i class="feather-filter"></i>
                     Filter Payroll Records
                     @php
-                        $activeFilterCount = collect(request()->only(['month', 'user_id', 'status']))
+                        $filterKeys = ['month', 'user_id', 'status', 'search', 'department', 'branch_id'];
+                        $activeFilterCount = collect(request()->only($filterKeys))
                             ->filter()
                             ->count();
                     @endphp
@@ -660,7 +659,7 @@
                         <span>{{ $activeFilterCount }} active</span>
                     @endif
                 </div>
-                @if (request()->hasAny(['month', 'user_id', 'status']))
+                @if ($activeFilterCount > 0)
                     <a href="{{ route('monthly-payrolls.index') }}" class="clear-all-link">
                         <i class="feather-x"></i>
                         Clear All
@@ -670,22 +669,11 @@
 
             <form action="{{ route('monthly-payrolls.index') }}" method="GET" id="filterForm">
                 <div class="filter-row">
-                    <!-- Month Filter -->
+                    <!-- Employee search: name, employee ID or email (Enter to search) -->
                     <div class="filter-item">
-                        <select class="filter-select" name="month">
-                            <option value="">Select Month</option>
-                            @for ($i = 0; $i < 12; $i++)
-                                @php
-                                    $date = now()->subMonths($i);
-                                    $monthValue = $date->format('Y-m');
-                                    $monthName = $date->format('F Y');
-                                @endphp
-                                <option value="{{ $monthValue }}"
-                                    {{ request('month', date('Y-m')) == $monthValue ? 'selected' : '' }}>
-                                    {{ $monthName }}
-                                </option>
-                            @endfor
-                        </select>
+                        <input type="search" class="filter-select" name="search" value="{{ request('search') }}"
+                            style="background-image:none; padding-right:10px;"
+                            placeholder="Search name, ID or email" aria-label="Search employee">
                     </div>
 
                     <!-- Custom Employee Dropdown with Initials -->
@@ -734,6 +722,27 @@
                         </div>
                     </div>
 
+                    <!-- Month Filter -->
+                    <div class="filter-item">
+                        <select class="filter-select" name="month">
+                            <option value="">All Months</option>
+                            @for ($i = 0; $i < 12; $i++)
+                                @php
+                                    $date = now()->subMonths($i);
+                                    $monthValue = $date->format('Y-m');
+                                    $monthName = $date->format('F Y');
+                                @endphp
+                                <option value="{{ $monthValue }}"
+                                    {{ request('month') == $monthValue ? 'selected' : '' }}>
+                                    {{ $monthName }}
+                                </option>
+                            @endfor
+                        </select>
+                    </div>
+
+                    <!-- Branch / Department: the same dropdowns as the reports (Branch only with the Branches module) -->
+                    @include('client.report.partials.employee-filters', ['selectClass' => 'filter-select', 'except' => ['designation', 'location']])
+
                     <!-- Status Filter -->
                     <div class="filter-item">
                         <select class="filter-select" name="status">
@@ -765,9 +774,31 @@
             </form>
 
             <!-- Active Filter Tags -->
-            @if (request()->hasAny(['month', 'user_id', 'status']))
+            @if ($activeFilterCount > 0)
                 <div class="active-filters">
                     <span class="active-filters-label">Active:</span>
+
+                    @if (request('search'))
+                        <span class="filter-tag">
+                            <i class="feather-search"></i>
+                            Search: {{ request('search') }}
+                            <a href="{{ route('monthly-payrolls.index', request()->except(['search', 'page'])) }}" class="remove-tag"><i class="feather-x"></i></a>
+                        </span>
+                    @endif
+                    @if (request('department') && ($deptName = DB::table('departments')->where('id', (int) request('department'))->where('tenant_id', session('tenant_id'))->value('name')))
+                        <span class="filter-tag">
+                            <i class="feather-layers"></i>
+                            Department: {{ $deptName }}
+                            <a href="{{ route('monthly-payrolls.index', request()->except(['department', 'page'])) }}" class="remove-tag"><i class="feather-x"></i></a>
+                        </span>
+                    @endif
+                    @if (request('branch_id') && ($branchName = DB::table('company_branches')->where('id', (int) request('branch_id'))->where('tenant_id', session('tenant_id'))->value('name')))
+                        <span class="filter-tag">
+                            <i class="feather-map-pin"></i>
+                            Branch: {{ $branchName }}
+                            <a href="{{ route('monthly-payrolls.index', request()->except(['branch_id', 'page'])) }}" class="remove-tag"><i class="feather-x"></i></a>
+                        </span>
+                    @endif
 
                     @if (request('month'))
                         @php
@@ -1013,7 +1044,7 @@
                 </table>
             </div>
             @if (method_exists($monthlyPayrolls, 'links') && $monthlyPayrolls->hasPages())
-                <x-ui.pagination-footer :paginator="$monthlyPayrolls" label="employees" />
+                <x-ui.pagination-footer :paginator="$monthlyPayrolls" label="payslips" />
             @endif
         </div>
 

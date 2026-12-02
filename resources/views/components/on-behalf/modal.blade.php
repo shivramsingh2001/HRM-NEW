@@ -342,8 +342,8 @@
             $form.find('.ob-shortfall').toggleClass('d-none', this.value !== 'settlement');
         });
         $form.find('.ob-regtype').on('change', function () {
-            $form.find('.ob-in').toggleClass('d-none', !['both', 'in_time'].includes(this.value));
-            $form.find('.ob-out').toggleClass('d-none', !['both', 'out_time'].includes(this.value));
+            $form.find('.ob-in').toggleClass('d-none', !['both', 'in_time', 'full_day', 'wfh_not_marked', 'technical_issue'].includes(this.value));
+            $form.find('.ob-out').toggleClass('d-none', !['both', 'out_time', 'full_day', 'wfh_not_marked', 'technical_issue'].includes(this.value));
         });
 
         $form.on('submit', function (e) {

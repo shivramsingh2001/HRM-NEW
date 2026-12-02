@@ -441,7 +441,7 @@
                 </div>
             </div>
 
-            <div class="overall-table-wrapper">
+            <div class="overall-table-wrapper table-responsive">
                 <table class="overall-table" id="overallTable">
                     <thead>
                         <tr>

@@ -134,6 +134,7 @@
                     <table class="table table-hover mb-0" id="reportTable">
                         <thead>
                             <tr>
+                                <th style="width:60px">Sr. No.</th>
                                 @foreach ($headers as $h)
                                     <th>{{ $h }}</th>
                                 @endforeach
@@ -142,19 +143,21 @@
                         <tbody>
                             @forelse ($rows as $row)
                                 <tr>
+                                    <td>{{ $loop->iteration }}</td>
                                     @foreach ($row as $cell)
                                         <td>{{ $cell }}</td>
                                     @endforeach
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ count($headers) }}" class="text-center py-4 text-muted">Nothing to show for
+                                    <td colspan="{{ count($headers) + 1 }}" class="text-center py-4 text-muted">Nothing to show for
                                         this selection.</td>
                                 </tr>
                             @endforelse
                             @isset($totals_row)
                                 @if (count($rows))
                                     <tr class="totals-row">
+                                        <td></td>
                                         @foreach ($totals_row as $cell)
                                             <td>{{ $cell }}</td>
                                         @endforeach

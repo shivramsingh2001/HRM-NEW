@@ -44,7 +44,7 @@ class TeamController extends Controller
             ]);
             $teamData = $list['members'];
 
-            $perPage = $request->get('per_page', 20);
+            $perPage = $request->get('per_page', config('app.per_page'));
             $currentPage = $request->get('page', 1);
             $teamDataPaginated = new \Illuminate\Pagination\LengthAwarePaginator(
                 $teamData->slice(($currentPage - 1) * $perPage, $perPage),

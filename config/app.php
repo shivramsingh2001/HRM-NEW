@@ -68,6 +68,13 @@ return [
     'timezone' => env('APP_TIMEZONE', 'Asia/Kolkata'),
 
     /*
+    | Rows per page on web list pages (tables, reports). One value for every
+    | page — `paginate(config('app.per_page'))`. The mobile API keeps its own
+    | per_page handling.
+    */
+    'per_page' => (int) env('WEB_PER_PAGE', 50),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

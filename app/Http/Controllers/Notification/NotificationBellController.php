@@ -29,7 +29,7 @@ class NotificationBellController extends Controller
             ->when($status === 'unread', fn ($q) => $q->whereNull('read_at'))
             ->when($status === 'read', fn ($q) => $q->whereNotNull('read_at'))
             ->latest()
-            ->paginate(50)
+            ->paginate(config('app.per_page'))
             ->withQueryString();
 
         $notifications->setCollection($notifications->getCollection()->map(fn ($n) => $this->present($n)));

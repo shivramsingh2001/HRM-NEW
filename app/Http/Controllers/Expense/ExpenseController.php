@@ -357,7 +357,7 @@ class ExpenseController extends Controller
             $expenses = $expenseQuery
                 ->orderBy('expenses.date', 'desc')
                 ->orderBy('expenses.created_at', 'desc')
-                ->paginate(15)
+                ->paginate(config('app.per_page'))
                 ->withQueryString();
 
             // Receipt links (signed for private files, plain URL for legacy ones).

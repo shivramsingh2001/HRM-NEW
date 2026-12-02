@@ -413,8 +413,8 @@ curl -X POST https://hrms.shurttech.com/api/user/attendance/track-batch \
 |---|---|---|---|
 | `date` | string `Y-m-d` | Yes | Must be today or earlier. |
 | `request_type` | string | Yes | One of `in_time,out_time,both,full_day,wfh_not_marked,technical_issue`. |
-| `in_time` | string `H:i` | Conditional | Required if `request_type` is `in_time` or `both`. |
-| `out_time` | string `H:i` | Conditional | Required if `request_type` is `out_time` or `both`. Must be after `in_time` — **except** for an overnight (night) shift, where an earlier out time means the next morning (e.g. in `22:00`, out `06:00`). |
+| `in_time` | string `H:i` | Conditional | Required if `request_type` is `in_time` or `both`. Optional for `full_day` / `wfh_not_marked` / `technical_issue` (since 2026-12-02): send the real time if known; empty = the shift start time on approval. Ignored (not saved) for `out_time`. |
+| `out_time` | string `H:i` | Conditional | Required if `request_type` is `out_time` or `both`. Optional for the 3 whole-day types (empty = the shift end time on approval). Ignored (not saved, `out_next_day` reset) for `in_time` — approval changes only the side the request type names. Must be after `in_time` — **except** for an overnight (night) shift, where an earlier out time means the next morning (e.g. in `22:00`, out `06:00`). |
 | `out_next_day` | boolean | No | `1` = the out time is on the **day after** `date` (e.g. in `06:30`, out `09:00` the next morning = 26.5 h). With it, any out time is accepted. Default `0`. |
 | `user_shift_id` | integer | No | Added 2026-10-02. Which of the day's shifts the request corrects — a `user_shift_id` from `GET /api/user/attendance/today` → `shifts`. Omit for the main shift. Must be one of the employee's shifts on `date`. |
 | `reason` | string | Yes | Max 500 chars. |
@@ -465,7 +465,9 @@ curl -X POST https://hrms.shurttech.com/api/user/attendance/regularization \
       "id": 55, "date": "2026-09-25", "request_type": "in_time", "in_time": "09:30", "out_time": null, "out_next_day": false,
       "reason": "Forgot to clock in", "file": null, "status": "pending", "submit_date": "2026-09-25 20:11:03",
       "user_id": 101, "employee_id": "EMP-101", "user_name": "Asha Rao", "user_email": "asha@example.com",
-      "profile_image": null, "designation": "Software Engineer", "approved_by": null, "approved_date": null
+      "profile_image": null, "designation": "Software Engineer", "approved_by": null, "approved_date": null,
+      "shift_start_time": "10:00:00", "shift_end_time": "19:00:00",
+      "original_in_time": "10:25:00", "original_out_time": "19:04:00", "original_out_next_day": false
     }
   ],
   "summary": {"total": 4, "pending": 1, "approved": 2, "rejected": 1},
@@ -474,6 +476,8 @@ curl -X POST https://hrms.shurttech.com/api/user/attendance/regularization \
 ```
 
 `out_next_day` (bool, added 2026-10-09): the requested out time is on the day after `date`. Until 2026-10-10 this endpoint (and the manager one) answered 500 — fixed.
+
+**Added 2026-12-02 (new keys only — every existing key unchanged), on this endpoint and the manager one:** `shift_start_time` / `shift_end_time` (`H:i:s`, the shift of that day — the request's own shift for a multi-shift day; `null` if none), `original_in_time` / `original_out_time` (`H:i:s`, what was actually punched before the request — first in / last out; for an **approved** request, the punches it replaced; `null` = no punch), `original_out_next_day` (bool, the original out punch was on the day after `date`). Show these next to `in_time` / `out_time` so the employee and manager see "punched 10:25 → requested 10:00".
 
 **Error responses:** `500 {"success": false, "message": "An error occurred. Please try again later."}`.
 

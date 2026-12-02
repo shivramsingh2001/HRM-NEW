@@ -29,6 +29,8 @@
         }
 
         .card .card-body { padding: 10px; }
+        /* Card titles (Pending Approvals, Team Attendance Overview, …): a little smaller and lighter */
+        .card .card-header .card-title { font-size: 11.5px; font-weight: 500; }
 
 
         .row.g-compact { --bs-gutter-x: 10px; --bs-gutter-y: 10px; }
@@ -131,11 +133,11 @@
         }
         .approval-row:last-child { border-bottom: none; }
         .approval-row:hover .approval-count { background: var(--primary); color: #fff; }
-        .approval-row-left { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; }
+        .approval-row-left { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 500; }
         .approval-count {
-            min-width: 24px; height: 22px; padding: 0 7px; border-radius: 20px;
+            min-width: 22px; height: 20px; padding: 0 7px; border-radius: 20px;
             display: inline-flex; align-items: center; justify-content: center;
-            font-size: 11px; font-weight: 700; background: var(--primary-light); color: var(--primary);
+            font-size: 10.5px; font-weight: 600; background: var(--primary-light); color: var(--primary);
             transition: all .15s ease;
         }
 

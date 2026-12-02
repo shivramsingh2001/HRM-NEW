@@ -35,6 +35,7 @@ use App\Traits\ResolvesCurrentTenant;
 class MonthlyPayrollController extends Controller
 {
     use ResolvesCurrentTenant;
+    use \App\Http\Controllers\Concerns\FiltersReportEmployees;
 
     public function __construct(
         private LoanDeductionService $loanDeductionService,
@@ -65,18 +66,20 @@ class MonthlyPayrollController extends Controller
             if ($request->filled('user_id')) {
                 $query->where('user_id', $request->user_id);
             }
+            // Branch / department (same filters as the reports) + employee search.
+            $f = $this->reportEmployeeFilters($request);
+            \App\Services\Payroll\MonthlyPayrollCardsService::scopePeople($query, $f['branch_id'], $f['department'], $request->input('search'));
 
-            // Aggregate against the full filtered set BEFORE pagination --
-            // summing the paginated Collection itself (the previous
-            // behavior) only reflects whichever 15 rows are on the current
-            // page, silently understating "Total Payroll"/"Paid Amount" for
-            // any filter matching more than one page.
-            $totalNet = (float) (clone $query)->sum('net_payable');
-            $paidAmount = (float) (clone $query)->where('payment_status', 'paid')->sum('net_payable');
+            // Summary cards: one payroll month (the filtered one, else the latest),
+            // counting different employees — not payslip rows of every month.
+            $cards = app(\App\Services\Payroll\MonthlyPayrollCardsService::class)->forList(
+                $request->input('month'), $request->input('status'), $request->filled('user_id') ? (int) $request->user_id : null,
+                $f['branch_id'], $f['department'], $request->input('search')
+            );
 
             $monthlyPayrolls = $query->orderBy('payroll_month', 'desc')
                 ->orderBy('created_at', 'desc')
-                ->paginate(15);
+                ->paginate(config('app.per_page'));
 
             $users = User::where('status', 1)
                 ->where('role', '!=', 'admin')
@@ -88,7 +91,7 @@ class MonthlyPayrollController extends Controller
                 ->orderBy('payroll_month', 'desc')
                 ->pluck('payroll_month');
 
-            return view('client.payroll.monthly-payroll.index', compact('monthlyPayrolls', 'users', 'months', 'totalNet', 'paidAmount'));
+            return view('client.payroll.monthly-payroll.index', compact('monthlyPayrolls', 'users', 'months', 'cards'));
         } catch (\Exception $e) {
             Log::error('Monthly payroll index error: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Error loading payroll data: ' . $e->getMessage());

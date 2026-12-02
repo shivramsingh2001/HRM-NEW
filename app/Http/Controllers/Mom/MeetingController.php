@@ -112,7 +112,7 @@ class MeetingController extends Controller
 
     $meetings = $query->orderBy('meeting_date', 'desc')
         ->orderBy('start_time', 'asc')
-        ->paginate(15)
+        ->paginate(config('app.per_page'))
         ->withQueryString();
 
     $today = date('Y-m-d');

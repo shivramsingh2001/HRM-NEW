@@ -182,3 +182,34 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 <!-- Custom CSS Table End -->
+
+<!-- Wheel scroll for every page (2026-12-02): the theme's scroll plugin hands the mouse wheel to
+     any box under the pointer that has overflow:auto (report tables, filter bars, matrices) even
+     when that box can only scroll sideways — so the page did not move until the scrollbar was
+     dragged. Here: a box that can really scroll up/down in the wheel's direction keeps the wheel
+     (own-height tables, dropdown lists); anything else scrolls the page. Sideways wheel untouched. -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const contentArea = document.querySelector('.content-area');
+    if (!contentArea) return;
+
+    function canScrollY(el, dy) {
+        const oy = getComputedStyle(el).overflowY;
+        if (!/(auto|scroll)/.test(oy) || el.scrollHeight <= el.clientHeight + 1) return false;
+        return dy < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+    }
+
+    contentArea.addEventListener('wheel', function (e) {
+        if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;   // zoom / sideways scroll
+        if (contentArea.scrollHeight <= contentArea.clientHeight + 1) return; // page not scrolled here
+        if (e.target.closest && e.target.closest('.modal, .offcanvas, .dropdown-menu, .select2-container')) return;
+        for (let el = e.target; el && el !== contentArea; el = el.parentElement) {
+            if (el.nodeType === 1 && canScrollY(el, e.deltaY)) return;     // the inner box scrolls itself
+        }
+        const unit = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? contentArea.clientHeight : 1);
+        contentArea.scrollTop += e.deltaY * unit;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+    }, { capture: true, passive: false });
+});
+</script>

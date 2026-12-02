@@ -227,7 +227,7 @@ class BiometricController extends Controller
                 });
             })
             ->orderByRaw("FIELD(sync_state,'failed','pending','removing','synced')")
-            ->orderBy('enroll_no')->paginate(50)->withQueryString();
+            ->orderBy('enroll_no')->paginate(config('app.per_page'))->withQueryString();
 
         return view('client.settings.biometric.enrollments', [
             'device' => $device,
@@ -421,7 +421,7 @@ class BiometricController extends Controller
                         ->orWhereHas('device', fn ($d) => $d->where('name', 'like', "%{$q}%"));
                 });
             })
-            ->orderByDesc('id')->paginate(50)->withQueryString();
+            ->orderByDesc('id')->paginate(config('app.per_page'))->withQueryString();
 
         if ($request->wantsJson()) {
             return response()->json([

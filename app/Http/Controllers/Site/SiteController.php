@@ -28,7 +28,7 @@ class SiteController extends Controller
         $filters = $request->only(self::FILTERS);
 
         return view('client.site.index', [
-            'sites' => $this->sites->paginate($tenantId, $filters),
+            'sites' => $this->sites->paginate($tenantId, $filters, config('app.per_page')),
             'summary' => $this->sites->summary($tenantId, $filters),
             'states' => $this->sites->stateOptions(),
             'districts' => $this->sites->districtOptions($tenantId),
@@ -44,7 +44,7 @@ class SiteController extends Controller
             'site' => $site,
             'states' => $this->sites->stateOptions(),
             'visitMonth' => $month,
-            'visits' => $this->reports->siteHistory((int) $site->tenant_id, $site->id, $month),
+            'visits' => $this->reports->siteHistory((int) $site->tenant_id, $site->id, $month, config('app.per_page')),
         ]);
     }
 

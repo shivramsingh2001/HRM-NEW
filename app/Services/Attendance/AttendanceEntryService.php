@@ -28,6 +28,9 @@ use Illuminate\Support\Facades\DB;
  */
 class AttendanceEntryService
 {
+    /** Regularization types that claim a whole worked day (no time needed; the shift fills it). */
+    public const WHOLE_DAY_REQUESTS = ['full_day', 'wfh_not_marked', 'technical_issue'];
+
     /** Columns compared for the before/after audit diff. */
     private const AUDITED = [
         'clock_in', 'clock_out', 'total_hours', 'worked_hours',
@@ -667,8 +670,10 @@ class AttendanceEntryService
      * that day are kept. Overnight: an out time on/before the in time (or, for
      * a night shift, an early-morning time) lands on the next day.
      *
-     * Requests without any time (full_day / wfh_not_marked / technical_issue
-     * on a day with no punches) keep the flags-only row write.
+     * Full day missed punch / WFH not marked / system issue: a side with no
+     * time (none asked, none punched) takes the shift time, so the day is a
+     * real worked day. Flags-only row write remains only when there is no
+     * shift to take times from.
      */
     public function applyRegularization(AttendanceRegularization $reg, User $approver): Attendance
     {
@@ -707,8 +712,12 @@ class AttendanceEntryService
             'policy_note' => null,
         ];
 
-        $clockIn = filled($reg->in_time) ? $this->regularizedTime($date, $reg->in_time, $shift, 'in', null) : null;
-        $clockOut = filled($reg->out_time) ? $this->regularizedTime($date, $reg->out_time, $shift, 'out', $clockIn) : null;
+        // Only the side the request corrects: "In Time Only" never touches the
+        // out time (and vice versa) even if the app also sent the other time.
+        $useIn = $reg->request_type !== 'out_time' && filled($reg->in_time);
+        $useOut = $reg->request_type !== 'in_time' && filled($reg->out_time);
+        $clockIn = $useIn ? $this->regularizedTime($date, $reg->in_time, $shift, 'in', null) : null;
+        $clockOut = $useOut ? $this->regularizedTime($date, $reg->out_time, $shift, 'out', $clockIn) : null;
         // "Out time is on the next day" (06:30 in → 09:00 out next morning).
         if ($clockOut && ! empty($reg->out_next_day)) {
             $clockOut = $this->calc->nextDayClockOut($clockOut, $date);
@@ -729,6 +738,14 @@ class AttendanceEntryService
                 : (($onlyShift && !empty($existing?->clock_in)) ? Carbon::parse($existing->clock_in) : null);
             $clockOut ??= $lastOut ? Carbon::parse($lastOut->punched_at)
                 : (($onlyShift && !empty($existing?->clock_out)) ? Carbon::parse($existing->clock_out) : null);
+
+            // Full day missed punch / WFH not marked / system issue: HR approved a
+            // whole worked day, so a side with no time takes the shift's time (it
+            // used to save no times at all and the day still counted as absent).
+            if (in_array($reg->request_type, self::WHOLE_DAY_REQUESTS, true) && $shift && $shift->start_time && $shift->end_time) {
+                $clockIn ??= $this->regularizedTime($date, (string) $shift->start_time, $shift, 'in', null);
+                $clockOut ??= $this->regularizedTime($date, (string) $shift->end_time, $shift, 'out', $clockIn);
+            }
 
             if (!$clockIn && !$clockOut) {
                 // Nothing to time — flags only, as before.

@@ -28,6 +28,7 @@
                 <x-ui.data-table>
                     <thead>
                         <tr>
+                            <th style="width:60px">Sr. No.</th>
                             <th>Employee</th>
                             <th class="text-center">Total Visits</th>
                             <th class="text-center">Different Outlets</th>
@@ -39,6 +40,7 @@
                     <tbody>
                         @forelse ($rows as $r)
                             <tr>
+                                <td>{{ $loop->iteration }}</td>
                                 <td>
                                     <div class="fw-semibold">{{ $r['name'] }}</div>
                                     <div class="text-muted small">{{ $r['employee_id'] }}</div>
@@ -52,7 +54,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6"><x-ui.empty-state icon="map-pin" title="No visits in {{ \Carbon\Carbon::parse($month . '-01')->format('F Y') }}" /></td></tr>
+                            <tr><td colspan="7"><x-ui.empty-state icon="map-pin" title="No visits in {{ \Carbon\Carbon::parse($month . '-01')->format('F Y') }}" /></td></tr>
                         @endforelse
                     </tbody>
                 </x-ui.data-table>

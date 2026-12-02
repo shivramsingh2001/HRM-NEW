@@ -67,7 +67,7 @@ class AssetController extends Controller
             ->when($vendorId, fn ($q) => $q->where('vendor_id', $vendorId))
             ->when($assignedTo, fn ($q) => $q->where('current_assignee_id', $assignedTo));
 
-        $assets = $query->orderByDesc('created_at')->paginate(20)->appends($request->query());
+        $assets = $query->orderByDesc('created_at')->paginate(config('app.per_page'))->appends($request->query());
 
         $stats = [
             'total' => Asset::count(),
@@ -329,7 +329,7 @@ class AssetController extends Controller
             $query->where('status', $request->status);
         }
 
-        $assets = $query->orderByDesc('updated_at')->paginate(15)->appends($request->query());
+        $assets = $query->orderByDesc('updated_at')->paginate(config('app.per_page'))->appends($request->query());
 
         $pendingAcceptanceCount = Asset::where('current_assignee_id', null)
             ->whereHas('assignments', fn ($q) => $q->where('user_id', Auth::id())->where('status', 'pending_acceptance'))

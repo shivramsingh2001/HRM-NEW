@@ -113,6 +113,7 @@
                     <table class="table mb-0" id="workloadTable">
                         <thead>
                             <tr>
+                                <th style="width:60px">Sr. No.</th>
                                 <th>Employee</th>
                                 <th>Department</th>
                                 <th class="text-center">Total</th>
@@ -125,6 +126,7 @@
                         <tbody>
                             @forelse ($workload as $row)
                                 <tr>
+                                    <td>{{ $loop->iteration }}</td>
                                     <td>
                                         <div class="employee-info">
                                             <div class="employee-avatar"
@@ -147,7 +149,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="text-center text-muted py-4">No task activity found for this month.</td>
+                                    <td colspan="8" class="text-center text-muted py-4">No task activity found for this month.</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -163,6 +165,7 @@
                     <table class="table mb-0" id="projectsTable">
                         <thead>
                             <tr>
+                                <th style="width:60px">Sr. No.</th>
                                 <th>Project</th>
                                 <th>Status</th>
                                 <th>Deadline</th>
@@ -172,6 +175,7 @@
                         <tbody>
                             @forelse ($projects as $project)
                                 <tr>
+                                    <td>{{ $loop->iteration }}</td>
                                     <td>{{ $project->name }} <small class="text-muted">({{ $project->project_code }})</small></td>
                                     <td>{{ ucfirst($project->status) }}</td>
                                     <td>{{ $project->deadline_date ? \Carbon\Carbon::parse($project->deadline_date)->format('d M Y') : '—' }}</td>
@@ -186,7 +190,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="text-center text-muted py-4">No active projects.</td>
+                                    <td colspan="5" class="text-center text-muted py-4">No active projects.</td>
                                 </tr>
                             @endforelse
                         </tbody>

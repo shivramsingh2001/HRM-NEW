@@ -634,8 +634,8 @@
                                         <th width="50">#</th>
                                         <th>Date</th>
                                         <th>Request Type</th>
-                                        <th>In Time</th>
-                                        <th>Out Time</th>
+                                        <th title="What was punched that day, and the shift timing">Original Time</th>
+                                        <th>Requested Time</th>
                                         <th>Reason</th>
                                         <th>Attachment</th>
                                         <th>Status</th>
@@ -672,18 +672,38 @@
                                                     {{ $typeText }}
                                                 </span>
                                             </td>
-                                            <td>
-                                                @if($regularization->in_time)
-                                                    <span class="fw-medium">{{ date('h:i A', strtotime($regularization->in_time)) }}</span>
+                                            @php
+                                                $tr = $times[$regularization->id] ?? [];
+                                                $clk = [\App\Services\Attendance\RegularizationTimesService::class, 'clock'];
+                                                $t = [
+                                                    'shift' => !empty($tr['shift_start']) ? $clk($tr['shift_start']) . ' – ' . $clk($tr['shift_end']) : null,
+                                                    'punched_in' => $clk($tr['punched_in'] ?? null),
+                                                    'punched_out' => $clk($tr['punched_out'] ?? null),
+                                                ];
+                                                $wholeDay = in_array($regularization->request_type, \App\Services\Attendance\AttendanceEntryService::WHOLE_DAY_REQUESTS, true);
+                                                // Requested side: the time asked for; a whole-day request with no time takes the shift's.
+                                                $reqSide = fn ($v) => $v ? date('h:i A', strtotime($v)) : ($wholeDay ? 'Shift time' : '—');
+                                            @endphp
+                                            <td class="text-nowrap">
+                                                @if($t['punched_in'] || $t['punched_out'])
+                                                    <span class="fw-medium">{{ $t['punched_in'] ?? '—' }} – {{ $t['punched_out'] ?? '—' }}</span>
                                                 @else
-                                                    <span class="text-muted">—</span>
+                                                    <span class="text-muted">No punch</span>
+                                                @endif
+                                                @if($t['shift'])
+                                                    <div class="small text-muted">Shift {{ $t['shift'] }}</div>
                                                 @endif
                                             </td>
-                                            <td>
-                                                @if($regularization->out_time)
-                                                    <span class="fw-medium">{{ date('h:i A', strtotime($regularization->out_time)) }}</span>
+                                            <td class="text-nowrap">
+                                                @if($regularization->request_type === 'in_time')
+                                                    <span class="fw-medium">In {{ $reqSide($regularization->in_time) }}</span>
+                                                @elseif($regularization->request_type === 'out_time')
+                                                    <span class="fw-medium">Out {{ $reqSide($regularization->out_time) }}</span>
+                                                @elseif($wholeDay && !$regularization->in_time && !$regularization->out_time)
+                                                    <span class="fw-medium">{{ $t['shift'] ?? 'Shift time' }}</span>
+                                                    <div class="small text-muted">as shift</div>
                                                 @else
-                                                    <span class="text-muted">—</span>
+                                                    <span class="fw-medium">{{ $reqSide($regularization->in_time) }} – {{ $reqSide($regularization->out_time) }}</span>
                                                 @endif
                                             </td>
                                             <td style="max-width: 140px;">
@@ -813,6 +833,9 @@
                                             <small class="text-danger error-text user_shift_id_error"></small>
                                         </div>
                                     </div>
+                                    <div class="col-12 mb-2" id="whole_day_hint" style="display:none">
+                                        <small class="text-muted"><i class="feather-info me-1"></i>Enter your actual in and out time. Leave empty to use your shift timing.</small>
+                                    </div>
                                     <div class="col-md-6 mb-3" id="in_time_container">
                                         <div class="form-group">
                                             <label class="fw-semibold" for="in_time">In Time</label>
@@ -909,6 +932,9 @@
                                                 id="edit_date" max="{{ date('Y-m-d') }}">
                                             <small class="text-danger error-text edit_date_error"></small>
                                         </div>
+                                    </div>
+                                    <div class="col-12 mb-2" id="edit_whole_day_hint" style="display:none">
+                                        <small class="text-muted"><i class="feather-info me-1"></i>Enter your actual in and out time. Leave empty to use your shift timing.</small>
                                     </div>
                                     <div class="col-md-6 mb-3" id="edit_in_time_container">
                                         <div class="form-group">
@@ -1018,8 +1044,20 @@
                 let outContainer = prefix ? $(`#${prefix}_out_time_container`) : $('#out_time_container');
                 let inField = prefix ? $(`#${prefix}_in_time`) : $('#in_time');
                 let outField = prefix ? $(`#${prefix}_out_time`) : $('#out_time');
+                let hint = prefix ? $(`#${prefix}_whole_day_hint`) : $('#whole_day_hint');
+                hint.hide();
 
                 switch(requestType) {
+                    // Whole-day requests: times optional — empty = the shift timing on approval.
+                    case 'full_day':
+                    case 'wfh_not_marked':
+                    case 'technical_issue':
+                        hint.show();
+                        inContainer.show();
+                        outContainer.show();
+                        inField.prop('required', false);
+                        outField.prop('required', false);
+                        break;
                     case 'in_time':
                         inContainer.show();
                         outContainer.hide();
@@ -1223,7 +1261,7 @@
                 $('#currentFile').html('');
                 
                 // Hide time containers
-                $('#in_time_container, #out_time_container, #edit_in_time_container, #edit_out_time_container').hide();
+                $('#in_time_container, #out_time_container, #edit_in_time_container, #edit_out_time_container, #whole_day_hint, #edit_whole_day_hint').hide();
             });
         });
 

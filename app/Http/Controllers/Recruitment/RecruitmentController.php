@@ -45,7 +45,7 @@ class RecruitmentController extends Controller
                 $query->where('employment_type', $request->employment_type);
             }
 
-            $jobs = $query->orderBy('created_at', 'desc')->paginate(12);
+            $jobs = $query->orderBy('created_at', 'desc')->paginate(config('app.per_page'));
 
             // Statistics for display
             $stats = [

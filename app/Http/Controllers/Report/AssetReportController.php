@@ -48,7 +48,7 @@ class AssetReportController extends Controller
                         ->orWhereHas('currentAssigneeUser', fn ($u) => $u->where('name', 'like', "%{$v}%")->orWhere('employee_id', 'like', "%{$v}%"));
                 }));
 
-            $assets = $query->orderBy('asset_code')->paginate(25)->appends($request->query());
+            $assets = $query->orderBy('asset_code')->paginate(config('app.per_page'))->appends($request->query());
 
             $categories = AssetCategory::active()->orderBy('name')->get();
             $branches = CompanyBranch::active()->orderBy('name')->get();
@@ -115,7 +115,7 @@ class AssetReportController extends Controller
                     $qq->where('name', 'like', "%{$v}%")->orWhere('employee_id', 'like', "%{$v}%");
                 }))
                 ->orderBy('name')
-                ->paginate(20)
+                ->paginate(config('app.per_page'))
                 ->appends($request->query());
 
             $branches = CompanyBranch::active()->orderBy('name')->get();
@@ -174,7 +174,7 @@ class AssetReportController extends Controller
                         ->orWhereHas('currentAssigneeUser', fn ($u) => $u->where('name', 'like', "%{$v}%")->orWhere('employee_id', 'like', "%{$v}%"));
                 }))
                 ->orderBy('warranty_end_date')
-                ->paginate(25)
+                ->paginate(config('app.per_page'))
                 ->appends($request->query());
 
             $branches = CompanyBranch::active()->orderBy('name')->get();

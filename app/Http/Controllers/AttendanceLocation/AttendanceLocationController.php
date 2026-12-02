@@ -18,7 +18,7 @@ class AttendanceLocationController extends Controller
 {
     public function index()
     {
-        $locations = AttendanceLocation::orderBy('created_at', 'desc')->paginate(15);
+        $locations = AttendanceLocation::orderBy('created_at', 'desc')->paginate(config('app.per_page'));
         return view('client.attendance-location.attendance-location', ['locations' => $locations]);
     }
 

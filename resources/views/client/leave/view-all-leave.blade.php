@@ -842,6 +842,7 @@
                                     <thead>
                                         <tr>
                                             <th width="50">#</th>
+                                            <th>Leave Code</th>
                                             <th>Employee</th>
                                             <th>Leave Type</th>
                                             <th>Date & Session</th>
@@ -860,8 +861,10 @@
                                                 data-start-date="{{ date('d M Y', strtotime($leave->start_date)) }}"
                                                 data-session="{{ ucfirst($leave->start_session) }}"
                                                 data-reason="{{ $leave->reason ?? 'No reason provided' }}"
-                                                data-status="{{ $leave->status }}">
+                                                data-status="{{ $leave->status }}"
+                                                data-leave-code="{{ $leave->leave_id }}">
                                                 <td>{{ $loop->iteration }}</td>
+                                                <td><span class="leave-code">{{ $leave->leave_id ?: '—' }}</span></td>
                                                 <td>
                                                     <div class="employee-info">
                                                         <div class="employee-avatar"
@@ -884,7 +887,6 @@
                                                 <td>
                                                     <span
                                                         class="badge bg-primary">{{ $leave->leaveType->name ?? '' }}</span>
-                                                    <div class="leave-code">{{ $leave->leave_id }}</div>
                                                 </td>
                                                 <td>
                                                     <div>
@@ -938,23 +940,14 @@
                                                 <td>
                                                     <x-ui.status-badge :status="$leave->status" />
                                                 </td>
-                                                <td class="text-center">
-                                                    <div class="dropdown">
-                                                        <a href="#" class="action-btn" data-bs-toggle="dropdown"
-                                                            data-bs-offset="0,5">
-                                                            <i class="feather-more-vertical"></i>
-                                                        </a>
-                                                        <ul class="dropdown-menu dropdown-menu-end">
+                                                <td class="text-center text-nowrap">
+                                                            {{-- Icon buttons, as on Team Regularizations (was a ⋮ menu) --}}
                                                             @if ($leave->status == 'pending')
-                                                                <li>
-                                                                    <a class="dropdown-item" href="javascript:void(0)"
-                                                                        onclick="openStatusModal({{ $leave->id }})">
-                                                                        <i class="feather-edit-3"></i>
-                                                                        <span>Update Status</span>
-                                                                    </a>
-                                                                </li>
+                                                                <button type="button" class="action-btn approve" title="Update Status"
+                                                                    onclick="openStatusModal({{ $leave->id }})">
+                                                                    <i class="feather-check-circle"></i>
+                                                                </button>
                                                             @endif
-                                                            <li>
                                                                 @php
                                                                     $jd = $leave->user?->jobDetails;
                                                                     $sessionText = fn ($v) => ['fullday' => 'Full Day', 'session1' => 'Session 1 (First half)', 'session2' => 'Session 2 (Second half)'][$v] ?? ucfirst((string) $v);
@@ -980,18 +973,14 @@
                                                                         'file' => $leave->file ? file_url($leave->file, 'leave') : null,
                                                                     ];
                                                                 @endphp
-                                                                <a class="dropdown-item js-view-leave" href="javascript:void(0)" data-detail="{{ json_encode($detail) }}">
+                                                                <button type="button" class="action-btn view js-view-leave" title="View Details" data-detail="{{ json_encode($detail) }}">
                                                                     <i class="feather-eye"></i>
-                                                                    <span>View Details</span>
-                                                                </a>
-                                                            </li>
-                                                        </ul>
-                                                    </div>
+                                                                </button>
                                                 </td>
                                             </tr>
                                         @empty
                                             <tr>
-                                                <td colspan="8">
+                                                <td colspan="9">
                                                     <x-ui.empty-state icon="calendar" title="No Leave Applications Found" subtitle="There are no leave applications to display" />
                                                 </td>
                                             </tr>
@@ -1242,7 +1231,7 @@
                 let csv = [];
 
                 // Add headers
-                let headers = ['#', 'Employee', 'Leave Type', 'Date & Session', 'Reason', 'Attachment', 'Status'];
+                let headers = ['#', 'Leave Code', 'Employee', 'Leave Type', 'Date & Session', 'Reason', 'Attachment', 'Status'];
                 csv.push(headers.map(h => '"' + h.replace(/"/g, '""') + '"').join(','));
 
                 // Add data rows
@@ -1258,7 +1247,7 @@
                     let status = row.dataset.status || 'N/A';
 
                     // Check attachment
-                    let attachmentCol = row.querySelector('td:nth-child(6)');
+                    let attachmentCol = row.querySelector('td:nth-child(7)');
                     let hasAttachment = attachmentCol && attachmentCol.innerText.trim() !== 'No file';
                     let attachment = hasAttachment ? 'Yes' : 'No';
 
@@ -1269,6 +1258,7 @@
                     // Create row data
                     let rowData = [
                         index + 1,
+                        row.dataset.leaveCode || '',
                         employeeInfo,
                         leaveType,
                         dateSession,

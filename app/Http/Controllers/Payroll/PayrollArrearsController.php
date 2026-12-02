@@ -28,7 +28,7 @@ class PayrollArrearsController extends Controller
             $query->where('status', 'pending'); // default view: what's still outstanding
         }
 
-        $arrears = $query->orderByDesc('created_at')->paginate(20)->withQueryString();
+        $arrears = $query->orderByDesc('created_at')->paginate(config('app.per_page'))->withQueryString();
 
         return view('client.payroll.arrears.index', compact('arrears'));
     }

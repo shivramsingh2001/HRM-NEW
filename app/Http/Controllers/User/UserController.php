@@ -128,7 +128,7 @@ class UserController extends Controller
             $query->orderBy('users.name', 'ASC');
 
             // Get paginated results
-            $users = $query->paginate(15)->withQueryString();
+            $users = $query->paginate(config('app.per_page'))->withQueryString();
 
             // Decode JSON language for each user
             $users->getCollection()->transform(function ($user) {

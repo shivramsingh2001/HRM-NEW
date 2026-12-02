@@ -66,7 +66,7 @@ class OffboardingController extends Controller
                 });
             }
 
-            $offboardings = $query->orderByDesc('created_at')->paginate(15)->withQueryString();
+            $offboardings = $query->orderByDesc('created_at')->paginate(config('app.per_page'))->withQueryString();
 
             $stats = [
                 'total' => OffboardingRequest::count(),
@@ -119,7 +119,7 @@ class OffboardingController extends Controller
                 });
             }
 
-            $offboardings = $query->orderByDesc('created_at')->paginate(15)->withQueryString();
+            $offboardings = $query->orderByDesc('created_at')->paginate(config('app.per_page'))->withQueryString();
 
             $stats = [
                 'total' => OffboardingRequest::whereIn('employee_id', $teamMemberIds)->count(),

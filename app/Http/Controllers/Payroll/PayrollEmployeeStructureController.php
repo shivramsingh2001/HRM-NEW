@@ -40,7 +40,7 @@ class PayrollEmployeeStructureController extends Controller
             });
         }
 
-        $employees = $query->orderBy('name')->paginate(15)->withQueryString();
+        $employees = $query->orderBy('name')->paginate(config('app.per_page'))->withQueryString();
 
         $currentStructures = PayrollEmployeeStructure::current()
             ->whereIn('user_id', $employees->pluck('id'))

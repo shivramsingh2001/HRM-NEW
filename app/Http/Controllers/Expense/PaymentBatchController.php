@@ -248,7 +248,7 @@ class PaymentBatchController extends Controller
         $stats = (clone $query)->selectRaw("COUNT(*) as c, COALESCE(SUM(CASE WHEN status='posted' THEN total_amount END),0) as posted_total, SUM(status='voided') as voided")->first();
 
         return view('client.expense.expense.vouchers', [
-            'batches' => $query->orderByDesc('id')->paginate(20)->withQueryString(),
+            'batches' => $query->orderByDesc('id')->paginate(config('app.per_page'))->withQueryString(),
             'stats' => $stats,
             'filters' => $request->all(),
             'paymentModes' => self::MODES,

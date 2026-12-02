@@ -270,7 +270,7 @@
                         <table class="table table-hover mb-0" id="balanceTable">
                             <thead>
                                 <tr>
-                                    <th>Sr.No</th>
+                                    <th>Sr. No.</th>
                                     <th>Employee</th>
                                     <th>Department</th>
                                     <th>Designation</th>
@@ -328,38 +328,7 @@
                         </table>
                     </div>
 
-                    @if ($balanceRows->hasPages())
-                        <div class="pagination-wrapper">
-                            <div class="pagination-info">
-                                Showing <strong>{{ $balanceRows->firstItem() }}</strong> to
-                                <strong>{{ $balanceRows->lastItem() }}</strong> of
-                                <strong>{{ $balanceRows->total() }}</strong> entries
-                            </div>
-                            <nav aria-label="Leave balance pagination">
-                                <ul class="pagination">
-                                    @if ($balanceRows->onFirstPage())
-                                        <li class="page-item disabled"><span class="page-link"><i class="fas fa-chevron-left"></i></span></li>
-                                    @else
-                                        <li class="page-item"><a class="page-link" href="{{ $balanceRows->previousPageUrl() }}" rel="prev"><i class="fas fa-chevron-left"></i></a></li>
-                                    @endif
-
-                                    @foreach ($balanceRows->getUrlRange(1, $balanceRows->lastPage()) as $page => $url)
-                                        @if ($page == $balanceRows->currentPage())
-                                            <li class="page-item active"><span class="page-link">{{ $page }}</span></li>
-                                        @else
-                                            <li class="page-item"><a class="page-link" href="{{ $url }}">{{ $page }}</a></li>
-                                        @endif
-                                    @endforeach
-
-                                    @if ($balanceRows->hasMorePages())
-                                        <li class="page-item"><a class="page-link" href="{{ $balanceRows->nextPageUrl() }}" rel="next"><i class="fas fa-chevron-right"></i></a></li>
-                                    @else
-                                        <li class="page-item disabled"><span class="page-link"><i class="fas fa-chevron-right"></i></span></li>
-                                    @endif
-                                </ul>
-                            </nav>
-                        </div>
-                    @endif
+                    <x-ui.pagination-footer :paginator="$balanceRows" label="rows" />
                 </div>
             </div>
         @else
@@ -369,6 +338,7 @@
                         <table class="table table-hover mb-0" id="reportTable">
                             <thead>
                                 <tr>
+                                    <th style="width:60px">Sr. No.</th>
                                     @foreach ($headers as $h)
                                         <th>{{ $h }}</th>
                                     @endforeach
@@ -377,13 +347,14 @@
                             <tbody>
                                 @forelse ($rows as $row)
                                     <tr>
+                                        <td>{{ $loop->iteration }}</td>
                                         @foreach ($row as $cell)
                                             <td>{{ $cell }}</td>
                                         @endforeach
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="{{ count($headers) }}" class="text-center py-4 text-muted">Nothing to show for
+                                        <td colspan="{{ count($headers) + 1 }}" class="text-center py-4 text-muted">Nothing to show for
                                             this selection.</td>
                                     </tr>
                                 @endforelse

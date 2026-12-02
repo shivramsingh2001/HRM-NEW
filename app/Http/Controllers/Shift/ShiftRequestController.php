@@ -89,7 +89,7 @@ class ShiftRequestController extends Controller
                 ->orWhereHas('counterpart', fn ($u) => $u->where('name', 'like', "%{$s}%")->orWhere('employee_id', 'like', "%{$s}%")));
         }
 
-        $page = $query->orderByDesc('id')->paginate((int) $request->input('per_page', 20));
+        $page = $query->orderByDesc('id')->paginate((int) $request->input('per_page', config('app.per_page')));
 
         return response()->json([
             'status' => true,

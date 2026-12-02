@@ -46,7 +46,7 @@ class OvertimeController extends Controller
         }
 
         // Get paginated results
-        $requests = $query->orderBy('date', 'desc')->paginate(15);
+        $requests = $query->orderBy('date', 'desc')->paginate(config('app.per_page'));
 
         // Calculate statistics
         $totalRequests = OvertimeRequest::where('tenant_id', $tenantId)
@@ -441,7 +441,7 @@ class OvertimeController extends Controller
 
             // Get paginated results
             $requests = $query->orderBy('overtime_requests.created_at', 'desc')
-                ->paginate(15)
+                ->paginate(config('app.per_page'))
                 ->withQueryString();
 
             // Get employees for filter dropdown (role-based)
@@ -587,7 +587,7 @@ class OvertimeController extends Controller
             $query->where('user_id', $request->user_id);
         }
 
-        $pendingRequests = $query->orderBy('date', 'asc')->paginate(20);
+        $pendingRequests = $query->orderBy('date', 'asc')->paginate(config('app.per_page'));
 
         return view('admin.overtime-approvals', compact('pendingRequests'));
     }

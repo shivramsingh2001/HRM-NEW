@@ -28,7 +28,7 @@ class AnnouncementController extends Controller
             $query = Announcement::where('user_id',$authUser->id)
                 ->orderBy('created_at', 'desc');
 
-            $announcements = $query->paginate(15);
+            $announcements = $query->paginate(config('app.per_page'));
            
             // Count statistics
             $totalAnnouncements = Announcement::where('user_id',$authUser->id)->count();
@@ -71,7 +71,7 @@ class AnnouncementController extends Controller
                 $query->where('announcements.status', $request->status);
             }
 
-            $announcements = $query->paginate(15);
+            $announcements = $query->paginate(config('app.per_page'));
            
             // Count statistics for all announcements
             $totalAnnouncements = Announcement::count();

@@ -26,7 +26,7 @@ class SiteVisitReportController extends Controller
         $filters = $this->dayFilters($request);
 
         return view('client.report.site-visit.day-wise', [
-            'visits' => $this->reports->dayWise(Auth::user(), $filters),
+            'visits' => $this->reports->dayWise(Auth::user(), $filters, config('app.per_page')),
             'filters' => $filters,
             'employees' => $this->reports->employeeOptions(Auth::user()),
             'sites' => Site::where('tenant_id', Auth::user()->tenant_id)->orderBy('site_name')->get(['id', 'site_code', 'site_name']),

@@ -41,7 +41,7 @@ class SiteVisitController extends Controller
         $data = ['tab' => $tab, 'canTeam' => $canTeam, 'filters' => $filters];
         if ($tab === 'team') {
             $data += [
-                'visits' => $this->reports->teamVisits($user, $filters),
+                'visits' => $this->reports->teamVisits($user, $filters, config('app.per_page')),
                 'summary' => $this->reports->teamSummary($user, $filters),
                 'visitedSites' => $this->reports->teamSiteOptions($user),
                 'employees' => $this->reports->employeeOptions($user)->where('id', '!=', $user->id),

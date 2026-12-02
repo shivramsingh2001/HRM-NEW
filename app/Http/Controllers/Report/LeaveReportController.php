@@ -152,7 +152,7 @@ class LeaveReportController extends Controller
         }
 
         $balanceRows = $query->orderBy('users.name')->orderBy('lt.name')
-            ->paginate(15, $selectColumns)
+            ->paginate(config('app.per_page'), $selectColumns)
             ->withQueryString();
 
         return [

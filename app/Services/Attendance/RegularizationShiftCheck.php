@@ -19,6 +19,18 @@ class RegularizationShiftCheck
     }
 
     /**
+     * The in / out times check() should validate for a request type: both
+     * sides for "Both In & Out" and the whole-day types (their times are
+     * optional), none for "In / Out Time Only" (a single side has no order).
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    public static function timesToCheck(?string $type, ?string $in, ?string $out): array
+    {
+        return in_array($type, ['both', ...AttendanceEntryService::WHOLE_DAY_REQUESTS], true) ? [$in, $out] : [null, null];
+    }
+
+    /**
      * @return array{user_shift_id: ?int, field: ?string, error: ?string}
      */
     public function check(int $userId, int $tenantId, string $date, $userShiftId, ?string $inTime, ?string $outTime, bool $outNextDay = false): array

@@ -82,7 +82,7 @@ class RosterController extends Controller
                 $userQuery->whereHas('jobDetails', fn ($q) => $q->where('department', $deptId));
             }
 
-            $users = $userQuery->orderBy('name')->paginate($request->input('per_page', 15))->withQueryString();
+            $users = $userQuery->orderBy('name')->paginate($request->input('per_page', config('app.per_page')))->withQueryString();
             $userIds = collect($users->items())->pluck('id');
 
             // Bulk maps — every shift a user works on a date (primary first,
@@ -444,7 +444,7 @@ class RosterController extends Controller
 
             $userShifts = $query->orderBy('date', 'desc')
                 ->orderBy('user_id')
-                ->paginate($request->per_page ?? 20);
+                ->paginate($request->per_page ?? config('app.per_page'));
 
             return response()->json([
                 'status' => true,

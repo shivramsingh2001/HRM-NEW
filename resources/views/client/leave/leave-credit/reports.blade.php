@@ -543,6 +543,7 @@
                             <table class="table">
                                 <thead>
                                     <tr>
+                                        <th style="width:60px">Sr. No.</th>
                                         <th>Leave Type</th>
                                         <th>Total Credited</th>
                                         <th>Transactions</th>
@@ -552,6 +553,7 @@
                                 <tbody>
                                     @forelse($summaryByType as $summary)
                                         <tr>
+                                            <td>{{ $loop->iteration }}</td>
                                             <td>
                                                 <strong>{{ $summary['type'] }}</strong>
                                             </td>
@@ -569,7 +571,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="4" class="text-center py-5">
+                                            <td colspan="5" class="text-center py-5">
                                                 <div class="empty-state">
                                                     <i class="feather-pie-chart"></i>
                                                     <h4>No Summary Data</h4>
@@ -604,6 +606,7 @@
                             <table class="table">
                                 <thead>
                                     <tr>
+                                        <th style="width:60px">Sr. No.</th>
                                         <th>Date</th>
                                         <th>Employee</th>
                                         <th>Leave Type</th>
@@ -616,6 +619,7 @@
                                 <tbody>
                                     @forelse($paginatedTransactions as $transaction)
                                         <tr>
+                                            <td>{{ $paginatedTransactions->firstItem() + $loop->index }}</td>
                                             <td>
                                                 <span
                                                     class="fw-semibold">{{ $transaction->created_at->format('d M Y') }}</span>
@@ -665,7 +669,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="7" class="text-center py-5">
+                                            <td colspan="8" class="text-center py-5">
                                                 <div class="empty-state">
                                                     <i class="feather-inbox"></i>
                                                     <h4>No Transactions Found</h4>

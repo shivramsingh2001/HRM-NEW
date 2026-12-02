@@ -29,6 +29,14 @@ class MobileRegularizationController extends Controller
         try {
             $authUser = Auth::user();
 
+            // "In Time Only" keeps only the in time, "Out Time Only" only the out time —
+            // the app may send both; the other side must not be saved or applied.
+            if ($request->request_type === 'in_time') {
+                $request->merge(['out_time' => null, 'out_next_day' => 0]);
+            } elseif ($request->request_type === 'out_time') {
+                $request->merge(['in_time' => null]);
+            }
+
             $validator = Validator::make($request->all(), [
                 'date' => 'required|date_format:Y-m-d|before_or_equal:today',
                 'request_type' => 'required|in:in_time,out_time,both,full_day,wfh_not_marked,technical_issue',
@@ -132,6 +140,8 @@ class MobileRegularizationController extends Controller
                     'ar.in_time',
                     'ar.out_time',
                     'ar.out_next_day',
+                    'ar.tenant_id',
+                    'ar.user_shift_id',
                     'ar.reason',
                     'ar.file',
                     'ar.status',
@@ -181,29 +191,7 @@ class MobileRegularizationController extends Controller
             $regularizations = $query->orderBy('created_at', 'desc')
                 ->paginate($perPage);
 
-            $formattedRequests = $regularizations->map(function ($request) {
-                return [
-                    'id' => $request->id,
-                    'date' => $request->date,
-                    'request_type' => $request->request_type,
-                    'in_time' => $request->in_time,
-                    'out_time' => $request->out_time,
-                    // $request here is the regularization row, not the HTTP request.
-                    'out_next_day' => (bool) $request->out_next_day,
-                    'reason' => $request->reason,
-                    'file' => file_url($request->file, 'regularization'),
-                    'status' => $request->status,
-                    'submit_date' => $request->created_at,
-                    'user_id' => $request->user_id,
-                    'employee_id' => $request->employee_id,
-                    'user_name' => $request->user_name,
-                    'user_email' => $request->user_email,
-                    'profile_image' => file_url($request->profile_image, 'profile_photo'),
-                    'designation' => $request->designation,
-                    'approved_by' => $request->approved_by,
-                    'approved_date' => $request->approved_date,
-                ];
-            });
+            $formattedRequests = $regularizations->map(fn ($row) => $this->listRow($row));
 
             $summaryQuery = DB::table('attendance_regularizations')
                 ->where('user_id', $authUser->id);
@@ -283,6 +271,8 @@ class MobileRegularizationController extends Controller
                     'ar.in_time',
                     'ar.out_time',
                     'ar.out_next_day',
+                    'ar.tenant_id',
+                    'ar.user_shift_id',
                     'ar.reason',
                     'ar.file',
                     'ar.status',
@@ -338,29 +328,7 @@ class MobileRegularizationController extends Controller
             $regularizations = $query->orderBy('ar.created_at', 'desc')
                 ->paginate($perPage);
 
-            $formattedRequests = $regularizations->map(function ($request) {
-                return [
-                    'id' => $request->id,
-                    'date' => $request->date,
-                    'request_type' => $request->request_type,
-                    'in_time' => $request->in_time,
-                    'out_time' => $request->out_time,
-                    // $request here is the regularization row, not the HTTP request.
-                    'out_next_day' => (bool) $request->out_next_day,
-                    'reason' => $request->reason,
-                    'file' => file_url($request->file, 'regularization'),
-                    'status' => $request->status,
-                    'submit_date' => $request->created_at,
-                    'user_id' => $request->user_id,
-                    'employee_id' => $request->employee_id,
-                    'user_name' => $request->user_name,
-                    'user_email' => $request->user_email,
-                    'profile_image' => file_url($request->profile_image, 'profile_photo'),
-                    'designation' => $request->designation,
-                    'approved_by' => $request->approved_by,
-                    'approved_date' => $request->approved_date,
-                ];
-            });
+            $formattedRequests = $regularizations->map(fn ($row) => $this->listRow($row));
 
             $reportees = DB::table('users as u')
                 ->select('u.id', 'u.name', 'u.employee_id', 'jd.designation')
@@ -537,5 +505,44 @@ class MobileRegularizationController extends Controller
                 'message' => 'An error occurred. Please try again later.',
             ], 500);
         }
+    }
+
+    /**
+     * One request of the employee / manager lists. $request is the joined
+     * regularization row (not the HTTP request); keys unchanged for the
+     * production app — the shift / original-time keys were added 2026-12-02.
+     */
+    private function listRow(object $request): array
+    {
+        // Added 2026-12-02 (new keys only): shift timing + what was punched before the request.
+        $t = app(\App\Services\Attendance\RegularizationTimesService::class)->forRow((int) $request->id, (int) $request->tenant_id, (int) $request->user_id, (string) $request->date,
+            $request->user_shift_id ? (int) $request->user_shift_id : null, (string) $request->status);
+
+        return [
+            'id' => $request->id,
+            'date' => $request->date,
+            'request_type' => $request->request_type,
+            'in_time' => $request->in_time,
+            'out_time' => $request->out_time,
+            // $request here is the regularization row, not the HTTP request.
+            'out_next_day' => (bool) $request->out_next_day,
+            'reason' => $request->reason,
+            'file' => file_url($request->file, 'regularization'),
+            'status' => $request->status,
+            'submit_date' => $request->created_at,
+            'user_id' => $request->user_id,
+            'employee_id' => $request->employee_id,
+            'user_name' => $request->user_name,
+            'user_email' => $request->user_email,
+            'profile_image' => file_url($request->profile_image, 'profile_photo'),
+            'designation' => $request->designation,
+            'approved_by' => $request->approved_by,
+            'approved_date' => $request->approved_date,
+            'shift_start_time' => $t['shift_start'],
+            'shift_end_time' => $t['shift_end'],
+            'original_in_time' => $t['punched_in'],
+            'original_out_time' => $t['punched_out'],
+            'original_out_next_day' => $t['punched_out_next_day'],
+        ];
     }
 }

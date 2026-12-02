@@ -461,7 +461,7 @@ class LeaveController extends Controller
         // Get paginated results
         $leaves = $leaveQuery
             ->orderBy('leaves.created_at', 'desc')
-            ->paginate(15)
+            ->paginate(config('app.per_page'))
             ->withQueryString();
 
         // Transform file URLs

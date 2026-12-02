@@ -60,7 +60,7 @@ class RequestController extends Controller
             }
 
             // Get paginated results
-            $requests = $query->orderBy('created_at', 'desc')->paginate(15);
+            $requests = $query->orderBy('created_at', 'desc')->paginate(config('app.per_page'));
 
             // Calculate statistics
             $totalRequests = Request::where('user_id', $user->id)->count();
@@ -606,7 +606,7 @@ class RequestController extends Controller
             }
 
             // Get paginated results
-            $requests = $query->orderBy('created_at', 'desc')->paginate(15);
+            $requests = $query->orderBy('created_at', 'desc')->paginate(config('app.per_page'));
 
             // Calculate statistics
             $statsQuery = clone $query;

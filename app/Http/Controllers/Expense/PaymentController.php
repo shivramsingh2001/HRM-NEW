@@ -102,7 +102,7 @@ class PaymentController extends Controller
             }
 
             $payments = $query->orderBy('expense_payments.created_at', 'desc')
-                ->paginate(15)
+                ->paginate(config('app.per_page'))
                 ->withQueryString();
 
             // The list shows voided payments (struck through) for audit, but the totals

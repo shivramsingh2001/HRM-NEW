@@ -376,7 +376,7 @@ class PerformanceController extends Controller
 
         // Paginate the already-ranked array (not the query) so rank/averages
         // reflect the WHOLE filtered team, not just the current page.
-        $perPage = (int) $request->get('per_page', 20);
+        $perPage = (int) $request->get('per_page', config('app.per_page'));
         $currentPage = LengthAwarePaginator::resolveCurrentPage();
         $teamData = new LengthAwarePaginator(
             array_slice($teamData, ($currentPage - 1) * $perPage, $perPage),

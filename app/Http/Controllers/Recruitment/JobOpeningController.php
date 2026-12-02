@@ -48,7 +48,7 @@ class JobOpeningController extends Controller
                 });
             }
 
-            $jobOpenings = $query->orderBy('created_at', 'desc')->paginate(15);
+            $jobOpenings = $query->orderBy('created_at', 'desc')->paginate(config('app.per_page'));
 
             // Get statistics for dashboard
             $stats = [
@@ -485,7 +485,7 @@ class JobOpeningController extends Controller
                 });
             }
 
-            $applications = $query->orderBy('created_at', 'desc')->paginate(15);
+            $applications = $query->orderBy('created_at', 'desc')->paginate(config('app.per_page'));
 
             // Stats — each bucket is mutually exclusive
             $applicationStats = [

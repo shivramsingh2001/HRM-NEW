@@ -52,7 +52,7 @@ class LeaveCreditController extends Controller
             ->where('role', "!=", "admin")
             ->where('status', 1)
             ->orderBy('name')
-            ->paginate(10);
+            ->paginate(config('app.per_page'));
     
         // Calculate total balance for each user (sum of all leave types)
         foreach ($allUsers as $user) {
@@ -152,7 +152,7 @@ class LeaveCreditController extends Controller
         $paginatedTransactions = $baseQuery()
             ->with(['user', 'leaveType'])
             ->orderBy('created_at', 'desc')
-            ->paginate(10)
+            ->paginate(config('app.per_page'))
             ->withQueryString(); // Preserve query parameters in pagination links
 
         // Get users for filter dropdown
@@ -211,7 +211,7 @@ class LeaveCreditController extends Controller
             ->where('user_id', $userId)
             ->where('tenant_id', $tenantId)
             ->orderBy('created_at', 'desc')
-            ->paginate(10); // 👈 Use paginate() not get()
+            ->paginate(config('app.per_page')); // 👈 Use paginate() not get()
 
         // Get all transactions for balance summary (keep this as Collection)
         $allTransactions = LeaveTransaction::with('leaveType')
@@ -254,7 +254,7 @@ class LeaveCreditController extends Controller
             ->where('user_id', $userId)
             ->where('tenant_id', $tenantId)
             ->orderBy('created_at', 'desc')
-            ->paginate(10); // 👈 Use paginate() not get()
+            ->paginate(config('app.per_page')); // 👈 Use paginate() not get()
 
         // Get all transactions for balance summary (keep this as Collection)
         $allTransactions = LeaveTransaction::with('leaveType')

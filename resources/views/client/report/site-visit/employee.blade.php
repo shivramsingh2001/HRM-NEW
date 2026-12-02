@@ -24,17 +24,18 @@
             <div class="card-body p-0">
                 <x-ui.data-table>
                     <thead>
-                        <tr><th style="width:160px;">Date</th><th class="text-center" style="width:90px;">Visits</th><th>Outlets Visited</th></tr>
+                        <tr><th style="width:60px">Sr. No.</th><th style="width:160px;">Date</th><th class="text-center" style="width:90px;">Visits</th><th>Outlets Visited</th></tr>
                     </thead>
                     <tbody>
                         @forelse ($days as $d)
                             <tr class="{{ $d['visits'] ? '' : 'text-muted' }}">
+                                <td>{{ $loop->iteration }}</td>
                                 <td>{{ \Carbon\Carbon::parse($d['date'])->format('D, d M') }}</td>
                                 <td class="text-center">{{ $d['visits'] ?: '' }}</td>
                                 <td>{{ implode(', ', $d['sites']) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="3"><x-ui.empty-state icon="calendar" title="No days to show" /></td></tr>
+                            <tr><td colspan="4"><x-ui.empty-state icon="calendar" title="No days to show" /></td></tr>
                         @endforelse
                     </tbody>
                 </x-ui.data-table>
@@ -46,12 +47,13 @@
             <div class="card-body p-0">
                 <x-ui.data-table>
                     <thead>
-                        <tr><th>Date &amp; Time</th><th>Outlet</th><th>Contact</th><th>Stock</th><th>Remarks</th><th>File</th></tr>
+                        <tr><th style="width:60px">Sr. No.</th><th>Date &amp; Time</th><th>Outlet</th><th>Contact</th><th>Stock</th><th>Remarks</th><th>File</th></tr>
                     </thead>
                     <tbody>
                         @forelse ($visits as $v)
                             @php $fileUrl = file_url($v->file_path, \App\Services\Site\SiteVisitService::FILE_MODULE); @endphp
                             <tr>
+                                <td>{{ $loop->iteration }}</td>
                                 <td class="text-nowrap">{{ $v->visited_at->format('d M Y, h:i A') }}</td>
                                 <td>{{ $v->site->site_name ?? '—' }} <div class="text-muted small">{{ $v->site->site_code ?? '' }}</div></td>
                                 <td>{{ $v->contact_person_name ?: '—' }}@if ($v->contact_mobile)<div class="text-muted small">{{ $v->contact_mobile }}</div>@endif</td>
@@ -60,7 +62,7 @@
                                 <td>@if ($fileUrl)<a href="{{ $fileUrl }}" target="_blank" rel="noopener"><i class="feather-paperclip"></i> View</a>@else — @endif</td>
                             </tr>
                         @empty
-                            <tr><td colspan="6"><x-ui.empty-state icon="map-pin" title="No visits this month" /></td></tr>
+                            <tr><td colspan="7"><x-ui.empty-state icon="map-pin" title="No visits this month" /></td></tr>
                         @endforelse
                     </tbody>
                 </x-ui.data-table>

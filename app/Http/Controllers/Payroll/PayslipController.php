@@ -82,7 +82,7 @@ class PayslipController extends Controller
                 $query->whereRaw('RIGHT(payroll_month, 2) = ?', [str_pad($request->month, 2, '0', STR_PAD_LEFT)]);
             }
 
-            $salarySlips = $query->orderBy('payroll_month', 'desc')->paginate(20);
+            $salarySlips = $query->orderBy('payroll_month', 'desc')->paginate(config('app.per_page'));
 
             $years = MonthlyPayroll::where('user_id', $authUser->id)
                 ->whereIn(DB::raw('LOWER(payment_status)'), ['paid', 'processed'])

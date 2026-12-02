@@ -459,10 +459,11 @@
             </div>
 
             <!-- Daily Detail Table -->
-            <div class="detail-table-wrapper">
+            <div class="detail-table-wrapper table-responsive">
                 <table class="detail-table">
                     <thead>
                         <tr>
+                            <th style="width:60px">Sr. No.</th>
                             <th>Label</th>
                             <th>IN Time</th>
                             <th>OUT Time</th>
@@ -478,6 +479,7 @@
                     <tbody>
                         @forelse($dailyData as $day => $data)
                             <tr>
+                                <td>{{ $loop->iteration }}</td>
                                 <td><strong>{{ $day }}</strong></td>
                                 <td>{{ $data['in_time'] }}</td>
                                 <td>{{ $data['out_time'] }}</td>
@@ -512,7 +514,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ ! empty($showDistance) ? 10 : 9 }}" class="text-center py-4">
+                                <td colspan="{{ ! empty($showDistance) ? 11 : 10 }}" class="text-center py-4">
                                     <div class="text-muted">No attendance data found for this month.</div>
                                 </td>
                             </tr>

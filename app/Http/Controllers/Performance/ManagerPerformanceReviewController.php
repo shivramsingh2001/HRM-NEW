@@ -42,7 +42,7 @@ class ManagerPerformanceReviewController extends Controller
         $departmentId = $request->get('department_id');
         $statusFilter = $request->get('status');
         $employeeId = $request->get('employee_id');
-        $perPage = $request->get('per_page', 20);
+        $perPage = $request->get('per_page', config('app.per_page'));
 
         // Build query for employees
         $query = User::where('status', '1')

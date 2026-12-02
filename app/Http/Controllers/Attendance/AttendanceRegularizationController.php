@@ -63,7 +63,8 @@ class AttendanceRegularizationController extends Controller
         }
 
         // Get regularizations with pagination
-        $regularizations = $query->orderBy('created_at', 'desc')->paginate(15);
+        $regularizations = $query->orderBy('created_at', 'desc')->paginate(config('app.per_page'));
+        $times = app(\App\Services\Attendance\RegularizationTimesService::class)->forList($regularizations);
 
         // Calculate statistics
         $totalRegularizations = AttendanceRegularization::where('user_id', $user_id)
@@ -87,6 +88,7 @@ class AttendanceRegularizationController extends Controller
 
         return view('client.attendance.regularization', compact(
             'regularizations',
+            'times',
             'totalRegularizations',
             'pendingRegularizations',
             'approvedRegularizations',
@@ -135,9 +137,8 @@ class AttendanceRegularizationController extends Controller
             (int) Auth::user()->tenant_id,
             \Carbon\Carbon::parse($request->date)->toDateString(),
             $request->input('user_shift_id'),
-            $request->request_type == 'both' ? $request->in_time : null,
-            $request->request_type == 'both' ? $request->out_time : null,
-            $request->boolean('out_next_day'),
+            ...\App\Services\Attendance\RegularizationShiftCheck::timesToCheck($request->request_type, $request->in_time, $request->out_time),
+            outNextDay: $request->boolean('out_next_day'),
         );
         if ($shiftCheck['error']) {
             return response()->json([
@@ -241,9 +242,8 @@ class AttendanceRegularizationController extends Controller
 
         $shiftCheck = app(\App\Services\Attendance\RegularizationShiftCheck::class)->check(
             (int) $employee->id, $tenantId, $date, $request->input('user_shift_id'),
-            $request->request_type == 'both' ? $request->in_time : null,
-            $request->request_type == 'both' ? $request->out_time : null,
-            $request->boolean('out_next_day'),
+            ...\App\Services\Attendance\RegularizationShiftCheck::timesToCheck($request->request_type, $request->in_time, $request->out_time),
+            outNextDay: $request->boolean('out_next_day'),
         );
         if ($shiftCheck['error']) {
             return response()->json(['success' => false, 'errors' => [$shiftCheck['field'] => [$shiftCheck['error']]]], 422);
@@ -367,9 +367,8 @@ class AttendanceRegularizationController extends Controller
             (int) Auth::user()->tenant_id,
             \Carbon\Carbon::parse($request->date)->toDateString(),
             $request->input('user_shift_id'),
-            $request->request_type == 'both' ? $request->in_time : null,
-            $request->request_type == 'both' ? $request->out_time : null,
-            $request->boolean('out_next_day'),
+            ...\App\Services\Attendance\RegularizationShiftCheck::timesToCheck($request->request_type, $request->in_time, $request->out_time),
+            outNextDay: $request->boolean('out_next_day'),
         );
         if ($shiftCheck['error']) {
             return response()->json([
@@ -722,7 +721,7 @@ class AttendanceRegularizationController extends Controller
             $query->whereDate('date', '<=', $request->to_date);
         }
         
-        $regularizations = $query->orderBy('created_at', 'desc')->paginate(15);
+        $regularizations = $query->orderBy('created_at', 'desc')->paginate(config('app.per_page'));
         
         // Calculate statistics using Eloquent
         $statsQuery = AttendanceRegularization::where('tenant_id', $authUser->tenant_id);

@@ -129,7 +129,7 @@ class TaskController extends Controller
             }
             $query->orderBy('tasks.id', 'desc');
 
-            $tasks = $query->paginate(20)->appends($request->query());
+            $tasks = $query->paginate(config('app.per_page'))->appends($request->query());
 
             // Attach members to each task in ONE query
             $members = DB::table('task_assigns')
@@ -329,7 +329,7 @@ class TaskController extends Controller
             }
 
             // Get paginated tasks
-            $tasks = $query->paginate(20)->appends($request->query());
+            $tasks = $query->paginate(config('app.per_page'))->appends($request->query());
 
 
             // Get projects for filter dropdown

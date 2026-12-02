@@ -496,7 +496,7 @@ class TaskReportController extends Controller
         $query->orderBy('tasks.task_date', 'desc')->orderBy('tasks.id', 'desc');
 
         $tasks = $paginate
-            ? $query->paginate(25)->appends($request->query())
+            ? $query->paginate(config('app.per_page'))->appends($request->query())
             : $query->get();
 
         $taskIds = $tasks->pluck('id')->toArray();
@@ -637,7 +637,7 @@ class TaskReportController extends Controller
                         ->orWhere('users.email', 'like', "%{$search}%");
                 }))
                 ->orderBy('users.name')
-                ->paginate(20)
+                ->paginate(config('app.per_page'))
                 ->appends($request->query());
 
             $userIds = collect($users->items())->pluck('id')->toArray();
@@ -1034,7 +1034,7 @@ class TaskReportController extends Controller
                         ->orWhere('users.email', 'like', "%{$search}%");
                 }))
                 ->orderBy('users.name')
-                ->paginate(20)
+                ->paginate(config('app.per_page'))
                 ->appends($request->query());
 
             $userIds = collect($users->items())->pluck('id')->toArray();

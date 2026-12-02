@@ -33,7 +33,7 @@ class PayrollBonusController extends Controller
             $query->where('status', $request->status);
         }
 
-        $bonuses = $query->orderByDesc('created_at')->paginate(20)->withQueryString();
+        $bonuses = $query->orderByDesc('created_at')->paginate(config('app.per_page'))->withQueryString();
 
         $employees = User::where('status', 1)->orderBy('name')->get(['id', 'name', 'employee_id']);
 

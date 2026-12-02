@@ -34,6 +34,7 @@
                 <x-ui.data-table>
                     <thead>
                         <tr>
+                            <th style="width:60px">Sr. No.</th>
                             <th>Employee</th>
                             <th>Outlet</th>
                             <th>Time</th>
@@ -48,6 +49,7 @@
                         @forelse ($visits as $v)
                             @php $fileUrl = file_url($v->file_path, \App\Services\Site\SiteVisitService::FILE_MODULE); @endphp
                             <tr>
+                                <td>{{ method_exists($visits, 'firstItem') ? $visits->firstItem() + $loop->index : $loop->iteration }}</td>
                                 <td>
                                     <div class="fw-semibold">{{ $v->user->name ?? '—' }}</div>
                                     <div class="text-muted small">{{ $v->user->employee_id ?? '' }}</div>
@@ -73,7 +75,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="8"><x-ui.empty-state icon="map-pin" title="No visits on {{ \Carbon\Carbon::parse($filters['date'])->format('d M Y') }}" /></td></tr>
+                            <tr><td colspan="9"><x-ui.empty-state icon="map-pin" title="No visits on {{ \Carbon\Carbon::parse($filters['date'])->format('d M Y') }}" /></td></tr>
                         @endforelse
                     </tbody>
                 </x-ui.data-table>
