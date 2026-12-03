@@ -4,7 +4,24 @@ namespace App\Models;
 
 use App\Traits\TenantTrait;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int $asset_id
+ * @property int $user_id
+ * @property string|null $status
+ * @property \Illuminate\Support\Carbon|null $assigned_at
+ * @property \Illuminate\Support\Carbon|null $expected_return_date
+ * @property \Illuminate\Support\Carbon|null $accepted_at
+ * @property \Illuminate\Support\Carbon|null $returned_at
+ * @property string|null $return_condition
+ * @property string|null $remarks
+ * @property string|null $acknowledgement_note
+ * @property-read Asset|null $asset
+ * @property-read User|null $assignedBy
+ */
 class AssetAssignment extends Model
 {
     use TenantTrait;
@@ -23,27 +40,32 @@ class AssetAssignment extends Model
         'returned_at' => 'datetime',
     ];
 
-    public function asset()
+    /** @return BelongsTo<Asset, $this> */
+    public function asset(): BelongsTo
     {
         return $this->belongsTo(Asset::class, 'asset_id');
     }
 
-    public function user()
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    public function assignedBy()
+    /** @return BelongsTo<User, $this> */
+    public function assignedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_by');
     }
 
-    public function acceptedBy()
+    /** @return BelongsTo<User, $this> */
+    public function acceptedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'accepted_by');
     }
 
-    public function returnedTo()
+    /** @return BelongsTo<User, $this> */
+    public function returnedTo(): BelongsTo
     {
         return $this->belongsTo(User::class, 'returned_to');
     }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Traits\TenantTrait;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AssetAttachment extends Model
 {
@@ -14,12 +15,14 @@ class AssetAttachment extends Model
         'context', 'original_filename', 'mime_type', 'file_size',
     ];
 
-    public function asset()
+    /** @return BelongsTo<Asset, $this> */
+    public function asset(): BelongsTo
     {
         return $this->belongsTo(Asset::class, 'asset_id');
     }
 
-    public function uploadedBy()
+    /** @return BelongsTo<User, $this> */
+    public function uploadedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');
     }

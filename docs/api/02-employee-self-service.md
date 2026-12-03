@@ -142,6 +142,116 @@ With nobody to celebrate: `200` with `"message": "No birthdays or work anniversa
 
 ---
 
+## GET /my-assets
+
+**Purpose:** The employee's own assets for a "My Assets" screen (added 2026-12-03). Same set as the web My Assets page (`AssetController::myAssets`): every asset the caller has ever had an assignment for — current, waiting for acceptance, and returned.
+
+**Controller / service:** `App\Http\Controllers\Api\Asset\MyAssetController@index` → `App\Services\Asset\MyAssetService::paginate()` / `summary()`.
+
+**Auth:** JWT bearer + singleLogin. **Middleware:** `feature:asset_management`, `permission:assets,view` (employees have `assets.view = own` by default in `config/rbac.php`). **Tenant scope:** `Asset` / `AssetAssignment` use `TenantTrait`.
+
+**Query parameters (all optional):**
+
+| Param | Values | Meaning |
+|---|---|---|
+| `filter` | `current` / `pending` / `past` | judged on the caller's latest assignment of each asset: `current` = pending_acceptance or accepted, `pending` = waiting for my acceptance, `past` = returned / transferred away. Omit for all. |
+| `status` | an asset status (`available, pending_acceptance, assigned, in_repair, damaged, lost, retired, disposed`) | the asset's own status |
+| `search` | text | name, asset code, serial number, brand |
+| `per_page` | 1–100, default 20 | |
+
+**Sample request:**
+
+```bash
+curl -X GET "https://hrms.shurttech.com/api/my-assets?filter=current" \
+  -H "Authorization: Bearer <jwt>" -H "Device-Token: <device-token>" -H "Accept: application/json"
+```
+
+**Success response:** `200 OK`
+
+```json
+{
+  "success": true,
+  "message": "Assets fetched successfully.",
+  "data": [
+    {
+      "id": 41, "asset_code": "AST-00041", "name": "Dell Latitude 5440", "category": "Laptop", "type": "Electronics",
+      "brand": "Dell", "model_number": "5440", "serial_number": "SN123", "status": "pending_acceptance",
+      "status_label": "Pending Acceptance", "condition": "good", "branch": "Head Office", "location_notes": null,
+      "image_url": "https://…/asset.jpg", "is_with_me": false,
+      "my_assignment": {
+        "id": 77, "status": "pending_acceptance", "status_label": "Pending Acceptance", "can_accept": true,
+        "assigned_at": "2026-12-03 10:15:00", "assigned_at_formatted": "03 Dec 2026 10:15 AM", "assigned_by": "HR Admin",
+        "expected_return_date": null, "accepted_at": null, "accepted_at_formatted": null, "acknowledgement_note": null,
+        "returned_at": null, "returned_at_formatted": null, "return_condition": null, "remarks": null
+      },
+      "warranty": { "end_date": "2027-06-30", "provider": "Dell", "status": "active" },
+      "open_repair": null
+    }
+  ],
+  "summary": { "current": 2, "pending_acceptance": 1, "past": 3, "total": 5 },
+  "pagination": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 2 }
+}
+```
+
+With nothing to show: `200`, `"message": "No assets found."`, empty `data`.
+
+**Notes:**
+- `my_assignment` is the caller's **latest** assignment of that asset. Show the **Accept** button only when `my_assignment.can_accept` is `true`, and send `my_assignment.id` to the accept endpoint.
+- `is_with_me` = the asset is currently held by the caller (`assets.current_assignee_id`). `open_repair` is filled only then.
+- `warranty.status`: `active`, `expiring_soon` (ends within 30 days), `expired`, or `null` (no end date).
+- Purchase cost / vendor are not returned (employee view).
+- `summary` counts are over all of the caller's assets (not affected by the filters).
+
+**Error responses:** `403` (plan / permission, see common errors), `500` `{"success": false, "message": "Unable to fetch your assets. Please try again later."}`.
+
+---
+
+## GET /my-assets/{id}
+
+**Purpose:** One asset's detail (added 2026-12-03). `{id}` is the **asset id** (plain integer, `data[].id` from the list).
+
+**Controller / service:** `MyAssetController@show` → `MyAssetService::show()`. Same middleware as the list.
+
+**Success response:** `200` — `data` = every key of a list item, plus:
+
+| Key | Content |
+|---|---|
+| `description`, `warranty_start_date` | asset details |
+| `assignments[]` | all of the caller's assignments of this asset, newest first (same shape as `my_assignment`) |
+| `timeline[]` | the asset's history entries about the caller (max 50, newest first): `action` (e.g. `ASSIGNED`, `ACCEPTED`, `RETURNED`, `TRANSFERRED`), `action_label`, `status`, `remarks`, `by`, `at`, `at_formatted` |
+
+History about other employees who held the asset is **not** returned.
+
+**Error responses:** `404` `{"success": false, "message": "Asset not found or not associated with your account."}` (also for an asset the caller never had), `500`.
+
+---
+
+## POST /my-assets/assignments/{id}/accept
+
+**Purpose:** Accept an asset assigned to me (added 2026-12-03) — same as the web **Accept** button. `{id}` is the **assignment id** (`my_assignment.id`). Runs `AssetLifecycleService::accept()`: the assignment becomes `accepted`, the asset becomes `assigned` to the caller, history + audit log are written and the person who assigned it is notified.
+
+**Controller:** `MyAssetController@accept`, request `App\Http\Requests\Api\AcceptAssetRequest`. Same middleware as the list.
+
+**Body (JSON or form):**
+
+| Field | Rules |
+|---|---|
+| `note` | optional, string, max 1000 — acknowledgement note (e.g. "Received with charger") |
+
+**Success response:** `200` `{"success": true, "message": "Asset accepted.", "data": { …same as GET /my-assets/{id} } }`
+
+**Error responses:**
+
+| HTTP Status | Condition | Example body |
+|---|---|---|
+| 404 | assignment does not exist or is not the caller's | `{"success": false, "message": "Assignment not found or not assigned to you."}` |
+| 422 | assignment is not `pending_acceptance` (already accepted / returned) | `{"success": false, "message": "This asset is not waiting for your acceptance."}` |
+| 422 | asset state no longer allows it | `{"success": false, "message": "Cannot accept an asset that is currently \"in repair\"."}` |
+| 422 | `note` too long | `{"success": false, "message": "The note field must not be greater than 1000 characters.", "errors": {…}}` |
+| 500 | unexpected | `{"success": false, "message": "Failed to accept the asset. Please try again later."}` |
+
+---
+
 ## GET /fetch-all-user
 
 **Purpose:** Fetch the company directory (all active non-admin users other than the caller) — used for things like picking a colleague/assignee in the mobile app.

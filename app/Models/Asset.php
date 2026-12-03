@@ -4,12 +4,37 @@ namespace App\Models;
 
 use App\Traits\TenantTrait;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property string|null $asset_code
+ * @property string|null $name
+ * @property string|null $status
+ * @property string|null $condition
+ * @property string|null $brand
+ * @property string|null $model_number
+ * @property string|null $serial_number
+ * @property string|null $description
+ * @property string|null $image
+ * @property string|null $location_notes
+ * @property string|null $warranty_provider
+ * @property \Illuminate\Support\Carbon|null $warranty_start_date
+ * @property \Illuminate\Support\Carbon|null $warranty_end_date
+ * @property int|null $current_assignee_id
+ * @property-read AssetCategory|null $category
+ * @property-read AssetType|null $type
+ * @property-read CompanyBranch|null $branch
+ * @property-read AssetRepair|null $activeRepair
+ */
 class Asset extends Model
 {
-    use TenantTrait;
     use SoftDeletes;
+    use TenantTrait;
 
     protected $fillable = [
         'tenant_id', 'asset_code', 'name', 'status',
@@ -39,88 +64,104 @@ class Asset extends Model
         'damaged', 'lost', 'retired', 'disposed',
     ];
 
-    public function category()
+    /** @return BelongsTo<AssetCategory, $this> */
+    public function category(): BelongsTo
     {
         return $this->belongsTo(AssetCategory::class, 'asset_category_id');
     }
 
-    public function type()
+    /** @return BelongsTo<AssetType, $this> */
+    public function type(): BelongsTo
     {
         return $this->belongsTo(AssetType::class, 'asset_type_id');
     }
 
-    public function vendor()
+    /** @return BelongsTo<Vendor, $this> */
+    public function vendor(): BelongsTo
     {
         return $this->belongsTo(Vendor::class, 'vendor_id');
     }
 
-    public function branch()
+    /** @return BelongsTo<CompanyBranch, $this> */
+    public function branch(): BelongsTo
     {
         return $this->belongsTo(CompanyBranch::class, 'branch_id');
     }
 
-    public function currentAssigneeUser()
+    /** @return BelongsTo<User, $this> */
+    public function currentAssigneeUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'current_assignee_id');
     }
 
-    public function createdBy()
+    /** @return BelongsTo<User, $this> */
+    public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    public function assignments()
+    /** @return HasMany<AssetAssignment, $this> */
+    public function assignments(): HasMany
     {
         return $this->hasMany(AssetAssignment::class, 'asset_id');
     }
 
-    public function currentAssignment()
+    /** @return HasOne<AssetAssignment, $this> */
+    public function currentAssignment(): HasOne
     {
         return $this->hasOne(AssetAssignment::class, 'asset_id')
             ->whereNotIn('status', ['returned', 'transferred'])
             ->latestOfMany('assigned_at');
     }
 
-    public function activeRepair()
+    /** @return HasOne<AssetRepair, $this> */
+    public function activeRepair(): HasOne
     {
         return $this->hasOne(AssetRepair::class, 'asset_id')
             ->whereNotIn('status', ['completed', 'cancelled'])
             ->latestOfMany('reported_at');
     }
 
-    public function activeDamageReport()
+    /** @return HasOne<AssetDamageReport, $this> */
+    public function activeDamageReport(): HasOne
     {
         return $this->hasOne(AssetDamageReport::class, 'asset_id')
             ->whereNull('resolution')
             ->latestOfMany('reported_at');
     }
 
-    public function transfers()
+    /** @return HasMany<AssetTransfer, $this> */
+    public function transfers(): HasMany
     {
         return $this->hasMany(AssetTransfer::class, 'asset_id');
     }
 
-    public function repairs()
+    /** @return HasMany<AssetRepair, $this> */
+    public function repairs(): HasMany
     {
         return $this->hasMany(AssetRepair::class, 'asset_id');
     }
 
-    public function damageReports()
+    /** @return HasMany<AssetDamageReport, $this> */
+    public function damageReports(): HasMany
     {
         return $this->hasMany(AssetDamageReport::class, 'asset_id');
     }
 
-    public function disposal()
+    /** @return HasOne<AssetDisposal, $this> */
+    public function disposal(): HasOne
     {
         return $this->hasOne(AssetDisposal::class, 'asset_id');
     }
 
-    public function histories()
+    /** @return HasMany<AssetHistory, $this> */
+    public function histories(): HasMany
     {
         return $this->hasMany(AssetHistory::class, 'asset_id')->orderByDesc('created_at');
     }
 
-    public function attachments()
+    /** @return HasMany<AssetAttachment, $this> */
+    public function attachments(): HasMany
     {
         return $this->hasMany(AssetAttachment::class, 'asset_id');
     }
