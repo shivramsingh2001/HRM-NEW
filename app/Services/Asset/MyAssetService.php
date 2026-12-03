@@ -115,7 +115,7 @@ class MyAssetService
         return $this->row($asset, $mine->first(), $me) + [
             'description' => $asset->description,
             'warranty_start_date' => $asset->warranty_start_date?->toDateString(),
-            'assignments' => $mine->map(fn (AssetAssignment $as) => $this->assignment($as))->values()->all(),
+            'assignments' => $mine->map(fn (AssetAssignment $as) => $this->assignment($as, (int) $asset->current_assignee_id === (int) $me->id))->values()->all(),
             'timeline' => $timeline,
         ];
     }
@@ -176,7 +176,7 @@ class MyAssetService
             'location_notes' => $a->location_notes,
             'image_url' => $a->image ? file_url($a->image, 'asset_attachment') : null,
             'is_with_me' => $holding,
-            'my_assignment' => $mine ? $this->assignment($mine) : null,
+            'my_assignment' => $mine ? $this->assignment($mine, $holding) : null,
             'warranty' => [
                 'end_date' => $a->warranty_end_date?->toDateString(),
                 'provider' => $a->warranty_provider,
@@ -192,7 +192,7 @@ class MyAssetService
     }
 
     /** @return array<string, mixed> */
-    private function assignment(AssetAssignment $as): array
+    private function assignment(AssetAssignment $as, bool $assetWithMe): array
     {
         $fmt = fn ($d) => $d ? Carbon::parse($d)->format('d M Y h:i A') : null;
 
@@ -201,6 +201,8 @@ class MyAssetService
             'status' => $as->status,
             'status_label' => ucwords(str_replace('_', ' ', (string) $as->status)),
             'can_accept' => $as->status === 'pending_acceptance',
+            // same rule as the web My Assets "Return" button: accepted and the asset is with me
+            'can_return' => $as->status === 'accepted' && $assetWithMe,
             'assigned_at' => $as->assigned_at?->toDateTimeString(),
             'assigned_at_formatted' => $fmt($as->assigned_at),
             'assigned_by' => $as->assignedBy?->name,

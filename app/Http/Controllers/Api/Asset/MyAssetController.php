@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Asset;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\AcceptAssetRequest;
+use App\Http\Requests\Api\ReturnAssetRequest;
 use App\Services\Asset\AssetLifecycleService;
 use App\Services\Asset\MyAssetService;
 use Exception;
@@ -93,6 +94,37 @@ class MyAssetController extends Controller
             report($e);
 
             return response()->json(['success' => false, 'message' => 'Failed to accept the asset. Please try again later.'], 500);
+        }
+    }
+
+    /** POST /api/my-assets/assignments/{id}/return — assignment id; only when my_assignment.can_return. */
+    public function returnAsset(ReturnAssetRequest $request, int $id, AssetLifecycleService $lifecycle): JsonResponse
+    {
+        $me = Auth::user();
+        $assignment = $this->myAssets->myAssignment($me, $id);
+        if (! $assignment) {
+            return response()->json(['success' => false, 'message' => 'Assignment not found or not assigned to you.'], 404);
+        }
+        // same rule as the web My Assets "Return" button: accepted and the asset is with me
+        if ($assignment->status !== 'accepted' || (int) $assignment->asset?->current_assignee_id !== (int) $me->id) {
+            return response()->json(['success' => false, 'message' => 'This asset is not currently with you, so it cannot be returned.'], 422);
+        }
+
+        try {
+            $lifecycle->returnAsset($assignment, $me, $request->only(['return_condition', 'remarks']));
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Asset returned.',
+                'data' => $this->myAssets->show($me, (int) $assignment->asset_id),
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (Exception $e) {
+            Log::error('My asset return API error: '.$e->getMessage());
+            report($e);
+
+            return response()->json(['success' => false, 'message' => 'Failed to return the asset. Please try again later.'], 500);
         }
     }
 }

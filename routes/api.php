@@ -101,11 +101,12 @@ Route::middleware('tenant')->group(function () {
         // Today's birthdays + work anniversaries in the company (any signed-in user; not plan-gated)
         Route::get('/user/celebrations/today', [\App\Http\Controllers\Api\User\CelebrationController::class, 'today']);
 
-        // My Assets (2026-12-03): the employee's own assets + accept, same guards as the web My Assets page
+        // My Assets (2026-12-03): the employee's own assets + accept / return, same guards as the web My Assets page
         Route::prefix('my-assets')->middleware(['feature:asset_management', 'permission:assets,view'])->group(function () {
             Route::get('/', [\App\Http\Controllers\Api\Asset\MyAssetController::class, 'index']);
             Route::get('/{id}', [\App\Http\Controllers\Api\Asset\MyAssetController::class, 'show'])->whereNumber('id');
             Route::post('/assignments/{id}/accept', [\App\Http\Controllers\Api\Asset\MyAssetController::class, 'accept'])->whereNumber('id');
+            Route::post('/assignments/{id}/return', [\App\Http\Controllers\Api\Asset\MyAssetController::class, 'returnAsset'])->whereNumber('id');
         });
 
         //Leave

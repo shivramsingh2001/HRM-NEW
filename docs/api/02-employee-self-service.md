@@ -179,7 +179,7 @@ curl -X GET "https://hrms.shurttech.com/api/my-assets?filter=current" \
       "status_label": "Pending Acceptance", "condition": "good", "branch": "Head Office", "location_notes": null,
       "image_url": "https://…/asset.jpg", "is_with_me": false,
       "my_assignment": {
-        "id": 77, "status": "pending_acceptance", "status_label": "Pending Acceptance", "can_accept": true,
+        "id": 77, "status": "pending_acceptance", "status_label": "Pending Acceptance", "can_accept": true, "can_return": false,
         "assigned_at": "2026-12-03 10:15:00", "assigned_at_formatted": "03 Dec 2026 10:15 AM", "assigned_by": "HR Admin",
         "expected_return_date": null, "accepted_at": null, "accepted_at_formatted": null, "acknowledgement_note": null,
         "returned_at": null, "returned_at_formatted": null, "return_condition": null, "remarks": null
@@ -196,7 +196,7 @@ curl -X GET "https://hrms.shurttech.com/api/my-assets?filter=current" \
 With nothing to show: `200`, `"message": "No assets found."`, empty `data`.
 
 **Notes:**
-- `my_assignment` is the caller's **latest** assignment of that asset. Show the **Accept** button only when `my_assignment.can_accept` is `true`, and send `my_assignment.id` to the accept endpoint.
+- `my_assignment` is the caller's **latest** assignment of that asset. Show **Accept** only when `my_assignment.can_accept` is `true`, and **Return** only when `my_assignment.can_return` is `true` (accepted and the asset is with the caller — same rule as the web page); send `my_assignment.id` to the accept / return endpoint.
 - `is_with_me` = the asset is currently held by the caller (`assets.current_assignee_id`). `open_repair` is filled only then.
 - `warranty.status`: `active`, `expiring_soon` (ends within 30 days), `expired`, or `null` (no end date).
 - Purchase cost / vendor are not returned (employee view).
@@ -249,6 +249,33 @@ History about other employees who held the asset is **not** returned.
 | 422 | asset state no longer allows it | `{"success": false, "message": "Cannot accept an asset that is currently \"in repair\"."}` |
 | 422 | `note` too long | `{"success": false, "message": "The note field must not be greater than 1000 characters.", "errors": {…}}` |
 | 500 | unexpected | `{"success": false, "message": "Failed to accept the asset. Please try again later."}` |
+
+---
+
+## POST /my-assets/assignments/{id}/return
+
+**Purpose:** Hand back an asset I hold (added 2026-12-03) — same as the web My Assets **Return** button. `{id}` is the **assignment id** (`my_assignment.id`); allowed only when `my_assignment.can_return` is `true` (assignment `accepted` and the asset is currently with the caller). Runs `AssetLifecycleService::returnAsset()`: the assignment becomes `returned`, the asset becomes `available` with no holder, history + audit log are written.
+
+**Controller:** `MyAssetController@returnAsset`, request `App\Http\Requests\Api\ReturnAssetRequest`. Same middleware as the list.
+
+**Body (JSON or form):**
+
+| Field | Rules |
+|---|---|
+| `return_condition` | optional, one of `new`, `good`, `fair`, `poor`, `damaged` |
+| `remarks` | optional, string, max 1000 |
+
+**Success response:** `200` `{"success": true, "message": "Asset returned.", "data": { …same as GET /my-assets/{id} } }` — the asset now shows `is_with_me: false` and the assignment `status: "returned"`.
+
+**Error responses:**
+
+| HTTP Status | Condition | Example body |
+|---|---|---|
+| 404 | assignment does not exist or is not the caller's | `{"success": false, "message": "Assignment not found or not assigned to you."}` |
+| 422 | not accepted yet, already returned, or the asset is no longer with the caller | `{"success": false, "message": "This asset is not currently with you, so it cannot be returned."}` |
+| 422 | asset state no longer allows it (e.g. in repair) | `{"success": false, "message": "Cannot return an asset that is currently \"in repair\"."}` |
+| 422 | invalid `return_condition` / `remarks` too long | `{"success": false, "message": "The selected return condition is invalid.", "errors": {…}}` |
+| 500 | unexpected | `{"success": false, "message": "Failed to return the asset. Please try again later."}` |
 
 ---
 
