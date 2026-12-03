@@ -2,69 +2,56 @@
 
 @section('style')
     <style>
-        /* Report tabs — compact segmented pill bar: ONE rounded outer border, equal-width segments,
-           active = blue gradient (same #0D6EFD→#0D6EFD as the theme buttons) / white text, inactive = white / dark text. */
+        /* Report tabs (2026-12-03) — same separate pills as the report sub-tabs
+           (client/report/partials/report-subnav.blade.php, e.g. /report/project/summary):
+           each pill as wide as its name, wrapping onto more rows when needed;
+           inactive = light grey with a thin border, active = solid blue / white text. */
         #reportTab {
             display: flex;
-            flex-wrap: nowrap;
-            align-items: stretch;
-            gap: 3px;
-            padding: 3px;
-            background: #fff;
-            border: 1px solid #dfe5f0 !important;
-            border-radius: 12px;
-            box-shadow: 0 1px 2px rgba(20, 30, 60, .04);
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 0;
+            margin: 0;
+            background: transparent;
+            border: 0 !important;
+            box-shadow: none;
         }
 
         #reportTab .nav-item {
-            flex: 1 1 0;
-            min-width: 0;
+            flex: 0 0 auto;
             border: 0 !important;
             margin: 0;
         }
 
         #reportTab .nav-link {
-            display: flex;
+            display: inline-flex;
             align-items: center;
-            justify-content: center;
-            gap: 4px;
-            width: 100%;
-            height: 32px;
-            padding: 0 10px;
+            gap: 5px;
+            padding: 6px 14px;
             margin: 0;
-            font-size: 11.5px;
+            font-size: 11px;
             font-weight: 600;
-            line-height: 1;
+            line-height: 1.2;
             white-space: nowrap;
-            color: #1a2236;
-            background: #fff;
-            border: 0 !important;
+            color: #475569;
+            background: #f4f6fb;
+            border: 1px solid #dfe5f0 !important;
             border-radius: 20px;
             transition: background .18s ease, color .18s ease;
         }
 
         #reportTab .nav-link i { font-size: 12px; margin: 0 !important; }
 
-        #reportTab .nav-link:hover:not(.active) { background: #f1f5fd; color: #0D6EFD; }
+        #reportTab .nav-link:hover:not(.active) { background: #EFF6FF; color: #0D6EFD; }
 
         #reportTab .nav-link.active,
         #reportTab .nav-link.active:hover {
-            background: linear-gradient(135deg, #0D6EFD, #0D6EFD);
+            background: #0D6EFD;
             color: #fff;
-            box-shadow: 0 2px 6px rgba(13, 110, 253, .25);
+            border-color: #0D6EFD !important;
+            box-shadow: none;
         }
 
-        /* Tablets / small laptops: 8 equal tabs on one line clipped their names ("Outlet Vis…").
-           Here each tab is as wide as its text, they wrap onto a second row and share the space. */
-        @media (max-width: 1399.98px) {
-            #reportTab { flex-wrap: wrap; }
-            #reportTab .nav-item { flex: 1 1 auto; min-width: max-content; }
-        }
-
-        @media (max-width: 767.98px) {
-            #reportTab { flex-wrap: wrap; }
-            #reportTab .nav-item { flex: 1 1 calc(50% - 3px); }
-        }
 
         /* Report Cards Styles - Compact Version */
         .report-cards-grid {
@@ -449,58 +436,58 @@
         <!-- Report Category Tabs -->
         <div class="mb-3">
             <div>
-                <ul class="nav nav-tabs w-100 text-center customers-nav-tabs" id="reportTab" role="tablist">
+                <ul class="nav nav-tabs customers-nav-tabs" id="reportTab" role="tablist">
                     @if ($canAttendanceReports)
-                        <li class="nav-item flex-fill border-top">
+                        <li class="nav-item">
                             <a class="nav-link active" data-bs-toggle="tab" href="#attendanceReportTab">
                                 <i class="feather-calendar me-1"></i> Attendance Report
                             </a>
                         </li>
                     @endif
                     @if ($canProjectReports)
-                        <li class="nav-item flex-fill border-top">
+                        <li class="nav-item">
                             <a class="nav-link" data-bs-toggle="tab" href="#projectReportTab">
                                 <i class="feather-briefcase me-1"></i> Project Report
                             </a>
                         </li>
                     @endif
                     @if ($canTaskReports)
-                        <li class="nav-item flex-fill border-top">
+                        <li class="nav-item">
                             <a class="nav-link" data-bs-toggle="tab" href="#taskReportTab">
                                 <i class="feather-check-square me-1"></i> Task Report
                             </a>
                         </li>
                     @endif
                     @if ($canExpenseReports)
-                        <li class="nav-item flex-fill border-top">
+                        <li class="nav-item">
                             <a class="nav-link" data-bs-toggle="tab" href="#expenseReportTab">
                                 <i class="feather-credit-card me-1"></i> Expense Reports
                             </a>
                         </li>
                     @endif
                     @if ($canAssetReports)
-                        <li class="nav-item flex-fill border-top">
+                        <li class="nav-item">
                             <a class="nav-link" data-bs-toggle="tab" href="#assetReportTab">
                                 <i class="feather-hard-drive me-1"></i> Asset Reports
                             </a>
                         </li>
                     @endif
                     @if ($canSiteVisitReports)
-                        <li class="nav-item flex-fill border-top">
+                        <li class="nav-item">
                             <a class="nav-link" data-bs-toggle="tab" href="#siteVisitReportTab">
                                 <i class="feather-map-pin me-1"></i> Outlet Visit Reports
                             </a>
                         </li>
                     @endif
                     @if ($canPayrollReports)
-                        <li class="nav-item flex-fill border-top">
+                        <li class="nav-item">
                             <a class="nav-link" data-bs-toggle="tab" href="#payrollReportTab">
                                 <i class="feather-dollar-sign me-1"></i> Payroll Reports
                             </a>
                         </li>
                     @endif
                     @if ($canLeaveReports)
-                        <li class="nav-item flex-fill border-top">
+                        <li class="nav-item">
                             <a class="nav-link" data-bs-toggle="tab" href="#leaveReportTab">
                                 <i class="feather-briefcase me-1"></i> Leave Reports
                             </a>
