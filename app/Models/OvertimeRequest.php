@@ -6,6 +6,23 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\TenantTrait;
 
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int $user_id
+ * @property string $date
+ * @property string|float $overtime_hours
+ * @property string|float|null $approved_hours
+ * @property string|null $reason
+ * @property string $status
+ * @property int|null $approved_by
+ * @property string|null $rejection_reason
+ * @property string|null $approved_at
+ * @property string|null $source
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property-read User $user
+ * @property-read User|null $approver
+ */
 class OvertimeRequest extends Model
 {
     use TenantTrait ;
@@ -39,12 +56,14 @@ class OvertimeRequest extends Model
     ];
 
     // Relationships
-    public function user()
+    /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<User, $this> */
+    public function user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    public function approver()
+    /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<User, $this> */
+    public function approver(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
     }

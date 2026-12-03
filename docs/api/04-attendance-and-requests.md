@@ -908,10 +908,12 @@ Controller: `app/Http/Controllers/Api/Attendance/OvertimeController.php` (route 
 ---
 
 ### GET /api/overtime/pending-approvals
-**Purpose:** Admin/manager queue of tenant-wide pending overtime requests.
+**Purpose:** Admin/manager list of the overtime requests of **their reportees** — employees for whom the caller is a reporting head (any head, `user_reporting_heads`). **Since 2026-12-03** it lists every status (pending, approved, rejected), pending first, then newest date; before that it showed only pending requests of the whole company. Built by `App\Services\Attendance\OvertimeTeamListService`. URL and message kept for the production app.
 **Auth:** JWT + Device-Token. **Permission/role required:** inline check `in_array(auth()->user()->role, ['admin','manager'])` — the plain string `role` column, **not** `RbacService`/`permission:` middleware.
 
-**Query parameters (filters):** `from_date`, `to_date`, `user_id`. **Pagination:** `per_page` (default 20).
+**Query parameters (filters):** `status` (`pending` / `approved` / `rejected`; anything else or left out = all, added 2026-12-03), `from_date`, `to_date`, `user_id`. **Pagination:** `per_page` (default 20).
+
+**Item keys:** every older key is unchanged. Added 2026-12-03: `status_label`, `source` (`request` | `auto`), `approved_hours` (string, 1 decimal, or null), `rejection_reason`, `decided_by` (approver/rejecter name), `decided_at` + `decided_at_formatted` (all three null while pending).
 
 **Success response — `200`:**
 ```json
@@ -919,7 +921,7 @@ Controller: `app/Http/Controllers/Api/Attendance/OvertimeController.php` (route 
   "success": true, "message": "Pending approvals retrieved successfully",
   "data": {
     "requests": [
-      {"id": 9, "user": {"id": 101, "name": "Asha Rao", "email": "asha@example.com", "employee_id": "EMP-101"}, "date": "2026-09-20", "date_formatted": "20 Sep 2026", "overtime_hours": "2.5", "reason": "Month-end close", "status": "pending", "created_at": "...", "created_at_formatted": "20 Sep 2026 06:05 PM"}
+      {"id": 9, "user": {"id": 101, "name": "Asha Rao", "email": "asha@example.com", "employee_id": "EMP-101"}, "date": "2026-09-20", "date_formatted": "20 Sep 2026", "overtime_hours": "2.5", "reason": "Month-end close", "status": "pending", "created_at": "...", "created_at_formatted": "20 Sep 2026 06:05 PM", "status_label": "Pending", "source": "request", "approved_hours": null, "rejection_reason": null, "decided_by": null, "decided_at": null, "decided_at_formatted": null}
     ],
     "pagination": {"current_page": 1, "per_page": 20, "total": 1, "last_page": 1, "next_page_url": null, "prev_page_url": null}
   }

@@ -457,61 +457,11 @@ class OvertimeController extends Controller
 
             $tenantId = auth()->user()->tenant_id ?? null;
 
-            $query = OvertimeRequest::with(['user', 'approver'])
-                ->where('tenant_id', $tenantId)
-                ->where('status', 'pending');
-
-            // Apply filters
-            if ($request->has('from_date') && $request->from_date) {
-                $query->whereDate('date', '>=', $request->from_date);
-            }
-
-            if ($request->has('to_date') && $request->to_date) {
-                $query->whereDate('date', '<=', $request->to_date);
-            }
-
-            if ($request->has('user_id') && $request->user_id) {
-                $query->where('user_id', $request->user_id);
-            }
-
-            $pendingRequests = $query->orderBy('date', 'asc')->paginate($request->get('per_page', 20));
-
-            // Transform the data
-            $transformedRequests = $pendingRequests->through(function ($request) {
-                return [
-                    'id' => $request->id,
-                    'user' => [
-                        'id' => $request->user->id,
-                        'name' => $request->user->name,
-                        'email' => $request->user->email,
-                        'employee_id' => $request->user->employee_id,
-                    ],
-                    'date' => $request->date,
-                    'date_formatted' => Carbon::parse($request->date)->format('d M Y'),
-                    'overtime_hours' => number_format($request->overtime_hours, 1),
-                    'reason' => $request->reason,
-                    'status' => $request->status,
-                    'created_at' => $request->created_at,
-                    'created_at_formatted' => Carbon::parse($request->created_at)->format('d M Y h:i A'),
-                ];
-            });
-
-            // Calculate summary statistics
-            $summary = [
-                'total_pending' => OvertimeRequest::where('tenant_id', $tenantId)
-                    ->where('status', 'pending')
-                    ->count(),
-                'total_hours_pending' => number_format(
-                    OvertimeRequest::where('tenant_id', $tenantId)
-                        ->where('status', 'pending')
-                        ->sum('overtime_hours'),
-                    1
-                ),
-                'total_employees' => OvertimeRequest::where('tenant_id', $tenantId)
-                    ->where('status', 'pending')
-                    ->distinct('user_id')
-                    ->count('user_id'),
-            ];
+            // Since 2026-12-03: requests of my reportees (I am a reporting head), every status
+            // (pending first); `status` narrows it. Item keys unchanged, decision keys added.
+            $pendingRequests = app(\App\Services\Attendance\OvertimeTeamListService::class)
+                ->paginate(auth()->user(), $request->only(['status', 'from_date', 'to_date', 'user_id', 'per_page']));
+            $transformedRequests = $pendingRequests;
 
             return response()->json([
                 'success' => true,
