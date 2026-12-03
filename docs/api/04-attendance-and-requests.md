@@ -965,7 +965,7 @@ Controller: `app/Http/Controllers/Api/Attendance/OvertimeController.php` (route 
 **Request body:**
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `rejection_reason` | string | Yes | 3–500 chars. |
+| `rejection_reason` | string | No | Optional since 2026-12-03 (was required, 3–500 chars). Up to 500 chars; empty or left out → saved as NULL and the employee's notification has no "Reason:" part. |
 
 **Success response — `200`:** `{"success": true, "message": "Overtime request rejected"}`
 

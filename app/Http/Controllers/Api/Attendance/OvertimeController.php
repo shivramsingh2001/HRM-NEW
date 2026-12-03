@@ -638,7 +638,7 @@ class OvertimeController extends Controller
             }
 
             $validator = Validator::make($request->all(), [
-                'rejection_reason' => 'required|string|min:3|max:500',
+                'rejection_reason' => 'nullable|string|max:500', // optional since 2026-12-03
             ]);
 
             if ($validator->fails()) {
