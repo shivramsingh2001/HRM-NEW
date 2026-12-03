@@ -2,7 +2,7 @@
 <!--! Footer Script !-->
 <!--! ================================================================ !-->
 <!--! BEGIN: Vendors JS !-->
-<script src="{{ asset('assets/vendors/js/vendors.min.js') }}"></script>
+<script src="{{ asset('assets/vendors/js/vendors.min.js') }}?v=20261203"></script>
 <!-- vendors.min.js {always must need to be top} -->
 <script src="{{ asset('assets/vendors/js/daterangepicker.min.js') }}"></script>
 <script src="{{ asset('assets/vendors/js/apexcharts.min.js') }}"></script>

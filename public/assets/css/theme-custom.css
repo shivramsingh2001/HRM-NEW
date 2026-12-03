@@ -1967,6 +1967,16 @@ nav .small.text-muted, nav p.small { font-size: 11.5px; color: #64748b; margin: 
 .nxl-container.apps-container .nxl-content.without-header .main-content .content-area,
 .nxl-container.apps-container .nxl-content.without-header .main-content .content-sidebar { height: calc(100vh - var(--header-h)); }
 
+/* Tablets / phones (2026-12-03): 100vh includes the strip behind the browser's bottom
+   toolbar, so the last sidebar links (and the bottom of the page pane) sat under it and
+   could not be scrolled to. dvh = the height that is really visible. */
+@supports (height: 100dvh) {
+    .nxl-navigation .navbar-content { height: calc(100dvh - var(--header-h)); }
+    .nxl-container { min-height: calc(100dvh - var(--header-h)); }
+    .nxl-container.apps-container .nxl-content.without-header .main-content .content-area,
+    .nxl-container.apps-container .nxl-content.without-header .main-content .content-sidebar { height: calc(100dvh - var(--header-h)); }
+}
+
 /* Header profile menu — opens on hover (desktop) or click/tap; name, email,
    employee ID, My Profile, Logout. Markup: client/layout/header.blade.php */
 .nxl-header .profile-trigger { display: flex; align-items: center; padding: 4px; border-radius: 50%; }
