@@ -785,6 +785,8 @@
         .table-responsive::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
         }
+    /* Tablets / phones (2026-12-03): no own-height scroll box for the table. A 500–600px box filled most of the screen, so swipes got stuck in it and the whole window moved instead. The table only scrolls sideways; up/down scrolls the page. */
+    @media (pointer: coarse) { .table-responsive { max-height: none !important; } }
     </style>
 @endsection
 

@@ -54,6 +54,13 @@
             box-shadow: 0 2px 6px rgba(13, 110, 253, .25);
         }
 
+        /* Tablets / small laptops: 8 equal tabs on one line clipped their names ("Outlet Vis…").
+           Here each tab is as wide as its text, they wrap onto a second row and share the space. */
+        @media (max-width: 1399.98px) {
+            #reportTab { flex-wrap: wrap; }
+            #reportTab .nav-item { flex: 1 1 auto; min-width: max-content; }
+        }
+
         @media (max-width: 767.98px) {
             #reportTab { flex-wrap: wrap; }
             #reportTab .nav-item { flex: 1 1 calc(50% - 3px); }

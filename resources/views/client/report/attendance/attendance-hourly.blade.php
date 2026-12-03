@@ -23,6 +23,7 @@
             max-height: 600px;
             overflow-y: auto;
             position: relative;
+            overscroll-behavior: contain; /* tablets: at the end of the box do not move the whole window */
         }
 
         .hourly-table {
