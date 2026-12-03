@@ -34,8 +34,64 @@
         .msg-box.warn { background: #fffbeb; color: #92400e; }
         .sr-preview table { font-size: 12px; margin-bottom: 6px; }
         .sr-preview .chg { color: var(--primary, #0D6EFD); font-weight: 600; }
-        .type-toggle .btn { font-size: 12px; }
-        .type-toggle .btn.active { background: var(--primary, #0D6EFD); color: #fff; }
+        /* ---- New Shift Request modal (2026-12-03) ---- */
+        .sr-modal-dialog { max-width: 560px; }
+        .sr-modal .modal-content { border-radius: 12px; }
+        .sr-modal .modal-header { padding: 10px 14px; border-bottom: 1px solid #eaeef5; }
+        .sr-modal .modal-body { padding: 12px 14px 14px; }
+        .sr-modal-icon { width: 30px; height: 30px; border-radius: 8px; background: #EFF6FF; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+        .sr-modal-icon i { font-size: 14px; color: var(--icon-color, #0D6EFD); }
+        .sr-modal-sub { display: block; font-size: 10.5px; font-weight: 400; color: #64748b; line-height: 1.3; }
+        .sr-modal .form-label { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: #334155; margin-bottom: 3px; flex-wrap: wrap; }
+        .sr-modal .form-label i { font-size: 11px; color: var(--icon-color, #0D6EFD); }
+        .sr-modal .form-control, .sr-modal .form-select { font-size: 11.5px; }
+        .sr-modal textarea.form-control { resize: vertical; min-height: 52px; }
+        .sr-counter { text-align: right; font-size: 9.5px; color: #94a3b8; margin-top: 2px; }
+        .sr-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-bottom: 12px; }
+        .sr-type { display: flex; align-items: center; gap: 9px; text-align: left; padding: 8px 10px; border: 1px solid #dfe5f0 !important; border-radius: 10px; background: #fff; color: #334155; white-space: normal; }
+        .sr-type .ic { width: 28px; height: 28px; border-radius: 8px; background: #EFF6FF; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+        .sr-type .ic i { font-size: 13px; color: var(--icon-color, #0D6EFD); }
+        .sr-type strong { display: block; font-size: 11.5px; font-weight: 700; color: #0f172a; line-height: 1.25; }
+        .sr-type small { display: block; font-size: 10px; color: #64748b; line-height: 1.3; }
+        .sr-type:hover { border-color: #bcd3fb !important; background: #f8fbff; }
+        .sr-type.active { border-color: #0D6EFD !important; background: #EFF6FF; box-shadow: 0 0 0 2px rgba(13, 110, 253, .12); }
+        .sr-type.active .ic { background: #0D6EFD; }
+        .sr-type.active .ic i { color: #fff; }
+        .sr-myshift { display: flex; align-items: flex-start; gap: 6px; font-size: 10.5px; color: #1e3a8a; background: #EFF6FF; border: 1px solid #dbe6fb; border-radius: 8px; padding: 6px 9px; }
+        .sr-myshift i { font-size: 11px; margin-top: 2px; color: var(--icon-color, #0D6EFD); }
+        .sr-myshift.bad { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+        .sr-myshift.bad i { color: #d97706; }
+        .sr-modal .sr-preview { margin-top: 10px; }
+        .sr-modal .sr-preview:empty { display: none; }
+        .sr-modal .sr-preview .pv-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; margin-bottom: 4px; }
+        .sr-modal .sr-preview .pv-wrap { border: 1px solid #e5eaf2; border-radius: 10px; overflow: hidden; max-height: 200px; overflow-y: auto; }
+        .sr-modal .sr-preview table { font-size: 11px; margin: 0; }
+        .sr-modal .sr-preview thead th { font-size: 9.5px; padding: 6px 8px; background: #f8fafc; position: sticky; top: 0; }
+        .sr-modal .sr-preview td { padding: 5px 8px; vertical-align: middle; }
+        .sr-modal .sr-preview .was { color: #64748b; text-decoration: line-through; text-decoration-color: #cbd5e1; }
+        .sr-modal .sr-preview .chg { color: #0D6EFD; font-weight: 600; }
+        .sr-modal .msg-box { font-size: 11px; display: flex; gap: 6px; align-items: flex-start; }
+        .sr-modal .msg-box i { margin-top: 2px; }
+        /* Select2 in this modal ("For employee", "Swap with"): closed box like the other small fields,
+           picked name on one line inside it (same fix as the asset modals' .emp-opt-select) */
+        .sr-modal .select2-container { width: 100% !important; }
+        .sr-modal .select2-container .select2-selection--single { height: 32px !important; min-height: 32px; padding: 0 28px 0 10px !important; display: flex; align-items: center; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; background-image: none; }
+        .sr-modal .select2-container .select2-selection--single .select2-selection__rendered { padding: 0 !important; line-height: 30px !important; font-size: 11.5px; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; width: 100%; }
+        .sr-modal .select2-container .select2-selection--single .select2-selection__placeholder { color: #94a3b8; }
+        .sr-modal .select2-container .select2-selection--single .select2-selection__arrow { height: 30px !important; top: 1px !important; right: 6px !important; }
+        .sr-modal .select2-container--focus .select2-selection--single,
+        .sr-modal .select2-container--open .select2-selection--single { border-color: #86b7fe; box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .12); }
+        /* dropdown (rendered inside the modal through dropdownParent) */
+        .sr-dropdown { border-color: #dbe6fb !important; border-radius: 8px !important; overflow: hidden; box-shadow: 0 8px 24px rgba(15, 23, 42, .12); }
+        .sr-dropdown .select2-search__field { font-size: 11.5px; padding: 5px 8px; border-radius: 6px; }
+        .sr-dropdown .select2-results__option { padding: 6px 10px; font-size: 11.5px; color: #0f172a; }
+        .sr-dropdown .select2-results__option--highlighted,
+        .sr-dropdown .select2-results__option--highlighted[aria-selected] { background: #EFF6FF !important; color: #0f172a !important; }
+        .sr-dropdown .select2-results__option[aria-disabled=true] { opacity: .55; }
+        .sr-dropdown .select2-results__options { max-height: 240px; }
+        .sr-opt-shift { font-size: 10px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sr-opt-shift b { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
+        .sr-opt-shift .no { color: #b91c1c; font-weight: 600; }
         /* Shift Roster tab */
         .roster-week { color: var(--primary, #0D6EFD); text-transform: uppercase; letter-spacing: .5px; font-size: 13px; }
         .roster-search { width: 260px; }
@@ -216,46 +272,85 @@
 
 @section('create-modal')
     {{-- New request (swap with a colleague / change my shift; HR & admin may raise for an employee) --}}
-    <div class="modal fade modal-custom" id="newModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+    {{-- Redesigned 2026-12-03: app's small-modal header, card-style type picker, compact fields with icons,
+         reason textarea + counter, "your shift" note and a styled before → after preview. Same field names / ids. --}}
+    <div class="modal fade-scale sr-modal" id="newModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered sr-modal-dialog">
             <div class="modal-content">
-                <div class="modal-header py-2"><h5 class="modal-title" style="font-size:15px">New Shift Request</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-header">
+                    <h2 class="mb-0 d-flex align-items-center gap-2">
+                        <span class="sr-modal-icon"><i class="feather-shuffle"></i></span>
+                        <span>
+                            <span class="fs-14 fw-bold d-block">New Shift Request</span>
+                            <span class="sr-modal-sub">Your manager approves it before the roster changes.</span>
+                        </span>
+                    </h2>
+                    <a href="#" class="avatar-text avatar-md bg-soft-danger close-icon" data-bs-dismiss="modal"><i class="feather-x text-danger"></i></a>
+                </div>
                 <div class="modal-body">
                     <form id="newForm" autocomplete="off">
-                        <div class="btn-group type-toggle mb-2" role="group">
-                            @if ($settings->swap_enabled)<button type="button" class="btn btn-outline-primary active" data-type="swap"><i class="feather-repeat me-1"></i>Swap with a colleague</button>@endif
-                            @if ($settings->change_enabled)<button type="button" class="btn btn-outline-primary {{ $settings->swap_enabled ? '' : 'active' }}" data-type="change"><i class="feather-edit-2 me-1"></i>Change my shift</button>@endif
+                        <div class="type-toggle sr-types" role="group">
+                            @if ($settings->swap_enabled)
+                                <button type="button" class="btn sr-type active" data-type="swap">
+                                    <span class="ic"><i class="feather-repeat"></i></span>
+                                    <span class="tx"><strong>Swap with a colleague</strong><small>Exchange shifts with someone on that day</small></span>
+                                </button>
+                            @endif
+                            @if ($settings->change_enabled)
+                                <button type="button" class="btn sr-type {{ $settings->swap_enabled ? '' : 'active' }}" data-type="change">
+                                    <span class="ic"><i class="feather-edit-2"></i></span>
+                                    <span class="tx"><strong>Change my shift</strong><small>Ask for a different shift</small></span>
+                                </button>
+                            @endif
                         </div>
                         <input type="hidden" name="type" id="n_type" value="{{ $settings->swap_enabled ? 'swap' : 'change' }}">
+
                         <div class="row g-2">
                             @if (in_array(Auth::user()->role, ['admin', 'hr'], true))
-                                <div class="col-12"><label class="form-label">For employee <span class="text-muted">(leave empty for yourself)</span></label>
+                                <div class="col-12">
+                                    <label class="form-label" for="n_behalf"><i class="feather-user"></i>For employee <span class="text-muted fw-normal">(leave as Myself for your own request)</span></label>
                                     <select class="form-control" name="on_behalf_user_id" id="n_behalf">
                                         <option value="">Myself</option>
-                                        @foreach ($directUsers as $u)<option value="{{ $u->id }}">{{ $u->name }} ({{ $u->employee_id }})</option>@endforeach
+                                        @foreach ($directUsers as $u)<option value="{{ $u->id }}" data-name="{{ $u->name }}" data-empid="{{ $u->employee_id }}" data-email="{{ $u->email ?? '' }}">{{ $u->name }} ({{ $u->employee_id }}) {{ $u->email ?? '' }}</option>@endforeach
                                     </select>
                                 </div>
                             @endif
-                            <div class="col-md-3"><label class="form-label">From date</label><input type="date" class="form-control" name="start_date" id="n_from" min="{{ now()->toDateString() }}" required></div>
-                            <div class="col-md-3"><label class="form-label">To date <span class="text-muted">(optional)</span></label><input type="date" class="form-control" name="end_date" id="n_to" min="{{ now()->toDateString() }}"></div>
-                            <div class="col-md-6 swap-only"><label class="form-label">Swap with</label>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="n_from"><i class="feather-calendar"></i>From date <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control form-control-sm" name="start_date" id="n_from" min="{{ now()->toDateString() }}" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="n_to"><i class="feather-calendar"></i>To date <span class="text-muted fw-normal">(optional)</span></label>
+                                <input type="date" class="form-control form-control-sm" name="end_date" id="n_to" min="{{ now()->toDateString() }}">
+                            </div>
+                            <div class="col-12 swap-only">
+                                <label class="form-label" for="n_colleague"><i class="feather-users"></i>Swap with <span class="text-danger">*</span></label>
                                 <select class="form-control" name="counterpart_id" id="n_colleague"><option value="">Pick a date first</option></select>
                             </div>
-                            <div class="col-md-6 change-only d-none"><label class="form-label">Shift you want</label>
-                                <select class="form-control" name="to_shift_id" id="n_shift">
+                            <div class="col-12 change-only d-none">
+                                <label class="form-label" for="n_shift"><i class="feather-clock"></i>Shift you want <span class="text-danger">*</span></label>
+                                <select class="form-select form-select-sm" name="to_shift_id" id="n_shift">
                                     <option value="">Select shift</option>
                                     @foreach ($shifts as $s)<option value="{{ $s->id }}">{{ $s->name }} ({{ \Carbon\Carbon::parse($s->start_time)->format('h:i A') }}–{{ \Carbon\Carbon::parse($s->end_time)->format('h:i A') }})</option>@endforeach
                                 </select>
                             </div>
-                            <div class="col-12"><label class="form-label">Reason</label><input type="text" class="form-control" name="reason" id="n_reason" maxlength="500" placeholder="Optional — helps your manager decide"></div>
+                            <div class="col-12 sr-myshift-wrap d-none">
+                                <div class="sr-myshift"><i class="feather-info"></i><span id="n_myshift"></span></div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="n_reason"><i class="feather-message-square"></i>Reason <span class="text-muted fw-normal">(optional — helps your manager decide)</span></label>
+                                <textarea class="form-control form-control-sm" name="reason" id="n_reason" rows="2" maxlength="500" placeholder="e.g. Doctor's appointment in the morning"></textarea>
+                                <div class="sr-counter"><span id="n_reason_n">0</span>/500</div>
+                            </div>
                         </div>
-                        <div class="text-muted mt-1" style="font-size:11px" id="n_myshift"></div>
-                        <div class="sr-preview mt-2" id="n_preview"></div>
+
+                        <div class="sr-preview" id="n_preview"></div>
+
+                        <div class="d-flex gap-2 pt-3 mt-2 border-top">
+                            <button type="submit" class="btn btn-primary btn-sm" id="n_submit" disabled><i class="feather-send me-1"></i><span>Send Request</span></button>
+                            <button type="button" class="btn btn-modal-cancel btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        </div>
                     </form>
-                </div>
-                <div class="modal-footer py-2">
-                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" form="newForm" class="btn btn-primary btn-sm" id="n_submit" disabled>Send Request</button>
                 </div>
             </div>
         </div>
@@ -487,18 +582,63 @@
             });
 
             /* ---------------- new request ---------------- */
-            $('#n_colleague').select2({ width: '100%', dropdownParent: $('#newModal'), placeholder: 'Pick a colleague' });
-            $('#n_behalf').select2({ width: '100%', dropdownParent: $('#newModal') });
+            // colleague picker: initials + name (ID) + their shift that day (or why they can't swap)
+            $('#n_colleague').select2({
+                width: '100%', dropdownParent: $('#newModal'), placeholder: 'Pick a colleague', dropdownCssClass: 'sr-dropdown',
+                templateResult: function (item) {
+                    if (!item.id) return item.text;
+                    const d = $(item.element).data(), name = String(d.name || item.text);
+                    const $row = $('<span class="emp-opt"><span class="emp-opt-avatar"></span><span class="emp-opt-text"><span class="emp-opt-name"></span><span class="sr-opt-shift"></span></span></span>');
+                    $row.find('.emp-opt-avatar').text(name.split(' ').filter(Boolean).map(w => w[0]).join('').toUpperCase().substring(0, 2) || 'NA');
+                    $row.find('.emp-opt-name').text(name + (d.empid ? ' (' + d.empid + ')' : ''));
+                    const $s = $row.find('.sr-opt-shift');
+                    if (d.shift) $s.append($('<b>').css('background', d.color || '#4f46e5'), document.createTextNode(d.shift + ' · ' + d.time));
+                    else $s.text('No shift that day');
+                    if (item.disabled) $s.append(' ', $('<span class="no">').text('— can\'t swap'));
+                    return $row;
+                },
+                templateSelection: function (item) {
+                    if (!item.id) return item.text;
+                    const d = $(item.element).data();
+                    return (d.name || item.text) + (d.shift ? ' — ' + d.shift + ' (' + d.time + ')' : '');
+                },
+            });
+            // employee picker: initials + name (ID) + email — same as the other "for employee" pickers
+            $('#n_behalf').select2({
+                width: '100%', dropdownParent: $('#newModal'), dropdownCssClass: 'emp-opt-dropdown sr-dropdown',
+                templateResult: function (item) {
+                    if (!item.id) return item.text;
+                    const d = $(item.element).data(), name = String(d.name || '');
+                    const $row = $('<span class="emp-opt"><span class="emp-opt-avatar"></span><span class="emp-opt-text"><span class="emp-opt-name"></span><span class="emp-opt-email"></span></span></span>');
+                    $row.find('.emp-opt-avatar').text(name.split(' ').filter(Boolean).map(w => w[0]).join('').toUpperCase().substring(0, 2) || 'NA');
+                    $row.find('.emp-opt-name').text(name + (d.empid ? ' (' + d.empid + ')' : ''));
+                    $row.find('.emp-opt-email').text(d.email || '');
+                    return $row;
+                },
+                templateSelection: function (item) {
+                    if (!item.id) return item.text;
+                    const d = $(item.element).data();
+                    return d.name + (d.empid ? ' (' + d.empid + ')' : '');
+                },
+            });
             const nType = () => $('#n_type').val();
+            const fmtDay = v => v ? new Date(v + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }) : '';
+            const myShift = (text, bad) => {
+                $('#n_myshift').text(text || '');
+                $('.sr-myshift').toggleClass('bad', !!bad);
+                $('.sr-myshift-wrap').toggleClass('d-none', !text);
+            };
+            $('#n_reason').on('input', function () { $('#n_reason_n').text(this.value.length); });
             $('.type-toggle .btn').on('click', function () {
                 $('.type-toggle .btn').removeClass('active'); $(this).addClass('active');
                 $('#n_type').val($(this).data('type'));
                 $('.swap-only').toggleClass('d-none', nType() !== 'swap'); $('.change-only').toggleClass('d-none', nType() !== 'change');
+                if (nType() !== 'swap') myShift(''); else loadColleagues();
                 runPreview();
             });
             $('#newRequestBtn').on('click', e => {
                 e.preventDefault();
-                $('#newForm')[0].reset(); $('#n_preview,#n_myshift').empty(); $('#n_submit').prop('disabled', true);
+                $('#newForm')[0].reset(); $('#n_preview').empty(); myShift(''); $('#n_reason_n').text(0); $('#n_submit').prop('disabled', true);
                 $('#n_colleague').html('<option value="">Pick a date first</option>').trigger('change.select2');
                 $('#n_behalf').val('').trigger('change.select2');
                 $('.type-toggle .btn.active').trigger('click');
@@ -508,10 +648,13 @@
                 if (nType() !== 'swap' || !$('#n_from').val()) return;
                 $.get(urls.candidates, { date: $('#n_from').val(), on_behalf_user_id: $('#n_behalf').val() || '' }, r => {
                     const d = r.data;
-                    $('#n_myshift').text(d.my_shift ? 'Shift on ' + $('#n_from').val() + ': ' + d.my_shift.name + ' (' + d.my_shift.time + ')' : 'No shift on ' + $('#n_from').val() + ' — only working days can be swapped.');
+                    myShift(d.my_shift ? 'Shift on ' + fmtDay($('#n_from').val()) + ': ' + d.my_shift.name + ' (' + d.my_shift.time + ')' : 'No shift on ' + fmtDay($('#n_from').val()) + ' — only working days can be swapped.', !d.my_shift);
                     const keep = $('#n_colleague').val();
-                    $('#n_colleague').html('<option value="">Pick a colleague</option>' + d.colleagues.map(c =>
-                        '<option value="' + c.id + '"' + (c.can_swap ? '' : ' disabled') + '>' + esc(c.name) + ' (' + esc(c.employee_id || '') + ') — ' + esc(c.shift ? c.shift.name + ' ' + c.shift.time : 'no shift') + '</option>').join(''));
+                    $('#n_colleague').empty().append('<option value="">Pick a colleague</option>', d.colleagues.map(c =>
+                        $('<option>', { value: c.id, disabled: !c.can_swap,
+                            text: c.name + ' (' + (c.employee_id || '') + ') — ' + (c.shift ? c.shift.name + ' ' + c.shift.time : 'no shift') })
+                            .attr({ 'data-name': c.name, 'data-empid': c.employee_id || '', 'data-shift': c.shift ? c.shift.name : '',
+                                    'data-time': c.shift ? c.shift.time : '', 'data-color': c.shift ? c.shift.color : '' })));
                     $('#n_colleague').val(keep).trigger('change.select2');
                 });
             }
@@ -522,7 +665,7 @@
                 if (!ready) { $('#n_preview').empty(); $('#n_submit').prop('disabled', true); return; }
                 pTimer = setTimeout(() => {
                     $('#n_submit').prop('disabled', true);
-                    $('#n_preview').html('<div class="text-muted" style="font-size:12px">Checking…</div>');
+                    $('#n_preview').html('<div class="pv-title"><i class="feather-loader me-1"></i>Checking…</div>');
                     $.ajax({ url: urls.preview, type: 'POST', data: $('#newForm').serialize() + '&mode=request', headers: { 'X-CSRF-TOKEN': csrf },
                         success: r => $('#n_submit').prop('disabled', !renderPreview(r.data)),
                         error: x => renderPreview({ errors: x.responseJSON?.errors ? (Array.isArray(x.responseJSON.errors) ? x.responseJSON.errors : Object.values(x.responseJSON.errors).flat()) : [x.responseJSON?.message || 'Could not check this request.'] })
@@ -531,10 +674,10 @@
             }
             function renderPreview(r) {
                 let h = '';
-                (r.errors || []).forEach(e => h += '<div class="msg-box err"><i class="feather-x-circle me-1"></i>' + esc(e) + '</div>');
-                (r.warnings || []).forEach(w => h += '<div class="msg-box warn"><i class="feather-alert-triangle me-1"></i>' + esc(w) + '</div>');
-                if (r.items?.length) h += '<table class="table table-sm"><thead><tr><th>Employee</th><th>Date</th><th>Now</th><th>After</th></tr></thead><tbody>' +
-                    r.items.map(i => '<tr><td>' + esc(i.user_name) + '</td><td>' + esc(i.date_label) + '</td><td>' + esc(i.from ? i.from.name : 'No shift') + '</td><td class="chg">' + esc(i.to ? i.to.name + ' · ' + i.to.time : '—') + '</td></tr>').join('') + '</tbody></table>';
+                (r.errors || []).forEach(e => h += '<div class="msg-box err"><i class="feather-x-circle"></i><span>' + esc(e) + '</span></div>');
+                (r.warnings || []).forEach(w => h += '<div class="msg-box warn"><i class="feather-alert-triangle"></i><span>' + esc(w) + '</span></div>');
+                if (r.items?.length) h += '<div class="pv-title">What changes (' + r.items.length + ')</div><div class="pv-wrap"><table class="table table-sm"><thead><tr><th>Employee</th><th>Date</th><th>Now</th><th>After</th></tr></thead><tbody>' +
+                    r.items.map(i => '<tr><td>' + esc(i.user_name) + '</td><td>' + esc(i.date_label) + '</td><td class="was">' + esc(i.from ? i.from.name : 'No shift') + '</td><td class="chg"><i class="feather-arrow-right me-1"></i>' + esc(i.to ? i.to.name + ' · ' + i.to.time : '—') + '</td></tr>').join('') + '</tbody></table></div>';
                 $('#n_preview').html(h);
                 return !(r.errors || []).length && (r.items || []).length > 0;
             }
@@ -543,11 +686,12 @@
             $('#n_to,#n_colleague,#n_shift').on('change', runPreview);
             $('#newForm').on('submit', function (e) {
                 e.preventDefault();
-                const $b = $('#n_submit').prop('disabled', true).text('Sending…');
+                const $b = $('#n_submit').prop('disabled', true);
+                $b.find('span').text('Sending…');
                 $.ajax({ url: urls.store, type: 'POST', data: $(this).serialize(), headers: { 'X-CSRF-TOKEN': csrf },
                     success: r => { modal('newModal').hide(); toastr.success(r.message); tab = 'mine'; $('[data-tab="mine"]').trigger('click'); },
                     error: x => { $b.prop('disabled', false); toastr.error(x.responseJSON?.message || 'Request failed'); },
-                    complete: () => $b.text('Send Request')
+                    complete: () => $b.find('span').text('Send Request')
                 });
             });
 

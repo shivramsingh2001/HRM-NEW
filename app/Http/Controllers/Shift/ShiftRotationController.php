@@ -38,8 +38,8 @@ class ShiftRotationController extends Controller
             'patterns' => $patterns,
             'activeCounts' => $activeCounts,
             'shifts' => Shift::where('status', 1)->orderBy('start_time')->get(['id', 'name', 'color_code', 'start_time', 'end_time']),
-            'users' => User::where('status', 1)->where('role', '!=', 'admin')->orderBy('name')->get(['id', 'name', 'employee_id']),
-            'assignments' => ShiftAssignment::with(['user:id,name,employee_id', 'rotationPattern:id,name,cycle_days'])
+            'users' => User::where('status', 1)->where('role', '!=', 'admin')->orderBy('name')->get(['id', 'name', 'employee_id', 'email']),
+            'assignments' => ShiftAssignment::with(['user:id,name,employee_id,email', 'rotationPattern:id,name,cycle_days'])
                 ->where('type', 'rotating')->where('status', 'active')->orderByDesc('id')->limit(500)->get(),
         ]);
     }

@@ -405,7 +405,7 @@ class ShiftRequestController extends Controller
             $query->managedBy($user->id);
         }
 
-        return $query->get(['id', 'name', 'employee_id']);
+        return $query->get(['id', 'name', 'employee_id', 'email']);
     }
 
     private function shiftLabel($s): array

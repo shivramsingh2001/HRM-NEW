@@ -736,8 +736,9 @@
         }
 
         function retireAsset(assetId) {
-            const reason = prompt('Reason for retiring this asset (optional):') || '';
-            postAction(assetsBase + '/' + assetId + '/retire', { reason: reason }, 'Asset retired.');
+            const reason = prompt('Reason for retiring this asset (optional):');
+            if (reason === null) return;   // Cancel pressed: do not retire (fix 2026-12-03)
+            postAction(assetsBase + '/' + assetId + '/retire', { reason: reason.trim() }, 'Asset retired.');
         }
 
         $('#assignForm').on('submit', function(e) {
