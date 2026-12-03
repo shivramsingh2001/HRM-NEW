@@ -213,3 +213,59 @@ document.addEventListener('DOMContentLoaded', function () {
     }, { capture: true, passive: false });
 });
 </script>
+
+<!-- Sideways swipe for every page on tablets / phones (2026-12-03): on touch screens the theme's
+     scroll plugin blocks a sideways swipe on any box that is not a .table-responsive (its own check
+     for sideways-scrolling boxes is broken), so report tables in custom wrappers (punch log, shift
+     matrix, hourly, shift logs, filter bars …) could not be swiped. When a swipe is mostly sideways
+     and starts inside a box that can scroll that way, the box is marked "consuming" for that swipe
+     only, the plugin leaves it alone and the browser scrolls the box. Up/down swipes are unchanged. -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const contentArea = document.querySelector('.content-area');
+    if (!contentArea) return;
+    const CONSUME = 'ps__child--consume';
+    let startX = 0, startY = 0, decided = false, marked = null;
+
+    function sidewaysBox(el, dx) {
+        for (; el && el !== contentArea; el = el.parentElement) {
+            if (el.nodeType !== 1) continue;
+            const ox = getComputedStyle(el).overflowX;
+            if (!/(auto|scroll)/.test(ox) || el.scrollWidth <= el.clientWidth + 1) continue;
+            const max = el.scrollWidth - el.clientWidth;
+            // finger moving left (dx < 0) shows more on the right, and the other way round
+            if (dx < 0 ? el.scrollLeft < max - 1 : el.scrollLeft > 0) return el;
+        }
+        return null;
+    }
+    function release() {
+        if (marked) marked.classList.remove(CONSUME);
+        marked = null;
+    }
+
+    contentArea.addEventListener('touchstart', function (e) {
+        release();
+        decided = false;
+        if (e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+    }, { capture: true, passive: true });
+
+    contentArea.addEventListener('touchmove', function (e) {
+        if (decided || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+        if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;   // wait for a real move
+        decided = true;
+        if (Math.abs(dx) <= Math.abs(dy)) return;           // up/down: the plugin scrolls the page
+        const box = sidewaysBox(e.target, dx);
+        if (box && !box.classList.contains(CONSUME)) {
+            box.classList.add(CONSUME);
+            marked = box;
+        }
+    }, { capture: true, passive: true });
+
+    contentArea.addEventListener('touchend', release, { capture: true, passive: true });
+    contentArea.addEventListener('touchcancel', release, { capture: true, passive: true });
+});
+</script>
