@@ -982,7 +982,7 @@ class TaskController extends Controller
             'status'            => 'required|string|in:pending,in_progress,hold,completed,cancelled',
             'remarks'           => 'nullable|string|max:1000',
             'extend_deadline'   => 'nullable|boolean',
-            'new_deadline'      => 'required_if:extend_deadline,true|date|after:today',
+            'new_deadline'      => 'nullable|required_if:extend_deadline,true|date|after:today',
             'extension_reason'  => 'nullable|string|max:500',
         ]);
 
