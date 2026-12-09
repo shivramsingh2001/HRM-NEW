@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Candidate extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'candidate';
+
     use TenantTrait, SoftDeletes;
 
     protected $table = 'candidates';

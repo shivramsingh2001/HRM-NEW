@@ -142,14 +142,14 @@ class ProjectManagementTest extends TestCase
 
         // The project head (a team member) — should succeed and write an audit row.
         $this->loginTenantUser($member, $tenantId);
-        $auditCountBefore = \DB::table('audit_logs')->where('entity_type', 'Project')->where('entity_id', $project->id)->count();
+        $auditCountBefore = \DB::table('audit_logs')->where('entity_type', 'projects')->where('action', 'project.updated')->where('entity_id', $project->id)->count();
 
         $resp = $controller->update($req, encrypt($project->id));
         $data = json_decode($resp->getContent(), true);
         $this->assertTrue($data['success'], json_encode($data));
         $this->assertSame('hold', $project->fresh()->status);
 
-        $auditCountAfter = \DB::table('audit_logs')->where('entity_type', 'Project')->where('entity_id', $project->id)->count();
+        $auditCountAfter = \DB::table('audit_logs')->where('entity_type', 'projects')->where('action', 'project.updated')->where('entity_id', $project->id)->count();
         $this->assertGreaterThan($auditCountBefore, $auditCountAfter);
 
         $project->assigns()->delete();

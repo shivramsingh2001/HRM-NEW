@@ -49,7 +49,7 @@ class PayrollEngineSettingsController extends Controller
         $tenantId = app('current_tenant')->id;
         $enable = $request->boolean('enable_dynamic_engine');
 
-        DB::table('tenants')->where('id', $tenantId)->update(['payroll_dynamic_ui_enabled' => $enable]);
+        \App\Models\Tenant::find($tenantId)?->forceFill(['payroll_dynamic_ui_enabled' => $enable])->save(); // model save → audit log
 
         return redirect()->route('payroll-engine-settings.index')
             ->with('success', $enable

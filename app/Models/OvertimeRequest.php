@@ -25,6 +25,10 @@ use App\Traits\TenantTrait;
  */
 class OvertimeRequest extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'overtime_request';
+
     use TenantTrait ;
 
     protected $fillable = [

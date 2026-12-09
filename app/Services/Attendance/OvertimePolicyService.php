@@ -190,7 +190,7 @@ class OvertimePolicyService
             'approved_by' => null, 'approved_hours' => null, 'approved_at' => null, 'rejection_reason' => null,
             'attendance_id' => null, 'auto_minutes' => null, 'manually_adjusted_at' => null,
         ])->save();
-        app(AuditLogger::class)->record('user', auth()->id(), $tenantId, 'overtime.resubmitted', 'OvertimeRequest', (int) $existing->id,
+        app(AuditLogger::class)->record('tenant_user', auth()->id(), $tenantId, 'overtime.resubmitted', 'OvertimeRequest', (int) $existing->id,
             $old, $existing->only(['status', 'overtime_hours', 'approved_hours']));
 
         return $existing;

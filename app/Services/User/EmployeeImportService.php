@@ -84,7 +84,8 @@ class EmployeeImportService
             return ['created' => 0, 'errors' => $errors];
         }
 
-        DB::transaction(function () use ($rows, $tenantId) {
+        // Audit log: every row this import writes is tagged source = import.
+        app(\App\Services\Audit\AuditContext::class)->usingSource('import', fn () => DB::transaction(function () use ($rows, $tenantId) {
             foreach ($rows as $row) {
                 $user = (new User())->forceFill([
                     'name' => $row['name'],
@@ -102,7 +103,7 @@ class EmployeeImportService
                 $user->employee_id = EmployeeIdService::generate($tenantId, $user->id);
                 $user->save();
             }
-        });
+        }));
 
         return ['created' => count($rows), 'errors' => []];
     }

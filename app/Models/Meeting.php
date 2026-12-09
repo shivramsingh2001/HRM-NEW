@@ -9,6 +9,10 @@ use App\Traits\TenantTrait;
 
 class Meeting extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'meeting';
+
     use TenantTrait, HasFactory, SoftDeletes;
 
     protected $fillable = [

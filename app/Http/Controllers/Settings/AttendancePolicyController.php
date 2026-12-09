@@ -81,11 +81,11 @@ class AttendancePolicyController extends Controller
             )
         );
 
-        Tenant::whereKey($tenantId)->update([
+        Tenant::find($tenantId)?->forceFill([ // model save → audit log (company_settings.updated)
             'late_halfday_enabled' => $data['late_halfday_enabled'],
             'monthly_late_allowance' => $data['monthly_late_allowance'],
             'allow_multiple_punches' => $data['allow_multiple_punches'],
-        ]);
+        ])->save();
 
         app(PolicyResolver::class)->forget();
 

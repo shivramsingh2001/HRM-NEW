@@ -4,6 +4,7 @@ namespace App\Services\Attendance;
 
 use App\Models\OvertimeRequest;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Services\RbacService;
 use Illuminate\Support\Facades\DB;
 
@@ -55,7 +56,8 @@ class OvertimeApprovalService
             });
         }
 
-        $approvedIds = $query->pluck('id')->all();
+        $owners = $query->pluck('user_id', 'id');
+        $approvedIds = $owners->keys()->all();
 
         $updatedCount = empty($approvedIds) ? 0 : OvertimeRequest::whereIn('id', $approvedIds)->update([
             'status' => 'approved',
@@ -64,6 +66,12 @@ class OvertimeApprovalService
             'approved_hours' => DB::raw('COALESCE(approved_hours, overtime_hours)'),
             'approved_at' => now(),
         ]);
+
+        // Mass update fires no model events — one audit row per request (audit log).
+        foreach ($owners as $id => $userId) {
+            app(AuditLogger::class)->record('tenant_user', (int) $actor->id, $tenantId, 'overtime_request.bulk_approved', 'overtime_requests', (int) $id,
+                ['status' => 'pending'], ['status' => 'approved', 'approved_by' => (int) $actor->id], ['subject_user_id' => (int) $userId]);
+        }
 
         return ['authorized' => true, 'approved_count' => $updatedCount, 'approved_ids' => $approvedIds];
     }

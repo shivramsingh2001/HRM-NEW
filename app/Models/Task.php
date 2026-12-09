@@ -7,6 +7,12 @@ use App\Traits\TenantTrait;
 
 class Task extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'task';
+
+    protected array $auditExclude = ['deadline_reminder_sent_at'];
+
     use TenantTrait;
     protected $guarded = [];
 

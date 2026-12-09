@@ -107,7 +107,7 @@ class FieldTrackingService
      */
     public function assign(User $user): array
     {
-        UserJobDetail::where('user_id', $user->id)->update(['location_tracking_enabled' => 1]);
+        UserJobDetail::where('user_id', $user->id)->first()?->update(['location_tracking_enabled' => 1]); // model save → audit log
 
         return $this->afterChange($user, 'field_tracking.seat_assigned', 'Field tracking enabled');
     }
@@ -117,7 +117,7 @@ class FieldTrackingService
      */
     public function remove(User $user): array
     {
-        UserJobDetail::where('user_id', $user->id)->update(['location_tracking_enabled' => 0]);
+        UserJobDetail::where('user_id', $user->id)->first()?->update(['location_tracking_enabled' => 0]); // model save → audit log
 
         return $this->afterChange($user, 'field_tracking.seat_removed', 'Field tracking disabled');
     }

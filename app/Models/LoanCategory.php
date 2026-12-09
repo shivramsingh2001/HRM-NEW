@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class LoanCategory extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'loan_category';
+
     use TenantTrait, HasFactory;
 
     protected $table = 'loan_categories';

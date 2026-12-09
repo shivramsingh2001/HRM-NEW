@@ -13,6 +13,10 @@ use Illuminate\Support\Str;
  */
 class Tenant extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'company_settings';
+
     use SoftDeletes;
 
     protected $fillable = [

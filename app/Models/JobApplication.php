@@ -7,6 +7,10 @@ use App\Models\User;
 
 class JobApplication extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'job_application';
+
     use TenantTrait;
     protected $table = 'job_applications';
 

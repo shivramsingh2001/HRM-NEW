@@ -573,7 +573,7 @@ class EmployeeEditController extends Controller
 
         $this->assignDynamicStructureFromWizardValues($tenantId, $user, $validated, 'increment', 'Updated during employee edit');
 
-        UserJobDetail::where('user_id', $user->id)->update(['salary' => $validated['gross_salary']]);
+        UserJobDetail::where('user_id', $user->id)->first()?->update(['salary' => $validated['gross_salary']]); // model save → audit log
 
         Log::info('Payroll updated for employee: '.$user->employee_id);
     }

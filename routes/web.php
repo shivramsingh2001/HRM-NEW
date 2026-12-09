@@ -979,6 +979,11 @@ Route::group(['middleware' => ['tenant']], function () {
                 Route::post('/biometric/devices/{device}/enrollments/bulk-repush', [\App\Http\Controllers\Settings\BiometricController::class, 'bulkRepushEnrollments'])->name('biometric.enrollments.bulk-repush');
                 Route::post('/biometric/devices/{device}/enrollments/bulk-remove', [\App\Http\Controllers\Settings\BiometricController::class, 'bulkRemoveEnrollments'])->name('biometric.enrollments.bulk-remove');
                 Route::post('/biometric/devices/{device}/roster/sync', [\App\Http\Controllers\Settings\BiometricController::class, 'syncRoster'])->name('biometric.roster.sync');
+            // Audit Log (2026-12-09) — read-only change history of the company (audit_logs + attendance / shift / payroll logs).
+            Route::get('/audit-log', [\App\Http\Controllers\Settings\AuditLogController::class, 'index'])->name('audit-log.index');
+            Route::get('/audit-log/export', [\App\Http\Controllers\Settings\AuditLogController::class, 'export'])->name('audit-log.export');
+            Route::post('/audit-log/activity', [\App\Http\Controllers\Settings\AuditLogController::class, 'toggleActivity'])->name('audit-log.activity');
+
                 Route::post('/biometric/enrollments/{enrollment}/card', [\App\Http\Controllers\Settings\BiometricController::class, 'setCard'])->name('biometric.enrollments.card');
                 Route::post('/biometric/enrollments/{enrollment}/repush', [\App\Http\Controllers\Settings\BiometricController::class, 'repushEnrollment'])->name('biometric.enrollments.repush');
                 Route::post('/biometric/enrollments/{enrollment}/remove', [\App\Http\Controllers\Settings\BiometricController::class, 'removeEnrollment'])->name('biometric.enrollments.remove');

@@ -7,6 +7,10 @@ use App\Traits\TenantTrait;
 
 class UserJobDetail extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'employee_job';
+
     use TenantTrait;
      protected $guarded = [];
      

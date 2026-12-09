@@ -7,6 +7,10 @@ use App\Traits\TenantTrait;
 
 class UserLocation extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'employee_address';
+
      use TenantTrait;
      protected $guarded = [];
     

@@ -66,8 +66,7 @@ class EmployeeSettingsController extends Controller
             $newStatus = $user->face_register == 1 ? 0 : 1;
 
             // Update face_register in user_job_details
-            UserJobDetail::where('user_id', $request->id)
-                ->update(['face_register' => $newStatus]);
+            $user->update(['face_register' => $newStatus]); // model save → audit log
 
             return response()->json([
                 'success' => true,

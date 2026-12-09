@@ -669,7 +669,7 @@ class OvertimeController extends Controller
                 'approved_at' => now(),
                 'manually_adjusted_at' => now(),
             ]);
-            app(\App\Services\AuditLogger::class)->record('user', $authUser->id, (int) $tenantId, 'overtime.auto_adjusted',
+            app(\App\Services\AuditLogger::class)->record('tenant_user', $authUser->id, (int) $tenantId, 'overtime.auto_adjusted',
                 'OvertimeRequest', (int) $overtimeRequest->id, $old, $overtimeRequest->only(['approved_hours', 'status']));
 
             return response()->json(['success' => true, 'message' => 'Overtime hours updated', 'data' => $overtimeRequest->fresh()]);
@@ -763,7 +763,7 @@ class OvertimeController extends Controller
                 'approved_at' => now(),
                 'manually_adjusted_at' => now(),
             ]);
-            app(\App\Services\AuditLogger::class)->record('user', $authUser->id, (int) $tenantId, 'overtime.auto_rejected',
+            app(\App\Services\AuditLogger::class)->record('tenant_user', $authUser->id, (int) $tenantId, 'overtime.auto_rejected',
                 'OvertimeRequest', (int) $overtimeRequest->id, $old, $overtimeRequest->only(['approved_hours', 'status']));
 
             return response()->json(['success' => true, 'message' => 'Overtime rejected', 'data' => $overtimeRequest->fresh()]);

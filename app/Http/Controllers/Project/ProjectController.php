@@ -367,7 +367,6 @@ class ProjectController extends Controller
 
             DB::beginTransaction();
 
-            $old = $project->only(['status', 'priority', 'project_head', 'start_date', 'deadline_date', 'budget']);
             $oldStatus = $project->status;
 
             // 1. Update project basic info
@@ -465,8 +464,9 @@ class ProjectController extends Controller
             DB::commit();
 
             $user = auth()->user();
-            $new = $project->fresh()->only(['status', 'priority', 'project_head', 'start_date', 'deadline_date', 'budget']);
-            $this->auditLogger->record('tenant_user', $user->id, $project->tenant_id, 'project.updated', 'Project', $project->id, $old, $new);
+            if ($membersToAdd || $membersToRemove) { // field changes are logged by the Auditable trait on Project
+                $this->auditLogger->record('tenant_user', $user->id, $project->tenant_id, 'project.members_changed', 'projects', $project->id, ['removed' => array_values($membersToRemove)], ['added' => array_values($membersToAdd)]);
+            }
 
             if ($oldStatus !== $project->status) {
                 $this->notifications->notifyStatusChanged($project->fresh(), $oldStatus, $project->status, $user);

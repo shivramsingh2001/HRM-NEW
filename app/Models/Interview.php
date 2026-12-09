@@ -7,6 +7,10 @@ use App\Traits\TenantTrait;
 
 class Interview extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'interview';
+
      use TenantTrait;
     protected $table = 'interviews';
 

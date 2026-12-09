@@ -7,9 +7,14 @@ use App\Traits\TenantTrait;
 
 /**
  * @property string $name
+ * @property bool|int|null $is_unpaid
  */
 class LeaveType extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'leave_type';
+
      use TenantTrait;
     protected $guarded = [];
 

@@ -606,12 +606,12 @@
             'shift' => 'Shift & Week-off', 'attendance' => 'Attendance', 'leave' => 'Leave',
             'holidays' => 'Holidays', 'payroll' => 'Payroll History', 'expenses' => 'Expenses',
             'tasks' => 'Tasks & Projects', 'assets' => 'Assets', 'performance' => 'Performance',
-            'policies' => 'Policies', 'activity' => 'Activity',
+            'policies' => 'Policies', 'history' => 'Change History', 'activity' => 'Activity',
         ];
         $lazyIcons = [
             'shift' => 'clock', 'attendance' => 'calendar', 'leave' => 'sun', 'holidays' => 'gift', 'payroll' => 'layers',
             'expenses' => 'shopping-bag', 'tasks' => 'check-square', 'assets' => 'box', 'performance' => 'trending-up',
-            'policies' => 'shield', 'activity' => 'activity',
+            'policies' => 'shield', 'history' => 'git-commit', 'activity' => 'activity',
         ];
         $lazy = fn (array $keys) => collect($keys)->filter(fn ($k) => in_array($k, $profileTabs, true))
             ->map(fn ($k) => ['p360-' . $k, $lazyTabs[$k], $lazyIcons[$k]])->values()->all();
@@ -623,7 +623,7 @@
             'Time & Leave' => $lazy(['shift', 'attendance', 'leave', 'holidays']),
             'Pay & Spend' => $lazy(['payroll', 'expenses']),
             'Work' => $lazy(['tasks', 'assets', 'performance']),
-            'Rules & History' => $lazy(['policies', 'activity']),
+            'Rules & History' => $lazy(['policies', 'history', 'activity']),
         ]);
         $joining = $user->jobDetails && $user->jobDetails->joining_date ? date('d M, Y', strtotime($user->jobDetails->joining_date)) : 'N/A';
         $active = (int) $user->status === 1;

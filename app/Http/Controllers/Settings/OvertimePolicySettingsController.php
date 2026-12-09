@@ -51,7 +51,7 @@ class OvertimePolicySettingsController extends Controller
         $row->save();
         $policy->forget();
 
-        app(AuditLogger::class)->record('user', Auth::id(), $tenantId, 'overtime_settings.updated', 'OvertimeSetting', (int) $row->id,
+        app(AuditLogger::class)->record('tenant_user', Auth::id(), $tenantId, 'overtime_settings.updated', 'OvertimeSetting', (int) $row->id,
             $old, $row->only($row->getFillable()));
 
         $message = 'Overtime settings updated.';

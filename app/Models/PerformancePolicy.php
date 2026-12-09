@@ -12,6 +12,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class PerformancePolicy extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'performance_policy';
+
     use SoftDeletes;
 
     protected $guarded = [];

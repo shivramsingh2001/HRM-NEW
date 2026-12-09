@@ -444,7 +444,7 @@ class EmployeeCreateController extends Controller
 
         $this->assignDynamicStructureFromWizardValues($tenantId, $user, $validated, 'initial', 'Created during employee registration');
 
-        UserJobDetail::where('user_id', $user->id)->update(['salary' => $validated['gross_salary']]);
+        UserJobDetail::where('user_id', $user->id)->first()?->update(['salary' => $validated['gross_salary']]); // model save → audit log
 
         Log::info('Payroll saved for employee: '.$user->employee_id);
     }

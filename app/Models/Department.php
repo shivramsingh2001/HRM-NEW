@@ -8,6 +8,10 @@ use App\Traits\TenantTrait;
 
 class Department extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'department';
+
     use TenantTrait;
     protected $guarded=[];
 

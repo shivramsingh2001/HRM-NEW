@@ -12,6 +12,10 @@ use Carbon\Carbon;
  */
 class Holiday extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'holiday';
+
     use TenantTrait;
 
     protected $fillable = [

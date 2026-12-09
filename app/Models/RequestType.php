@@ -9,6 +9,10 @@ use App\Traits\TenantTrait;
 
 class RequestType extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'request_type';
+
     use HasFactory;
 
     protected $table = 'request_types';

@@ -41,7 +41,7 @@ class ShiftRequestPolicySettingsController extends Controller
             'notify_on_roster_change' => $request->boolean('notify_on_roster_change'),
         ])->save();
 
-        app(AuditLogger::class)->record('user', Auth::id(), $tenantId, 'shift_request_settings.updated', 'ShiftRequestSetting', (int) $row->id,
+        app(AuditLogger::class)->record('tenant_user', Auth::id(), $tenantId, 'shift_request_settings.updated', 'ShiftRequestSetting', (int) $row->id,
             $old, $row->only(array_keys(ShiftRequestSetting::DEFAULTS)));
 
         return back()->with('success', 'Shift request settings updated.');

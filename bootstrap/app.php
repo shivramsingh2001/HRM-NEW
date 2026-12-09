@@ -29,10 +29,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\EnforceImpersonationExpiry::class,
             \App\Http\Middleware\CheckMaintenanceMode::class,
+            // Activity log (views & exports) — writes after the response, only when the company switched it on.
+            \App\Http\Middleware\LogActivity::class,
         ]);
         // Platform maintenance (Super Admin Panel) also gates the API.
         $middleware->api(append: [
             \App\Http\Middleware\CheckMaintenanceMode::class,
+            \App\Http\Middleware\LogActivity::class,
         ]);
         // ...and runs before auth, so a logged-out / expired-token request
         // gets the maintenance answer, not a 401.

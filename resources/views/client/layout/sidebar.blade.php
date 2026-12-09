@@ -366,6 +366,9 @@
                     @endif
 
                     @feature('announcements')
+                                <li class="nxl-item"><a class="nxl-link" href="{{ route('settings.audit-log.index') }}">
+                                        Audit Log</a>
+                                </li>
                         <li class="nxl-item nxl-hasmenu">
                             <a href="#" class="nxl-link">
                                 <span class="nxl-micon"><i class="feather-volume-2"></i></span>
@@ -960,6 +963,9 @@
                     </a>
                 </li>
 
+                            <li class="nxl-item"><a class="nxl-link" href="{{ route('settings.audit-log.index') }}">
+                                    Audit Log</a>
+                            </li>
             </ul>
 
         </div>

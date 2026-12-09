@@ -186,7 +186,12 @@ class BranchController extends Controller
 
         DB::beginTransaction();
         try {
-            $assignedCount = UserJobDetail::whereIn('user_id', $userIds)->update(['branch_id' => $branch->id]);
+            // One model save per employee so each change is in the audit log (old → new branch).
+            $assignedCount = 0;
+            foreach (UserJobDetail::whereIn('user_id', $userIds)->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', '!=', $branch->id))->get() as $job) {
+                $job->update(['branch_id' => $branch->id]);
+                $assignedCount++;
+            }
             DB::commit();
 
             return response()->json([

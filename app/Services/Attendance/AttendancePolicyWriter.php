@@ -39,7 +39,11 @@ class AttendancePolicyWriter
         );
 
         if ($effectiveFrom < $today) {
-            AttendancePolicy::where('tenant_id', $tenantId)->where('effective_from', '>', $effectiveFrom)->update($fields);
+            $later = AttendancePolicy::where('tenant_id', $tenantId)->where('effective_from', '>', $effectiveFrom)->update($fields);
+            if ($later) { // mass update fires no model events — record it (audit log)
+                app(\App\Services\AuditLogger::class)->record($actorId ? 'tenant_user' : 'system', $actorId, $tenantId,
+                    'attendance_policy.later_versions_updated', 'attendance_policies', null, [], $fields + ['from' => $effectiveFrom, 'versions' => $later]);
+            }
         }
 
         $this->resolver->forget();

@@ -235,3 +235,16 @@ Schedule::command('broadcast:expire')
     ->withoutOverlapping()
     ->runInBackground()
     ->appendOutputTo(storage_path('logs/broadcast-expire.log'));
+
+// Audit log Phase 4 (2026-12-09): activity log (views & exports) keeps 90 days by default
+// (ACTIVITY_LOG_RETENTION_DAYS); audit_logs retention is off unless AUDIT_LOG_RETENTION_DAYS is set.
+Schedule::command('activity:prune')
+    ->dailyAt('02:40')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/activity-prune.log'));
+Schedule::command('audit:prune')
+    ->dailyAt('02:50')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/audit-prune.log'));

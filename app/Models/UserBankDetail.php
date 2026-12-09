@@ -8,6 +8,12 @@ use App\Traits\TenantTrait;
 
 class UserBankDetail extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'employee_bank';
+
+    protected array $auditMask = ['account_number'];
+
     use TenantTrait;
      protected $guarded = [];
      

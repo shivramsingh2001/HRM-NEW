@@ -7,6 +7,10 @@ use App\Traits\TenantTrait;
 
 class Announcement extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'announcement';
+
      use TenantTrait;
     protected $guarded = [];
 

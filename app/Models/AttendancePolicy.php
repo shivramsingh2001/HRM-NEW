@@ -12,6 +12,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class AttendancePolicy extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'attendance_policy';
+
     use SoftDeletes;
 
     protected $guarded = [];

@@ -22,6 +22,12 @@ use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
  */
 class User extends Authenticatable implements JWTSubject
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'employee';
+
+    protected array $auditExclude = ['last_login_at', 'last_login_token', 'fcm_tokens', 'remember_token'];
+
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use TenantTrait, HasFactory, Notifiable;
 

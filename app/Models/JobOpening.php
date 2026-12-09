@@ -11,6 +11,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class JobOpening extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'job_opening';
+
     use TenantTrait, SoftDeletes;
 
     protected $table = 'job_openings';

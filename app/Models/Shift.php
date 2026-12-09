@@ -12,6 +12,10 @@ use App\Traits\TenantTrait;
  */
 class Shift extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'shift';
+
      use TenantTrait;
     protected $guarded = [];
 

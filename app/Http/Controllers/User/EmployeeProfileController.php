@@ -38,6 +38,7 @@ class EmployeeProfileController extends Controller
         'assets' => ['asset_management'],
         'performance' => ['kpi_performance'],
         'policies' => [],
+        'history' => [],
         'activity' => [],
     ];
 
@@ -389,14 +390,30 @@ class EmployeeProfileController extends Controller
         ];
     }
 
+    /** Change history: the employee's audit-log rows (data changes only), newest first — same data as Settings → Audit Log. */
+    private function tabHistory(User $user, int $tenantId, Request $request): array
+    {
+        $logs = app(\App\Services\Audit\AuditLogQuery::class);
+        $f = $logs->filters(new Request(['start_date' => now()->subDays(\App\Services\Audit\AuditLogQuery::MAX_DAYS)->toDateString(), 'source' => 'change', 'user_id' => $user->id]), $tenantId);
+
+        $seen = $logs->filters(new Request(['start_date' => now()->subDays((int) config('audit.activity_retention_days'))->toDateString(), 'source' => 'activity', 'user_id' => $user->id]), $tenantId);
+
+        return [
+            'changes' => app(\App\Services\Audit\AuditLogPresenter::class)->present($logs->query($f)->limit(50)->get(), $tenantId),
+            'viewed' => app(\App\Services\Audit\AuditLogPresenter::class)->present($logs->query($seen)->limit(30)->get(), $tenantId),
+            'activityOn' => app(\App\Services\Audit\ActivityLogger::class)->enabledFor($tenantId),
+            'auditUrl' => \Illuminate\Support\Facades\Route::has('settings.audit-log.index') ? route('settings.audit-log.index', ['user_id' => $user->id, 'start_date' => $f['start']]) : null,
+        ];
+    }
+
     private function tabActivity(User $user, int $tenantId): array
     {
-        $audit = DB::table('audit_logs as l')->leftJoin('users as a', 'a.id', '=', 'l.actor_id')
+        $audit = DB::table('audit_logs as l')->leftJoin('users as a', 'a.id', '=', DB::raw(self::AUDIT_ACTOR_USER))
             ->where('l.tenant_id', $tenantId)
             ->where('l.entity_type', 'users')->where('l.entity_id', $user->id)
             ->orderByDesc('l.id')->limit(25)
-            ->get(['l.created_at', 'l.action', 'a.name as actor_name'])
-            ->map(fn ($r) => ['at' => $r->created_at, 'what' => str_replace('_', ' ', (string) $r->action), 'by' => $r->actor_name, 'kind' => 'profile']);
+            ->get(['l.created_at', 'l.action', 'l.actor_type', 'a.name as actor_name'])
+            ->map(fn ($r) => ['at' => $r->created_at, 'what' => str_replace('_', ' ', (string) $r->action), 'by' => self::auditActorName($r), 'kind' => 'profile']);
 
         $attendance = DB::table('attendance_logs as l')->leftJoin('users as a', 'a.id', '=', 'l.actor_id')
             ->where('l.tenant_id', $tenantId)->where('l.user_id', $user->id)
@@ -410,13 +427,13 @@ class EmployeeProfileController extends Controller
             ]);
 
         // Requests admin / HR raised for this employee (loan, overtime, expense, leave, regularization).
-        $onBehalf = DB::table('audit_logs as l')->leftJoin('users as a', 'a.id', '=', 'l.actor_id')
+        $onBehalf = DB::table('audit_logs as l')->leftJoin('users as a', 'a.id', '=', DB::raw(self::AUDIT_ACTOR_USER))
             ->where('l.tenant_id', $tenantId)
             ->where('l.action', 'like', '%on_behalf')
             ->where(fn ($q) => $q->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(l.new_values, '$.on_behalf_of')) = ?", [(string) $user->id])
                 ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(l.new_values, '$.target_user_id')) = ?", [(string) $user->id]))
             ->orderByDesc('l.id')->limit(25)
-            ->get(['l.created_at', 'l.action', 'l.entity_type', 'l.new_values', 'a.name as actor_name'])
+            ->get(['l.created_at', 'l.action', 'l.entity_type', 'l.new_values', 'l.actor_type', 'a.name as actor_name'])
             ->map(function ($r) {
                 $v = json_decode((string) $r->new_values, true) ?: [];
                 $detail = collect([
@@ -431,7 +448,7 @@ class EmployeeProfileController extends Controller
                 return [
                     'at' => $r->created_at,
                     'what' => str_replace(['_', '.'], [' ', ' · '], (string) $r->action) . ($detail ? ' — ' . $detail : '') . ' (approved)',
-                    'by' => $r->actor_name,
+                    'by' => self::auditActorName($r),
                     'kind' => 'request',
                 ];
             });
@@ -467,5 +484,13 @@ class EmployeeProfileController extends Controller
 
         return Carbon::parse($shift->start_time)->format('h:i A') . ' – ' . Carbon::parse($shift->end_time)->format('h:i A')
             . (ShiftWindow::isOvernight($shift) ? ' (+1 day)' : '');
+    }
+
+    /** audit_logs: the tenant user to show — while a Super Admin impersonates, actor_id is the super admin, so use impersonating_user_id. */
+    private const AUDIT_ACTOR_USER = "IF(l.actor_type = 'super_admin_impersonating', l.impersonating_user_id, l.actor_id)";
+
+    private static function auditActorName(object $r): ?string
+    {
+        return $r->actor_type === 'super_admin_impersonating' ? 'Super Admin (as ' . ($r->actor_name ?? '?') . ')' : $r->actor_name;
     }
 }

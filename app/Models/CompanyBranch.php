@@ -14,6 +14,10 @@ use App\Traits\TenantTrait;
  */
 class CompanyBranch extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'branch';
+
     use TenantTrait;
 
     protected $table = 'company_branches';

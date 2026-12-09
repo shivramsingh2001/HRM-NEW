@@ -87,7 +87,17 @@ trait EmployeeFormHelpers
             $syncData[(int) $headId] = ['is_primary' => $index === 0, 'tenant_id' => $user->tenant_id];
         }
 
+        // sync() writes the pivot without model events, so log the change here (audit log).
+        $before = $user->reportingHeads()->orderByDesc('user_reporting_heads.is_primary')->pluck('users.id')->map(fn ($id) => (int) $id)->all();
         $user->reportingHeads()->sync($syncData);
+        $after = array_map('intval', $reportingHeadIds);
+        $sorted = fn (array $ids) => collect($ids)->sort()->values()->all();
+        if (($before[0] ?? null) !== ($after[0] ?? null) || $sorted($before) !== $sorted($after)) {
+            $actorId = \Illuminate\Support\Facades\Auth::id();
+            app(\App\Services\AuditLogger::class)->record($actorId ? 'tenant_user' : 'system', $actorId, (int) $user->tenant_id,
+                'employee.reporting_heads_changed', 'users', (int) $user->id,
+                ['reporting_heads' => $before], ['reporting_heads' => $after], ['subject_user_id' => (int) $user->id]);
+        }
 
         return $reportingHeadIds[0] ?? null;
     }

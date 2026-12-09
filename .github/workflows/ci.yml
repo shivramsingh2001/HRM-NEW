@@ -68,4 +68,4 @@ jobs:
         env:
           DB_CONNECTION: sqlite
           DB_DATABASE: ':memory:'
-        run: php artisan test tests/Unit tests/Feature/TenantScopeGuardTest.php tests/Feature/ControllerSizeGuardTest.php tests/Feature/ConventionGuardTest.php --exclude-group database
+        run: php artisan test tests/Unit tests/Feature/TenantScopeGuardTest.php tests/Feature/ControllerSizeGuardTest.php tests/Feature/ConventionGuardTest.php tests/Feature/AuditCoverageGuardTest.php --exclude-group database

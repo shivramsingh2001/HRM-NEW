@@ -10,6 +10,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Loan extends Model
 {
+    use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)
+
+    protected string $auditModule = 'loan';
+
     use TenantTrait, HasFactory, SoftDeletes;
 
     protected $table = 'loans';
