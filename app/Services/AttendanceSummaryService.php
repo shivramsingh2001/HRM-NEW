@@ -160,6 +160,12 @@ class AttendanceSummaryService
                     'late_minutes' => $lateMinutes,
                     'early_departure_minutes' => $earlyDepartureMinutes
                 ];
+                // Half-day leave days: was the other half worked, is the leave half paid
+                // (PayrollDaysService works out how much of the day is still unpaid).
+                if (in_array($dayStatus, ['first_half_leave', 'second_half_leave'], true)) {
+                    $dailyDetails[$dateString]['half_worked'] = $dayData['half_worked'] ?? true;
+                    $dailyDetails[$dateString]['leave_paid'] = $dayData['leave_paid'] ?? true;
+                }
 
                 // Update counts based on status
                 switch ($dayStatus) {
@@ -222,13 +228,19 @@ class AttendanceSummaryService
 
                     case 'first_half_leave':
                     case 'second_half_leave':
-                        // The worked half is a half-day; the other half is a leave day.
-                        $summary['half_days']++;
-                        $summary['paid_leaves']++;
-                        $summary['total_leaves']++;
-                        $currentContinuousPresent++;
-                        $currentContinuousAbsent = 0;
-                        $lastAttendanceDate = $dateString;
+                        // Half a day of leave (0.5, paid or LWP) plus the other
+                        // half: worked (a half day) or, with no work, absent.
+                        // It used to add a whole paid leave day — 1.5 days paid.
+                        $summary[($dayData['leave_paid'] ?? true) ? 'paid_leaves' : 'unpaid_leaves'] += 0.5;
+                        $summary['total_leaves'] += 0.5;
+                        if ($dayData['half_worked'] ?? true) {
+                            $summary['half_days']++;
+                            $currentContinuousPresent++;
+                            $currentContinuousAbsent = 0;
+                            $lastAttendanceDate = $dateString;
+                        } else {
+                            $summary['absent_days'] += 0.5;
+                        }
                         $summary['total_worked_hours'] += $workedHours;
                         break;
 
@@ -440,7 +452,7 @@ class AttendanceSummaryService
             $r['late_minutes'],
             $r['early_departure_minutes'],
             $r['expected_seconds']
-        );
+        ) + ['half_worked' => $r['half_worked'] ?? null, 'leave_paid' => $r['leave_paid'] ?? null];
     }
 
     private function result(string $status, $worked, $late, $early, $expectedSeconds): array

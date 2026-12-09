@@ -39,6 +39,7 @@ class ApprovalService
         'offboarding_termination' => OffboardingApprovalHandler::class,
         'comp_off' => CompOffApprovalHandler::class,
         'floating_weekoff' => FloatingWeekOffApprovalHandler::class,
+        'day_request' => DayRequestApprovalHandler::class,
     ];
 
     /**

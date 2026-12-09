@@ -59,6 +59,12 @@ class EmployeePolicyService
             'comp_off_half_day_hours' => ['label' => 'Comp-off — hours for a half day', 'type' => 'decimal', 'min' => 0, 'max' => 24, 'step' => 0.25],
             'comp_off_expiry_days' => ['label' => 'Comp-off expires after (days)', 'type' => 'int', 'min' => 0, 'max' => 365, 'help' => '0 = never'],
             'comp_off_monthly_cap' => ['label' => 'Comp-off days earned per month — at most', 'type' => 'int', 'min' => 0, 'max' => 31, 'help' => '0 = no cap'],
+            // Half-day plan Phase 6 (2026-12-09).
+            'late_waiver_enabled' => ['label' => 'Can ask to excuse a late / early day', 'type' => 'bool'],
+            'late_waiver_monthly_cap' => ['label' => 'Late waivers per month', 'type' => 'int', 'min' => 1, 'max' => 31],
+            'short_leave_enabled' => ['label' => 'Short leave (permission)', 'type' => 'bool'],
+            'short_leave_minutes' => ['label' => 'Short leave — up to (minutes)', 'type' => 'int', 'min' => 15, 'max' => 480],
+            'short_leave_monthly_count' => ['label' => 'Short leaves per month', 'type' => 'int', 'min' => 1, 'max' => 31],
         ],
         'overtime' => [
             'eligible' => ['label' => 'Eligible for overtime', 'type' => 'bool', 'help' => 'No = cannot request overtime and is not paid for it'],

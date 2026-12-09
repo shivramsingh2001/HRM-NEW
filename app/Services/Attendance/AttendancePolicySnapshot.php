@@ -55,6 +55,18 @@ final class AttendancePolicySnapshot
         public readonly float $compOffHalfDayHours = 4.0,
         public readonly int $compOffExpiryDays = 60,
         public readonly int $compOffMonthlyCap = 0,
+        // Penalty from leave (half-day plan Phase 3): late / early / short-hours days paid from leave first.
+        public readonly bool $penaltyFromLeave = false,
+        public readonly ?string $penaltyLeaveOrder = null,
+        // Half-day plan Phases 6-7: late waiver / short leave requests, absent days from leave, reminders.
+        public readonly bool $lateWaiverEnabled = false,
+        public readonly int $lateWaiverMonthlyCap = 2,
+        public readonly bool $shortLeaveEnabled = false,
+        public readonly int $shortLeaveMinutes = 120,
+        public readonly int $shortLeaveMonthlyCount = 2,
+        public readonly bool $autoAdjustAbsentFromLeave = false,
+        public readonly bool $penaltyNotifications = false,
+        public readonly int $fixReminderDays = 3,
     ) {
     }
 
@@ -122,6 +134,16 @@ final class AttendancePolicySnapshot
             compOffHalfDayHours: (float) $get('comp_off_half_day_hours', 4),
             compOffExpiryDays: (int) $get('comp_off_expiry_days', 60),
             compOffMonthlyCap: (int) $get('comp_off_monthly_cap', 0),
+            penaltyFromLeave: (bool) $get('penalty_from_leave', false),
+            penaltyLeaveOrder: ($r['penalty_leave_order'] ?? null) !== null ? (string) $r['penalty_leave_order'] : null,
+            lateWaiverEnabled: (bool) $get('late_waiver_enabled', false),
+            lateWaiverMonthlyCap: (int) $get('late_waiver_monthly_cap', 2),
+            shortLeaveEnabled: (bool) $get('short_leave_enabled', false),
+            shortLeaveMinutes: (int) $get('short_leave_minutes', 120),
+            shortLeaveMonthlyCount: (int) $get('short_leave_monthly_count', 2),
+            autoAdjustAbsentFromLeave: (bool) $get('auto_adjust_absent_from_leave', false),
+            penaltyNotifications: (bool) $get('penalty_notifications', false),
+            fixReminderDays: (int) $get('fix_reminder_days', 3),
         );
     }
 
@@ -187,7 +209,27 @@ final class AttendancePolicySnapshot
             'comp_off_half_day_hours' => $this->compOffHalfDayHours,
             'comp_off_expiry_days' => $this->compOffExpiryDays,
             'comp_off_monthly_cap' => $this->compOffMonthlyCap,
+            'penalty_from_leave' => $this->penaltyFromLeave,
+            'penalty_leave_order' => $this->penaltyLeaveOrder,
+            'late_waiver_enabled' => $this->lateWaiverEnabled,
+            'late_waiver_monthly_cap' => $this->lateWaiverMonthlyCap,
+            'short_leave_enabled' => $this->shortLeaveEnabled,
+            'short_leave_minutes' => $this->shortLeaveMinutes,
+            'short_leave_monthly_count' => $this->shortLeaveMonthlyCount,
+            'auto_adjust_absent_from_leave' => $this->autoAdjustAbsentFromLeave,
+            'penalty_notifications' => $this->penaltyNotifications,
+            'fix_reminder_days' => $this->fixReminderDays,
         ];
+    }
+
+    /**
+     * Leave types a penalty day is paid from, in order (Penalty from leave).
+     *
+     * @return list<int>
+     */
+    public function penaltyLeaveTypeIds(): array
+    {
+        return array_values(array_unique(array_filter(array_map('intval', explode(',', (string) $this->penaltyLeaveOrder)))));
     }
 
     /**

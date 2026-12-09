@@ -32,8 +32,13 @@ class AttendanceDayResolver
      * @return array{
      *   token:string, worked_hours:float, worked_seconds:int, late_minutes:int,
      *   early_departure_minutes:int, overtime_minutes:int, expected_seconds:int,
-     *   day_fraction:float, is_manual:bool, is_regularized:bool, has_row:bool
+     *   day_fraction:float, is_manual:bool, is_regularized:bool, has_row:bool,
+     *   half_worked:?bool, leave_paid:?bool
      * }
+     *
+     * half_worked / leave_paid are set for first_half_leave / second_half_leave:
+     * whether the other half was worked (0.5 worked + 0.5 leave = a full day) or
+     * not (0.5 leave + 0.5 absent), and whether the leave half is paid (LWP = no).
      */
     public function resolve(
         iterable $dayRows,
@@ -49,7 +54,9 @@ class AttendanceDayResolver
         $today = Carbon::today();
         $current = Carbon::parse($date);
 
-        $mk = fn (string $token, float $fraction) => [
+        $mk = fn (string $token, float $fraction, ?bool $halfWorked = null, ?bool $leavePaid = null) => [
+            'half_worked' => $halfWorked,
+            'leave_paid' => $leavePaid,
             'token' => $token,
             'worked_hours' => $agg['worked_hours'],
             'worked_seconds' => $agg['worked_seconds'],
@@ -89,15 +96,17 @@ class AttendanceDayResolver
             $detail = $this->leaveDetailFor($current, $leaves, $leaveDetail);
             return $mk($detail === 'unpaid' ? 'unpaid_leave' : 'paid_leave', 0.00);
         }
-        if ($persisted === 'first_half_leave') {
-            return $mk('first_half_leave', 0.50);
+        // Marked "first / second half leave" by hand: the other half was worked.
+        if ($persisted === 'first_half_leave' || $persisted === 'second_half_leave') {
+            return $mk($persisted, 0.50, true, $this->leaveDetailFor($current, $leaves, $leaveDetail) !== 'unpaid');
         }
-        if ($persisted === 'second_half_leave') {
-            return $mk('second_half_leave', 0.50);
-        }
-        if ($persisted === 'absent') {
+        // Absent set by hand is final. An absent written by the late / early
+        // rule (effective_status) is judged below, so an approved leave can cover it.
+        if ($persisted === 'absent' && $agg['is_manual']) {
             return $mk('absent', 0.00);
         }
+
+        $cover = $this->leaveCover($current, $leaves, $leaveDetail);
 
         // Completed work — LatePolicyService's effective_status wins for the
         // present / half_day / late distinction.
@@ -111,6 +120,22 @@ class AttendanceDayResolver
                 'absent' => 'absent',
                 default => $this->classifyWorked($agg['classify_hours'], $agg['expected_seconds'], $policy),
             };
+
+            // An approved leave covers the half (or day) the employee lost:
+            // a half day + leave = half worked + half leave (a full-day leave
+            // only uses its missing half); a day downgraded to absent + a
+            // full-day leave = leave, + a half-day leave = half leave + half absent.
+            if ($cover && $token === 'half_day') {
+                return $mk($cover['second'] && ! $cover['first'] ? 'second_half_leave' : 'first_half_leave', 0.50, true, $cover['paid']);
+            }
+            if ($cover && $token === 'absent') {
+                if ($cover['first'] && $cover['second']) {
+                    return $mk($cover['paid'] ? 'paid_leave' : 'unpaid_leave', 0.00);
+                }
+
+                return $mk($cover['first'] ? 'first_half_leave' : 'second_half_leave', 0.00, false, $cover['paid']);
+            }
+
             $fraction = in_array($token, ['half_day'], true) ? 0.50 : ($token === 'absent' ? 0.00 : 1.00);
             return $mk($token, $fraction);
         }
@@ -120,20 +145,65 @@ class AttendanceDayResolver
             return $mk('checked_in_only', 1.00);
         }
 
-        // Approved leave covering this date (before treating an empty row as absent).
-        foreach ($leaves as $leave) {
-            if (!$current->betweenIncluded(Carbon::parse($leave->start_date), Carbon::parse($leave->end_date))) {
-                continue;
+        // Approved leave covering this date (before treating an empty row as
+        // absent). Only half of the day on leave and nothing worked: the other
+        // half is absent (it used to be counted as worked).
+        if ($cover) {
+            if ($cover['first'] && $cover['second']) {
+                return $mk($cover['paid'] ? 'paid_leave' : 'unpaid_leave', 0.00);
             }
-            $half = $this->leaveHalfToken($leave);
-            if ($half) {
-                return $mk($half, 0.50);
-            }
-            $detail = $leaveDetail[$leave->id] ?? 'paid';
-            return $mk($detail === 'unpaid' ? 'unpaid_leave' : 'paid_leave', 0.00);
+
+            return $mk($cover['first'] ? 'first_half_leave' : 'second_half_leave', 0.00, false, $cover['paid']);
         }
 
         return $mk('absent', 0.00);
+    }
+
+    /**
+     * Which halves of $date approved leaves cover, and whether that leave is
+     * paid — null when no leave covers the day. Multi-day leaves follow
+     * LeaveService::halvesOn(): a Session 2 start leaves the first half of the
+     * start day free, a Session 1 end leaves the second half of the end day free.
+     *
+     * @return array{first:bool, second:bool, paid:bool}|null
+     */
+    private function leaveCover(Carbon $date, iterable $leaves, array $leaveDetail): ?array
+    {
+        $first = false;
+        $second = false;
+        $paid = null;
+
+        foreach ($leaves as $leave) {
+            $start = Carbon::parse($leave->start_date);
+            $end = Carbon::parse($leave->end_date);
+            if (! $date->betweenIncluded($start->copy()->startOfDay(), $end->copy()->endOfDay())) {
+                continue;
+            }
+            $s = $this->sessionOf($leave->start_session ?? null);
+            $e = $this->sessionOf($leave->end_session ?? null);
+            $coversFirst = ! ($date->isSameDay($start) && $s === 'session2');
+            $coversSecond = ! ($date->isSameDay($end) && $e === 'session1');
+            if (! $coversFirst && ! $coversSecond) {
+                continue;
+            }
+            $first = $first || $coversFirst;
+            $second = $second || $coversSecond;
+            // Unpaid only when every covering leave is unpaid (LWP).
+            $isPaid = ($leaveDetail[$leave->id] ?? 'paid') !== 'unpaid';
+            $paid = ($paid ?? false) || $isPaid;
+        }
+
+        return ($first || $second) ? ['first' => $first, 'second' => $second, 'paid' => (bool) $paid] : null;
+    }
+
+    /** Older rows store sessions as 1 / 2; anything else is a full day. */
+    private function sessionOf(?string $session): string
+    {
+        return match ((string) $session) {
+            'session1', '1' => 'session1',
+            'session2', '2' => 'session2',
+            default => 'full',
+        };
     }
 
     /**
@@ -247,26 +317,6 @@ class AttendanceDayResolver
             'effective_status' => $effectiveStatus,
             'persisted_status' => $persistedStatus,
         ];
-    }
-
-    private function leaveHalfToken($leave): ?string
-    {
-        $s = $leave->start_session ?? null;
-        $e = $leave->end_session ?? null;
-        if ($s === 'session1' && $e === 'session1') {
-            return 'first_half_leave';
-        }
-        if ($s === 'session2' && $e === 'session2') {
-            return 'second_half_leave';
-        }
-        // numeric variants used in older rows
-        if ((string) $s === '1' && (string) $e === '1') {
-            return 'first_half_leave';
-        }
-        if ((string) $s === '2' && (string) $e === '2') {
-            return 'second_half_leave';
-        }
-        return null;
     }
 
     private function leaveDetailFor(Carbon $date, iterable $leaves, array $leaveDetail): string

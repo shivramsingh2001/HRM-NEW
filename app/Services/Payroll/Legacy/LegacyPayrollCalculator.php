@@ -597,6 +597,8 @@ class LegacyPayrollCalculator
             SELECT
                 DATE_FORMAT(start_date, '%Y-%m-%d') AS leave_start,
                 DATE_FORMAT(end_date,   '%Y-%m-%d') AS leave_end,
+                start_session,
+                end_session,
                 leave_type
             FROM leaves
             WHERE user_id   = ?
@@ -615,6 +617,13 @@ class LegacyPayrollCalculator
         ]);
 
         $leaveSet = []; // date => 'paid_leave' | 'unpaid_leave'
+        $halfLeaveDates = []; // date => true when the leave covers only one half of it
+        $leaveHalves = [];    // date => bit 1 first half, bit 2 second half
+        $sessionOf = fn ($s) => match ((string) $s) {
+            'session1', '1' => 'session1',
+            'session2', '2' => 'session2',
+            default => 'full',
+        };
         foreach ($leaveRows as $leave) {
             $leaveStart = Carbon::parse($leave->leave_start)->max($start);
             $leaveEnd = Carbon::parse($leave->leave_end)->min($end);
@@ -623,10 +632,29 @@ class LegacyPayrollCalculator
 
             $curLeave = $leaveStart->copy();
             while ($curLeave <= $leaveEnd) {
-                $leaveSet[$curLeave->format('Y-m-d')] = $leaveType;
+                $d = $curLeave->format('Y-m-d');
+                // Same halves rule as LeaveService::halvesOn(): a Session 2 start
+                // frees the first half of the start day, a Session 1 end the
+                // second half of the end day.
+                $first = ! ($d === $leave->leave_start && $sessionOf($leave->start_session ?? null) === 'session2');
+                $second = ! ($d === $leave->leave_end && $sessionOf($leave->end_session ?? null) === 'session1');
+                if ($first || $second) {
+                    $leaveSet[$d] = $leaveType;
+                    $leaveHalves[$d] = ($leaveHalves[$d] ?? 0) | ($first ? 1 : 0) | ($second ? 2 : 0);
+                }
                 $curLeave->addDay();
             }
         }
+        // Only one half on leave (two half-day leaves on one day = a full day).
+        foreach ($leaveHalves as $d => $bits) {
+            if ($bits !== 3) {
+                $halfLeaveDates[$d] = true;
+            }
+        }
+
+        // A worked half day the employee covered with an approved leave: the
+        // missing half is paid (or LWP) leave — date => 'paid_leave' | 'unpaid_leave'.
+        $halfDayLeave = [];
 
         // ------------------------------------------------------------------
         // Step 3 -- Classify every calendar day in ONE pass, explicit priority
@@ -643,6 +671,9 @@ class LegacyPayrollCalculator
 
             if (array_key_exists($dateStr, $attendanceSet)) {
                 $allDates[$dateStr] = $attendanceSet[$dateStr];
+                if ($attendanceSet[$dateStr] === 'half_day' && isset($leaveSet[$dateStr])) {
+                    $halfDayLeave[$dateStr] = $leaveSet[$dateStr];
+                }
             } elseif (array_key_exists($dateStr, $holidaySet)) {
                 $allDates[$dateStr] = 'holiday';
             } elseif (array_key_exists($dateStr, $weekoffSet)) {
@@ -693,12 +724,17 @@ class LegacyPayrollCalculator
                 case 'half_day':
                     $presentDays += 0.5;
                     $halfDayDates[] = $date;
+                    // The other half covered by an approved leave.
+                    if (isset($halfDayLeave[$date])) {
+                        $halfDayLeave[$date] === 'paid_leave' ? $paidLeaves += 0.5 : $unpaidLeaves += 0.5;
+                    }
                     break;
                 case 'paid_leave':
-                    $paidLeaves += 1.0;
-                    break;
                 case 'unpaid_leave':
-                    $unpaidLeaves += 1.0;
+                    // A half-day leave with nothing worked: 0.5 leave + 0.5 absent.
+                    $leaveDays = isset($halfLeaveDates[$date]) ? 0.5 : 1.0;
+                    $type === 'paid_leave' ? $paidLeaves += $leaveDays : $unpaidLeaves += $leaveDays;
+                    $absentDays += 1.0 - $leaveDays;
                     break;
                 case 'holiday':
                     $holidayCount++;
@@ -709,6 +745,48 @@ class LegacyPayrollCalculator
                 case 'absent':
                     $absentDays++;
                     break;
+            }
+        }
+
+        // Days HR / policy paid back (DayAdjustmentService): a waiver pays the
+        // missing part as worked, a leave debit as paid leave — never more than
+        // the day still lacks. A fully paid-back absent day counts as worked for
+        // the sandwich rule below.
+        if ($tenantId) {
+            $adjustments = app(\App\Services\Attendance\DayAdjustmentService::class)
+                ->forMonth($userId, (int) $tenantId, Carbon::parse($startDate)->format('Y-m'));
+            foreach ($adjustments as $date => $adjustment) {
+                if (! isset($allDates[$date])) {
+                    continue;
+                }
+                $token = $allDates[$date];
+                $unpaid = match ($token) {
+                    'half_day' => ($halfDayLeave[$date] ?? null) === 'paid_leave' ? 0.0 : 0.5,
+                    'absent', 'unpaid_leave' => 1.0,
+                    'paid_leave' => isset($halfLeaveDates[$date]) ? 0.5 : 0.0,
+                    default => 0.0,
+                };
+                $credit = min($adjustment['fraction'], $unpaid);
+                if ($credit <= 0) {
+                    continue;
+                }
+                $adjustment['type'] === \App\Models\AttendanceDayAdjustment::WAIVER ? $presentDays += $credit : $paidLeaves += $credit;
+                // The absent part of the day: all of an absent day, the free half of a half-day leave.
+                $absentPart = match (true) {
+                    $token === 'absent' => 1.0,
+                    in_array($token, ['paid_leave', 'unpaid_leave'], true) && isset($halfLeaveDates[$date]) => 0.5,
+                    default => 0.0,
+                };
+                $fromAbsent = min($credit, $absentPart);
+                $absentDays = max(0, $absentDays - $fromAbsent);
+                if ($token === 'unpaid_leave') {
+                    $unpaidLeaves = max(0.0, $unpaidLeaves - ($credit - $fromAbsent));
+                } elseif ($token === 'half_day' && isset($halfDayLeave[$date])) {
+                    $unpaidLeaves = max(0.0, $unpaidLeaves - $credit);
+                }
+                if ($token === 'absent' && $credit >= 1.0) {
+                    $allDates[$date] = $adjustment['type'] === \App\Models\AttendanceDayAdjustment::WAIVER ? 'present' : 'paid_leave';
+                }
             }
         }
 

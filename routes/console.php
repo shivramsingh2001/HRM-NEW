@@ -248,3 +248,11 @@ Schedule::command('audit:prune')
     ->withoutOverlapping()
     ->runInBackground()
     ->appendOutputTo(storage_path('logs/audit-prune.log'));
+
+// Half-day plan Phase 7 (2026-12-09): "tap to fix" / "1 late left" / month-end reminders
+// (Company Policies → Penalty from leave → Remind employees; off by default).
+Schedule::command('attendance:penalty-notify')
+    ->dailyAt('09:30')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/penalty-notify.log'));

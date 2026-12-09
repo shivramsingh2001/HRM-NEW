@@ -60,8 +60,14 @@ class PayrollDaysService
 
         // Late Arrival / Early Leaving "Mark half day / absent" with "Deduct
         // from payroll" off only marks the attendance — the day is paid in full.
-        $waivedDowngrade = $this->waivedDowngradeCredit($breakdown, $userId, $yearMonth, (int) ($tenantId ?? ($m['tenant_id'] ?? 0)));
+        $waivedByDate = $this->waivedDowngradeCredit($breakdown, $userId, $yearMonth, (int) ($tenantId ?? ($m['tenant_id'] ?? 0)));
+        $waivedDowngrade = array_sum($waivedByDate);
         $payable += $waivedDowngrade;
+
+        // Days HR / policy paid back (DayAdjustmentService: waiver or taken
+        // from leave) — never more than the part of the day still unpaid.
+        $adjusted = $this->adjustmentCredit($breakdown, $waivedByDate, $userId, $yearMonth, (int) ($tenantId ?? ($m['tenant_id'] ?? 0)));
+        $payable += $adjusted;
 
         return [
             'payable_days' => round($payable, 2),
@@ -82,7 +88,34 @@ class PayrollDaysService
             'worked_off_day_credit' => $workedOffDayCredit,
             // Late / early half days (or absents) paid back because that rule's payroll deduction is off.
             'waived_downgrade_days' => $waivedDowngrade,
+            // Days paid back by an attendance day adjustment (waiver / from leave).
+            'adjusted_days' => $adjusted,
         ];
+    }
+
+    /**
+     * Pay given back by attendance_day_adjustments: per adjusted day, the
+     * adjustment's fraction, capped at what the day still lacks after the
+     * "deduction off" pay-back above.
+     *
+     * @param  array<string, float>  $waivedByDate
+     */
+    private function adjustmentCredit(array $breakdown, array $waivedByDate, int $userId, string $yearMonth, int $tenantId): float
+    {
+        if ($tenantId <= 0 || ! $breakdown) {
+            return 0.0;
+        }
+
+        $credit = 0.0;
+        foreach (app(DayAdjustmentService::class)->forMonth($userId, $tenantId, $yearMonth) as $date => $adjustment) {
+            if (! isset($breakdown[$date])) {
+                continue;
+            }
+            $unpaid = max(0.0, DayAdjustmentService::unpaidPart($breakdown[$date]) - ($waivedByDate[$date] ?? 0.0));
+            $credit += min($adjustment['fraction'], $unpaid);
+        }
+
+        return $credit;
     }
 
     /**
@@ -92,20 +125,23 @@ class PayrollDaysService
      * day / absent gets it — a worked holiday / week-off is already paid in
      * full as the off-day.
      */
-    private function waivedDowngradeCredit(array $breakdown, int $userId, string $yearMonth, int $tenantId): float
+    /** @return array<string, float> Y-m-d => day fraction paid back */
+    private function waivedDowngradeCredit(array $breakdown, int $userId, string $yearMonth, int $tenantId): array
     {
         if ($tenantId <= 0 || ! $breakdown) {
-            return 0.0;
+            return [];
         }
 
-        $credit = 0.0;
+        $credit = [];
         foreach (app(LatePolicyService::class)->unpaidDowngrades($userId, $tenantId, $yearMonth) as $date => $lost) {
             $unpaid = match ($breakdown[$date]['status'] ?? null) {
                 'half_day' => 0.5,
                 'absent' => 1.0,
                 default => 0.0,
             };
-            $credit += min($lost, $unpaid);
+            if (min($lost, $unpaid) > 0) {
+                $credit[$date] = min($lost, $unpaid);
+            }
         }
 
         return $credit;

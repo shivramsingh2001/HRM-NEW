@@ -100,13 +100,58 @@ class LatePolicyService
         $start = Carbon::parse($yearMonth . '-01')->startOfMonth()->format('Y-m-d');
         $end = Carbon::parse($yearMonth . '-01')->endOfMonth()->format('Y-m-d');
 
-        return DB::table('attendances')
+        $rows = DB::table('attendances')
             ->where('tenant_id', $tenantId)
             ->where('user_id', $userId)
             ->whereBetween('date', [$start, $end])
             ->orderBy('date')
             ->orderBy('clock_in')
             ->get();
+
+        return $this->withShortLeave($rows, $tenantId, $userId, $start, $end);
+    }
+
+    /**
+     * Approved short leave (half-day plan Phase 6) is taken off the day's late /
+     * early minutes before grading, and its minutes count as worked time, so a
+     * permitted late arrival / early exit is neither late / early nor a short
+     * day. Only this in-memory copy changes — the stored minutes stay as punched.
+     *
+     * @param  \Illuminate\Support\Collection  $rows
+     * @return \Illuminate\Support\Collection
+     */
+    private function withShortLeave($rows, int $tenantId, int $userId, string $start, string $end)
+    {
+        if ($rows->isEmpty() || ! \Illuminate\Support\Facades\Schema::hasTable('attendance_day_requests')) {
+            return $rows;
+        }
+        $permits = DB::table('attendance_day_requests')
+            ->where('tenant_id', $tenantId)->where('user_id', $userId)
+            ->where('kind', 'short_leave')->where('status', 'approved')
+            ->whereBetween('date', [$start, $end])
+            ->get(['date', 'side', 'minutes'])
+            ->groupBy(fn ($p) => substr((string) $p->date, 0, 10));
+        if ($permits->isEmpty()) {
+            return $rows;
+        }
+
+        return $rows->map(function ($row) use ($permits) {
+            $day = $permits->get(substr((string) $row->date, 0, 10));
+            if (! $day) {
+                return $row;
+            }
+            $late = (int) $day->where('side', 'late')->sum('minutes');
+            $early = (int) $day->where('side', 'early')->sum('minutes');
+            $row = clone $row;
+            $row->late_minutes = max(0, (int) ($row->late_minutes ?? 0) - $late);
+            $row->early_departure_minutes = max(0, (int) ($row->early_departure_minutes ?? 0) - $early);
+            $row->short_leave_minutes = $late + $early;
+            if ($row->late_minutes === 0 && $row->attendance_status === 'late' && ($row->attendance_type ?? null) !== 'manual' && empty($row->marked_by)) {
+                $row->attendance_status = 'present';
+            }
+
+            return $row;
+        });
     }
 
     /**
@@ -151,6 +196,15 @@ class LatePolicyService
 
             $isLate = ! $isPassthrough && (($base === 'late') || ((int) ($row->late_minutes ?? 0)) > $grace);
             $isEarly = ! $isPassthrough && ((int) ($row->early_departure_minutes ?? 0)) > $grace;
+
+            // A day HR / a manager marked by hand is final: its punch times no
+            // longer make it late / early, so "change status to Present" is a
+            // full day and never uses up the allowance or gets downgraded. Only
+            // a day explicitly marked "Late" still counts as a late arrival.
+            if (($row->attendance_type ?? null) === 'manual' || ! empty($row->marked_by)) {
+                $isLate = $base === 'late';
+                $isEarly = false;
+            }
 
             return [$row->id => [
                 'row' => $row,
@@ -361,6 +415,8 @@ class LatePolicyService
         $seconds = min($seconds, AttendanceCalculator::MAX_SESSION_SECONDS);
         // Multi-shift day: the primary shift alone decides present/half/absent.
         $seconds = $this->calc->primaryWorkedSeconds($row, $seconds);
+        // Approved short leave counts as worked time (withShortLeave()).
+        $seconds += 60 * (int) ($row->short_leave_minutes ?? 0);
         $hours = $seconds / 3600;
 
         $expected = 0;

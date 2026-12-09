@@ -148,6 +148,15 @@ Route::middleware('tenant')->group(function () {
             Route::get('/user/attendance/today-locations', [\App\Http\Controllers\Api\Attendance\AttendanceTrackController::class, 'todayLocations']);
             Route::get('/user/attendance/punches', [AttendanceController::class, 'punchHistory']);
             Route::get('/user/attendance/current-session', [AttendanceController::class, 'currentSession']);
+            // Half-day plan Phases 4 & 6: "fix this day", late waiver and short leave (new endpoints only).
+            Route::controller(\App\Http\Controllers\Api\Attendance\DayFixController::class)->group(function () {
+                Route::get('/user/attendance/day-fix-options', 'options');
+                Route::get('/user/attendance/day-requests', 'index');
+                Route::post('/user/attendance/day-requests', 'store');
+                Route::post('/user/attendance/day-requests/{id}/cancel', 'cancel')->whereNumber('id');
+                Route::get('/manager/attendance/day-requests', 'approvals');
+                Route::post('/manager/attendance/day-requests/{id}/decision', 'decide')->whereNumber('id');
+            });
         });
 
         // Location pings stay ungated: the tracking controllers already accept/skip per the

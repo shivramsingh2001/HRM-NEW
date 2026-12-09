@@ -27,7 +27,9 @@ class AttendanceHistoryPolicyStatusTest extends TestCase
     /** The history row keys the production app already reads — exactly these, no more, no less. */
     private const KEYS = ['user_id', 'name', 'email', 'date', 'day_name', 'is_future_date', 'task_count', 'attendance_id',
         'clock_in', 'clock_out', 'total_hours', 'worked_hours', 'scheduled_shift_start', 'scheduled_shift_end', 'leave_type',
-        'leave_reason', 'leave_session', 'holiday_name', 'message', 'week_off', 'day_status', 'day_value'];
+        'leave_reason', 'leave_session', 'holiday_name', 'message', 'week_off', 'day_status', 'day_value',
+        // Half-day plan Phase 4 (additive): can the employee still fix this day, and why it lost pay.
+        'fixable', 'fix_reason'];
 
     private User $employee;
     private int $tenantId;

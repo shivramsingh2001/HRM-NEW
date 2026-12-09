@@ -197,7 +197,7 @@ class AttendanceController extends Controller
             return response()->json([
                 'status'  => true,
                 'message' => 'Attendance data fetched successfully for current user',
-                'data' => $this->withDayValues($uniqueData, $tenantId)
+                'data' => app(\App\Services\Attendance\DayFixService::class)->annotate($this->withDayValues($uniqueData, $tenantId), $userId, $tenantId),
             ]);
         } catch (Exception $e) {
             Log::error('Attendance history failed', ['user_id' => Auth::id(), 'error' => $e->getMessage()]);

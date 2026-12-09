@@ -38,6 +38,8 @@ class WorkforceSettingsController extends Controller
             // Shift Requests card (employee-wise shifts only).
             'showShiftRequests' => $tenant->custom_shifts_enabled && app(\App\Services\FeatureService::class)->enabledForCurrentTenant('custom_shift'),
             'shiftRequests' => \App\Models\ShiftRequestSetting::forTenant($tenant->id),
+            // Penalty from leave card: the company's paid leave types.
+            'penaltyLeaveTypes' => \App\Services\Attendance\PenaltySettlementService::leaveTypeOptions($tenant->id),
         ]);
     }
 }

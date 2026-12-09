@@ -747,6 +747,17 @@ Route::group(['middleware' => ['tenant']], function () {
                 ->name('details');
         });
 
+        // Attendance → Penalty Review (half-day plan Phase 5): decide days that lost pay, finalize the month,
+        // approve late-waiver / short-leave requests.
+        Route::prefix('penalty-review')->name('penalty-review.')->middleware(['feature:attendance', 'permission:attendance,approve'])
+            ->controller(\App\Http\Controllers\Attendance\PenaltyReviewController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::post('/act', 'act')->name('act');
+                Route::post('/finalize', 'finalize')->name('finalize');
+                Route::post('/adjustments/{id}/undo', 'undo')->whereNumber('id')->name('undo');
+                Route::post('/requests/{id}/decide', 'decide')->whereNumber('id')->name('decide');
+            });
+
         Route::prefix('requests')->name('requests.')->middleware('feature:wfh_travel')->group(function () {
             Route::get('/', [RequestController::class, 'index'])->name('index');
             Route::post('/', [RequestController::class, 'store'])->name('store');
@@ -933,6 +944,10 @@ Route::group(['middleware' => ['tenant']], function () {
         // attendance_policies row, carrying forward the rest unchanged.
         Route::middleware('role:admin,hr')->put('floating-weekoffs-settings', [\App\Http\Controllers\Settings\FloatingWeekoffsSettingsController::class, 'update'])
             ->name('floating-weekoffs-settings.update');
+        Route::middleware(['role:admin,hr', 'feature:leave_management'])->put('penalty-from-leave-settings', [\App\Http\Controllers\Settings\PenaltyFromLeaveSettingsController::class, 'update'])
+            ->name('penalty-from-leave-settings.update');
+        Route::middleware(['role:admin,hr', 'feature:attendance'])->put('day-request-settings', [\App\Http\Controllers\Settings\DayRequestSettingsController::class, 'update'])
+            ->name('day-request-settings.update');
         Route::middleware(['role:admin,hr', 'feature:leave_management'])->put('comp-off-settings', [\App\Http\Controllers\Settings\CompOffSettingsController::class, 'update'])
             ->name('comp-off-settings.update');
         Route::middleware('role:admin,hr')->prefix('working-time-thresholds-settings')->name('working-time-thresholds-settings.')->group(function () {
@@ -964,6 +979,11 @@ Route::group(['middleware' => ['tenant']], function () {
             Route::post('/webhooks/{id}/test', [\App\Http\Controllers\Settings\WebhookController::class, 'test'])->name('webhooks.test');
             Route::delete('/webhooks/{id}', [\App\Http\Controllers\Settings\WebhookController::class, 'destroy'])->name('webhooks.destroy');
 
+            // Audit Log (2026-12-09) — read-only change history of the company (audit_logs + attendance / shift / payroll logs).
+            Route::get('/audit-log', [\App\Http\Controllers\Settings\AuditLogController::class, 'index'])->name('audit-log.index');
+            Route::get('/audit-log/export', [\App\Http\Controllers\Settings\AuditLogController::class, 'export'])->name('audit-log.export');
+            Route::post('/audit-log/activity', [\App\Http\Controllers\Settings\AuditLogController::class, 'toggleActivity'])->name('audit-log.activity');
+
             // Biometric terminals (SBXPC bridge) — gated by the attendance_biometric plan feature
             Route::middleware('feature:attendance_biometric')->group(function () {
                 Route::get('/biometric', [\App\Http\Controllers\Settings\BiometricController::class, 'index'])->name('biometric.index');
@@ -979,11 +999,6 @@ Route::group(['middleware' => ['tenant']], function () {
                 Route::post('/biometric/devices/{device}/enrollments/bulk-repush', [\App\Http\Controllers\Settings\BiometricController::class, 'bulkRepushEnrollments'])->name('biometric.enrollments.bulk-repush');
                 Route::post('/biometric/devices/{device}/enrollments/bulk-remove', [\App\Http\Controllers\Settings\BiometricController::class, 'bulkRemoveEnrollments'])->name('biometric.enrollments.bulk-remove');
                 Route::post('/biometric/devices/{device}/roster/sync', [\App\Http\Controllers\Settings\BiometricController::class, 'syncRoster'])->name('biometric.roster.sync');
-            // Audit Log (2026-12-09) — read-only change history of the company (audit_logs + attendance / shift / payroll logs).
-            Route::get('/audit-log', [\App\Http\Controllers\Settings\AuditLogController::class, 'index'])->name('audit-log.index');
-            Route::get('/audit-log/export', [\App\Http\Controllers\Settings\AuditLogController::class, 'export'])->name('audit-log.export');
-            Route::post('/audit-log/activity', [\App\Http\Controllers\Settings\AuditLogController::class, 'toggleActivity'])->name('audit-log.activity');
-
                 Route::post('/biometric/enrollments/{enrollment}/card', [\App\Http\Controllers\Settings\BiometricController::class, 'setCard'])->name('biometric.enrollments.card');
                 Route::post('/biometric/enrollments/{enrollment}/repush', [\App\Http\Controllers\Settings\BiometricController::class, 'repushEnrollment'])->name('biometric.enrollments.repush');
                 Route::post('/biometric/enrollments/{enrollment}/remove', [\App\Http\Controllers\Settings\BiometricController::class, 'removeEnrollment'])->name('biometric.enrollments.remove');

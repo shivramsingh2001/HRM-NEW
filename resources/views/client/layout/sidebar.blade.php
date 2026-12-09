@@ -235,6 +235,11 @@
                                         Regularization</a>
                                 </li>
                             @endfeature
+                            @feature('attendance')
+                                <li class="nxl-item"><a class="nxl-link" href="{{ route('penalty-review.index') }}">
+                                        Penalty Review</a>
+                                </li>
+                            @endfeature
                             @feature('wfh_travel')
                                 <li class="nxl-item"><a class="nxl-link" href="{{ route('manager.requests') }}">
                                         WFH & Travel</a>
@@ -361,14 +366,14 @@
                                             Biometric Terminals</a>
                                     </li>
                                 @endfeature
+                                <li class="nxl-item"><a class="nxl-link" href="{{ route('settings.audit-log.index') }}">
+                                        Audit Log</a>
+                                </li>
                             </ul>
                         </li>
                     @endif
 
                     @feature('announcements')
-                                <li class="nxl-item"><a class="nxl-link" href="{{ route('settings.audit-log.index') }}">
-                                        Audit Log</a>
-                                </li>
                         <li class="nxl-item nxl-hasmenu">
                             <a href="#" class="nxl-link">
                                 <span class="nxl-micon"><i class="feather-volume-2"></i></span>
@@ -809,6 +814,13 @@
                                     </li>
                                 @endif
                             @endfeature
+                            @feature('attendance')
+                                @if (in_array($role, ['manager', 'hr']))
+                                    <li class="nxl-item"><a class="nxl-link" href="{{ route('penalty-review.index') }}">
+                                            Penalty Review</a>
+                                    </li>
+                                @endif
+                            @endfeature
                             @feature('wfh_travel')
                                 @if (in_array($role, ['manager', 'hr']))
                                     <li class="nxl-item"><a class="nxl-link" href="{{ route('manager.requests') }}">
@@ -951,6 +963,9 @@
                                         Biometric Terminals</a>
                                 </li>
                             @endfeature
+                            <li class="nxl-item"><a class="nxl-link" href="{{ route('settings.audit-log.index') }}">
+                                    Audit Log</a>
+                            </li>
                         </ul>
                     </li>
                 @endif
@@ -963,9 +978,6 @@
                     </a>
                 </li>
 
-                            <li class="nxl-item"><a class="nxl-link" href="{{ route('settings.audit-log.index') }}">
-                                    Audit Log</a>
-                            </li>
             </ul>
 
         </div>

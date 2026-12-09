@@ -188,6 +188,14 @@ class PayrollRunService
 
             $allEmployees = array_merge($newEmployees, $existingEmployees);
 
+            // Penalty from leave (Company Policies): this month's penalty half
+            // days are paid from leave balance before the payslips are worked
+            // out (already settled days are skipped, so a re-run takes nothing more).
+            if ($tenantId) {
+                app(\App\Services\Attendance\PenaltySettlementService::class)
+                    ->settle((int) $tenantId, $yearMonth, collect($allEmployees)->pluck('id')->map(fn ($id) => (int) $id)->all(), false, Auth::id());
+            }
+
             $payrollRunId = null;
             if ($dynamicEngineEnabled) {
                 $period = \App\Models\PayrollPeriod::firstOrCreate(
@@ -226,6 +234,11 @@ class PayrollRunService
                         );
 
                     // Both engines return the saved payslip or throw (caught below).
+                    // Days paid back this month (from leave / waived) are listed on the payslip.
+                    $adjustedDays = $tenantId ? app(\App\Services\Attendance\DayAdjustmentService::class)->describeMonth((int) $employee->id, (int) $tenantId, $yearMonth) : [];
+                    if ($adjustedDays) {
+                        $result->update(['remarks' => trim($result->remarks . ' | Days paid back: ' . implode('; ', $adjustedDays), ' |')]);
+                    }
                     $processedCount++;
                 } catch (\Exception $e) {
                     $errors[] = "Employee {$employee->name} (ID: {$employee->employee_id}): ".$e->getMessage();

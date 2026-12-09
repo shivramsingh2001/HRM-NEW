@@ -68,10 +68,16 @@ class LateEarlyDeductionCalculator
             }
         }
 
+        // A day HR waived or paid from leave (attendance_day_adjustments) is not fined.
+        $adjusted = app(\App\Services\Attendance\DayAdjustmentService::class)->forMonth($employee->id, $tenantId, $yearMonth);
+
         // Each excess day is priced with the deduction rule in force ON that
         // day — a change saved mid-month applies from its date.
         $late = 0.0;
         foreach ($excess['lateExcessDays'] as $date => $day) {
+            if (isset($adjusted[(string) $date])) {
+                continue;
+            }
             if ($day->lateDeductionEnabled) {
                 $late += $this->beyondCut($alreadyCut, (string) $date,
                     $this->amountForExcess(1, $dailyRate, $day->lateDeductionMode, $day->lateDeductionAmount, $day->lateDeductionMultiplier));
@@ -79,6 +85,9 @@ class LateEarlyDeductionCalculator
         }
         $early = 0.0;
         foreach ($excess['earlyExcessDays'] as $date => $day) {
+            if (isset($adjusted[(string) $date])) {
+                continue;
+            }
             if ($day->earlyDeductionEnabled) {
                 $early += $this->beyondCut($alreadyCut, (string) $date,
                     $this->amountForExcess(1, $dailyRate, $day->earlyDeductionMode, $day->earlyDeductionAmount, $day->earlyDeductionMultiplier));

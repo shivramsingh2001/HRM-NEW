@@ -584,6 +584,79 @@
             </div>
 
             @feature('leave_management')
+            @php
+                $penaltyOrderNames = collect($policy->penaltyLeaveTypeIds())->map(fn ($id) => $penaltyLeaveTypes[$id] ?? null)->filter();
+            @endphp
+            <div class="col-md-4">
+                <div class="wf-card">
+                    <div class="wf-card__head">
+                        <h5 class="wf-card__title">
+                            <i class="feather-briefcase"></i>
+                            Penalty from leave
+                        </h5>
+                        <p class="wf-card__desc">
+                            A late / early / short-hours half day is paid from the employee's leave balance first. Only when no leave is left is the salary cut.
+                        </p>
+                    </div>
+                    <div class="wf-card__body">
+                        <div class="info-list">
+                            <div class="info-row">
+                                <span class="info-row__label">Status</span>
+                                <span class="info-row__value">{{ $policy->penaltyFromLeave ? 'Enabled' : 'Disabled' }}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-row__label">Leave used (in order)</span>
+                                <span class="info-row__value">{{ $penaltyOrderNames->isNotEmpty() ? $penaltyOrderNames->implode(' → ') : '—' }}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-row__label">Absent days too</span>
+                                <span class="info-row__value">{{ $policy->autoAdjustAbsentFromLeave ? 'Yes' : 'No' }}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-row__label">Remind employees</span>
+                                <span class="info-row__value">{{ $policy->penaltyNotifications ? ($policy->fixReminderDays > 0 ? "On · {$policy->fixReminderDays} days before month end" : 'On') : 'Off' }}</span>
+                            </div>
+                        </div>
+
+                        <button type="button" class="btn-update" data-bs-toggle="modal" data-bs-target="#penaltyFromLeaveModal">
+                            <i class="feather-edit-2"></i> Update
+                        </button>
+                    </div>
+                </div>
+            </div>
+            @endfeature
+
+            <div class="col-md-4">
+                <div class="wf-card">
+                    <div class="wf-card__head">
+                        <h5 class="wf-card__title">
+                            <i class="feather-clock"></i>
+                            Late waiver &amp; short leave
+                        </h5>
+                        <p class="wf-card__desc">
+                            Employees can ask from the app to excuse a late / early day, or for a short leave (come late / leave early) that is not counted against them. A manager approves.
+                        </p>
+                    </div>
+                    <div class="wf-card__body">
+                        <div class="info-list">
+                            <div class="info-row">
+                                <span class="info-row__label">Late waiver</span>
+                                <span class="info-row__value">{{ $policy->lateWaiverEnabled ? "On · {$policy->lateWaiverMonthlyCap} a month" : 'Off' }}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-row__label">Short leave</span>
+                                <span class="info-row__value">{{ $policy->shortLeaveEnabled ? "On · up to {$policy->shortLeaveMinutes} min, {$policy->shortLeaveMonthlyCount} a month" : 'Off' }}</span>
+                            </div>
+                        </div>
+
+                        <button type="button" class="btn-update" data-bs-toggle="modal" data-bs-target="#dayRequestModal">
+                            <i class="feather-edit-2"></i> Update
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            @feature('leave_management')
             <div class="col-md-4">
                 <div class="wf-card">
                     <div class="wf-card__head">
@@ -1514,6 +1587,128 @@
                             become week-offs in date order until the month's count is used; after that a missed day is Absent.
                             A leave approved later frees its slot for the next missed day. Floating week-offs are always paid.
                             Employees on floating week-offs should have no fixed weekly off. It can be changed per employee on Employee 360 → Policies.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <button type="submit" class="btn-save">
+                        <i class="feather-check"></i> Save
+                    </button>
+                </div>
+            </form>
+        </x-ui.modal>
+
+        {{-- Penalty from leave (PenaltyFromLeaveSettingsController) --}}
+        @feature('leave_management')
+        <x-ui.modal id="penaltyFromLeaveModal" title="Penalty from leave" size="md">
+            <form action="{{ route('penalty-from-leave-settings.update') }}" method="POST">
+                @csrf
+                @method('PUT')
+
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch"
+                           id="penalty_from_leave" name="penalty_from_leave" value="1"
+                           {{ old('penalty_from_leave', $policy->penaltyFromLeave) ? 'checked' : '' }}>
+                    <label class="form-check-label field-label mb-0" for="penalty_from_leave">Pay penalty days from leave first</label>
+                </div>
+                @php $penaltyOrder = old('penalty_leave_order', $policy->penaltyLeaveTypeIds()); @endphp
+                <div class="row g-2">
+                    @foreach (['1st choice', '2nd choice', '3rd choice'] as $i => $choice)
+                        <div class="col-4">
+                            <label class="field-label">{{ $choice }}</label>
+                            <select class="field-input" name="penalty_leave_order[]">
+                                <option value="">—</option>
+                                @foreach ($penaltyLeaveTypes as $typeId => $typeName)
+                                    <option value="{{ $typeId }}" @selected((int) ($penaltyOrder[$i] ?? 0) === (int) $typeId)>{{ $typeName }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endforeach
+                    <div class="col-12">
+                        <div class="field-hint">
+                            Applies to days that lost pay to a penalty: a half day for late arrival, early leaving or short hours,
+                            and a worked day the Late / Early rule marked absent. When payroll is generated, each such day is taken
+                            from the first leave type above with enough balance (half a day for a half day). With no balance left the
+                            salary is cut as before. Each day shows in the employee's leave history and on the payslip remarks.
+                            Days already paid ("Deduct from payroll" off) are not touched. Unpaid (LWP) types are not offered.
+                            HR can also decide each day by hand on Attendance → Penalty Review.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-check form-switch mt-3 mb-1">
+                    <input class="form-check-input" type="checkbox" role="switch" id="auto_adjust_absent_from_leave" name="auto_adjust_absent_from_leave" value="1"
+                           {{ old('auto_adjust_absent_from_leave', $policy->autoAdjustAbsentFromLeave) ? 'checked' : '' }}>
+                    <label class="form-check-label field-label mb-0" for="auto_adjust_absent_from_leave">Also cover plain absent days (no attendance) from leave</label>
+                </div>
+
+                <div class="form-check form-switch mt-2 mb-1">
+                    <input class="form-check-input" type="checkbox" role="switch" id="penalty_notifications" name="penalty_notifications" value="1"
+                           {{ old('penalty_notifications', $policy->penaltyNotifications) ? 'checked' : '' }}>
+                    <label class="form-check-label field-label mb-0" for="penalty_notifications">Remind employees in the app</label>
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="field-label">Month-end reminder (days before)</label>
+                        <input type="number" min="0" max="15" class="field-input" name="fix_reminder_days" value="{{ old('fix_reminder_days', $policy->fixReminderDays) }}">
+                    </div>
+                    <div class="col-12">
+                        <div class="field-hint">
+                            Push messages: "13 Nov marked half day — tap to fix" the next morning, "1 late left this month", and a reminder this many days before month end
+                            to employees who still have days they can fix (0 = no month-end reminder).
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <button type="submit" class="btn-save">
+                        <i class="feather-check"></i> Save
+                    </button>
+                </div>
+            </form>
+        </x-ui.modal>
+        @endfeature
+
+        {{-- Late waiver & short leave (DayRequestSettingsController) --}}
+        <x-ui.modal id="dayRequestModal" title="Late waiver & short leave" size="md">
+            <form action="{{ route('day-request-settings.update') }}" method="POST">
+                @csrf
+                @method('PUT')
+
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="late_waiver_enabled" name="late_waiver_enabled" value="1"
+                           {{ old('late_waiver_enabled', $policy->lateWaiverEnabled) ? 'checked' : '' }}>
+                    <label class="form-check-label field-label mb-0" for="late_waiver_enabled">Employees can ask to excuse a late / early day</label>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="field-label">Waivers a month</label>
+                        <input type="number" min="1" max="31" class="field-input" name="late_waiver_monthly_cap" value="{{ old('late_waiver_monthly_cap', $policy->lateWaiverMonthlyCap) }}">
+                    </div>
+                    <div class="col-12">
+                        <div class="field-hint">Once approved the day is paid in full and not fined.</div>
+                    </div>
+                </div>
+
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="short_leave_enabled" name="short_leave_enabled" value="1"
+                           {{ old('short_leave_enabled', $policy->shortLeaveEnabled) ? 'checked' : '' }}>
+                    <label class="form-check-label field-label mb-0" for="short_leave_enabled">Short leave (permission)</label>
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="field-label">Up to (minutes)</label>
+                        <input type="number" min="15" max="480" class="field-input" name="short_leave_minutes" value="{{ old('short_leave_minutes', $policy->shortLeaveMinutes) }}">
+                    </div>
+                    <div class="col-6">
+                        <label class="field-label">Times a month</label>
+                        <input type="number" min="1" max="31" class="field-input" name="short_leave_monthly_count" value="{{ old('short_leave_monthly_count', $policy->shortLeaveMonthlyCount) }}">
+                    </div>
+                    <div class="col-12">
+                        <div class="field-hint">
+                            The employee asks to arrive late or leave early by up to this many minutes (from 7 days back to 30 days ahead).
+                            Once approved those minutes are not counted as late / early and count as worked time.
                         </div>
                     </div>
                 </div>

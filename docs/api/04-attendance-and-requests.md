@@ -196,6 +196,9 @@ curl "https://hrms.shurttech.com/api/user/attendance/history?start_date=2026-09-
 
 **Special behavior / notes:** Built from a raw recursive-CTE SQL query (dates are validated against `^\d{4}-\d{2}-\d{2}$` before inlining — safe from injection; everything else is bound). Status priority: attendance record → holiday → leave → week-off → absent, with shift-based present/half-day/absent thresholds (< 20% of expected shift hours = Absent, 20–60% = Half Day, ≥ 60% = Present; falls back to a flat 2h/6h rule when no shift/worked-hours data exists).
 
+> **Added 2026-12-09 (half-day plan Phase 4), additive keys:** every row also has `fixable` (bool) and `fix_reason` (string|null). `fixable: true` marks a past day that lost pay (half day / absent) that the employee can still fix; open `GET /api/user/attendance/day-fix-options?date=` for it. Locked payroll months are never fixable. No existing key changed.
+
+
 ---
 
 ### POST /api/user/attendance/track
@@ -533,6 +536,68 @@ curl -X POST https://hrms.shurttech.com/api/manager/attendance/update-regulariza
 | 500 | Unhandled | `{"success": false, "message": "An error occurred. Please try again later."}` |
 
 **Special behavior / notes:** First tries `ApprovalService::decide('regularization', ...)` (tenant's configurable multi-level workflow); if that returns `null` (tenant has no workflow configured), falls back to a legacy single-approver update. On approval, `AttendanceEntryService::applyRegularization()` writes/updates the actual attendance record.
+
+---
+
+
+## Fix this day, late waiver & short leave (added 2026-12-09)
+
+New endpoints only (half-day plan Phases 4 & 6). JWT + Device-Token, `feature:attendance`. Envelope `{ "success", "message", "data" }`; a refused request is **422** with the reason in `message` (and `errors: [reason]`).
+
+### GET /api/user/attendance/day-fix-options?date=Y-m-d
+Why the day lost pay and what the employee can do. Each option opens an existing screen prefilled; nothing is saved here.
+```json
+{
+  "success": true, "message": "Day fix options",
+  "data": {
+    "date": "2026-11-13", "fixable": true, "status": "half_day", "lost_days": 0.5,
+    "reason": "Late #4, over the monthly limit of 3", "locked": false,
+    "options": [
+      {"type": "apply_leave", "label": "Apply a half-day leave",
+       "prefill": {"start_date": "2026-11-13", "end_date": "2026-11-13", "leave_count": 0.5, "session": "first_half"},
+       "leave_types": [{"id": 3, "name": "Casual Leave", "balance": 4}]},
+      {"type": "comp_off", "label": "Use comp-off", "balance": 1, "prefill": {"start_date": "2026-11-13", "end_date": "2026-11-13", "leave_type_code": "comp_off"}},
+      {"type": "regularization", "label": "Correct my punch times", "prefill": {"date": "2026-11-13"}},
+      {"type": "late_waiver", "label": "Ask to excuse this late / early day", "prefill": {"date": "2026-11-13"}},
+      {"type": "short_leave", "label": "Ask for short leave", "prefill": {"date": "2026-11-13", "side": "late", "minutes": 60}}
+    ]
+  }
+}
+```
+`session`: `first_half` (came late), `second_half` (left early), `full_day` (absent). With `locked: true`, `options` is empty and `message` says to ask HR. Options appear only when allowed: the feature is on, a balance exists, the policy is on, and the cap is not reached.
+
+### GET /api/user/attendance/day-requests?date=Y-m-d
+My late-waiver / short-leave requests (newest 100; `?kind=late_waiver|short_leave` filters), plus the rules for the month of `date` (default today):
+```json
+{"rules": {"late_waiver": {"enabled": true, "monthly_cap": 2, "used_this_month": 1},
+           "short_leave": {"enabled": true, "max_minutes": 120, "monthly_count": 2, "used_this_month": 0, "days_back": 7, "days_ahead": 30}},
+ "requests": [{"id": 5, "date": "2026-11-02", "kind": "late_waiver", "kind_label": "Late waiver", "side": null, "minutes": null,
+               "reason": "Bus late", "status": "approved", "decided_by": "HR name", "decided_at": "2026-12-09 17:25:57",
+               "decision_remarks": null, "created_at": "2026-12-09 17:20:00"}]}
+```
+
+### POST /api/user/attendance/day-requests
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `kind` | string | Yes | `late_waiver` or `short_leave` |
+| `date` | `Y-m-d` | Yes | Late waiver: a past day that was late / early or cut. Short leave: 7 days back to 30 days ahead. |
+| `side` | string | Short leave | `late` (arrive late) or `early` (leave early) |
+| `minutes` | int | Short leave | 15 up to the company limit |
+| `reason` | string | No | max 500 |
+
+Refusals (422) include: `"Late waiver requests are not on for you"`, `"At most 2 late waiver(s) a month"`, `"This day was not late, early or cut — nothing to waive"`, `"Short leave is 15 to 120 minutes"`, `"This month is locked for payroll"`, `"This day is already settled"`.
+
+### POST /api/user/attendance/day-requests/{id}/cancel
+Withdraw your own pending request.
+
+### GET /api/manager/attendance/day-requests
+Requests of the employees the caller may approve (`attendance,approve` scope; never their own). `?status=` (default `pending`), `?kind=`, `?per_page=` (≤ 50). Rows as above plus `employee: {id, name, employee_id}`; `pagination` block.
+
+### POST /api/manager/attendance/day-requests/{id}/decision
+`action` = `approved` | `rejected`, `remarks` optional. With a "day_request" approval workflow, the message is "Recorded — waiting for the next approval level." until the last level. An approved waiver pays the day in full; an approved short leave stops those minutes counting as late / early.
+
+### Push notifications (Phase 7)
+When the company turns on reminders, pushes carry `data.type = "day_fix"` and `data.date` (when about one day). Open day-fix-options for that date. Request pushes carry `data.type = "day_request"` + `request_id` (+ `status` on decisions).
 
 ---
 

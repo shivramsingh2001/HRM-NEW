@@ -93,6 +93,27 @@ class PolicySameDayTest extends TestCase
         $this->assertSame(100.0, (float) reset($excess['lateExcessDays'])->lateDeductionAmount);
     }
 
+    public function test_a_day_marked_present_by_hand_is_never_downgraded_for_being_late(): void
+    {
+        $base = ['day_classification_enabled' => false, 'grace_mode' => 'fixed', 'fixed_grace_minutes' => 10,
+            'monthly_late_allowance' => 0, 'late_attendance_action' => 'half_day', 'late_deduction_enabled' => true, 'late_deduction_mode' => 'half_day'];
+        $this->version("{$this->month}-01", $base);
+
+        // HR changed the day to Present (punch times kept, still 30 min late on record).
+        $markedPresent = $this->lateDay("{$this->month}-05");
+        DB::table('attendances')->where('id', $markedPresent)->update(['attendance_status' => 'present', 'attendance_type' => 'manual', 'marked_by' => $this->admin->id]);
+        // HR added a missing clock-out: the day stays "late" and still counts.
+        $markedLate = $this->lateDay("{$this->month}-06");
+        DB::table('attendances')->where('id', $markedLate)->update(['attendance_type' => 'manual', 'marked_by' => $this->admin->id]);
+
+        app(LatePolicyService::class)->recalculateMonth($this->employee->id, $this->tenantId, $this->month);
+
+        $this->assertSame('present', DB::table('attendances')->where('id', $markedPresent)->value('effective_status'));
+        $this->assertSame('half_day', DB::table('attendances')->where('id', $markedLate)->value('effective_status'));
+        $excess = app(LatePolicyService::class)->excessCounts($this->employee->id, $this->tenantId, $this->month);
+        $this->assertSame(1, $excess['lateExcess']);   // only the day marked late is fined
+    }
+
     public function test_a_worked_holiday_is_paid_once_and_does_not_hide_absences(): void
     {
         $start = Carbon::parse($this->month . '-01');
