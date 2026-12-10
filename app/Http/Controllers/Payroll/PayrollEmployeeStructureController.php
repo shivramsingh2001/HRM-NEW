@@ -9,6 +9,7 @@ use App\Models\PayrollRevisionLog;
 use App\Models\PayrollStructure;
 use App\Models\User;
 use App\Services\Approvals\ApprovalService;
+use App\Services\Payroll\PayrollCalculationEngine;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
@@ -408,16 +409,26 @@ class PayrollEmployeeStructureController extends Controller
     {
         $structure = PayrollEmployeeStructure::with(['user', 'components.component'])->findOrFail($id);
 
+        // Full-month rupee amount of each component, worked out by the payroll
+        // engine itself (same rules as the payslip, before attendance).
+        $amounts = app(PayrollCalculationEngine::class)->structureMonthlyAmounts($structure);
+
         $components = $structure->components
-            ->filter(fn ($row) => $row->component)
+            ->filter(fn ($row) => $row->component && array_key_exists($row->id, $amounts))
+            ->sortBy(fn ($row) => $row->component->priority)
             ->map(fn ($row) => [
                 'name' => $row->component->name,
                 'type' => $row->component->component_type,
                 'calculation_method' => $row->calculation_method,
                 'amount' => $row->amount,
                 'percentage_value' => $row->percentage_value,
+                'monthly_amount' => $amounts[$row->id],
             ])
             ->values();
+
+        $sumOf = fn (string $type) => round($components->where('type', $type)->sum('monthly_amount'), 2);
+        $gross = $sumOf('earning');
+        $deductions = $sumOf('deduction');
 
         return response()->json([
             'success' => true,
@@ -434,6 +445,14 @@ class PayrollEmployeeStructureController extends Controller
                 'effective_to' => optional($structure->effective_to)->format('d M Y'),
                 'is_current' => is_null($structure->effective_to),
                 'components' => $components,
+                'monthly' => [
+                    'ctc' => round(((float) $structure->ctc) / 12, 2),
+                    'gross' => $gross,
+                    'deductions' => $deductions,
+                    'employer_contributions' => $sumOf('employer_contribution'),
+                    'reimbursements' => $sumOf('reimbursement'),
+                    'net' => round($gross - $deductions, 2),
+                ],
             ],
         ]);
     }

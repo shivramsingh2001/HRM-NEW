@@ -47,6 +47,9 @@
     .view-drawer .breakdown-row:last-child { border-bottom: none; }
     .view-drawer .breakdown-row .label { color: #1a2236; font-weight: 500; }
     .view-drawer .breakdown-row .value { font-weight: 700; color: #0D6EFD; }
+    .view-drawer .breakdown-row.breakdown-total { border-top: 1px dashed #dfe5f0; margin-top: 2px; }
+    .view-drawer .breakdown-row.breakdown-total .label { font-weight: 700; }
+    .view-drawer .breakdown-summary { background: #EFF6FF; border-color: #cfe0fb; }
 
     /* ==================== ASSIGN/REVISE DRAWER ==================== */
     .structure-drawer { width: 720px; max-width: 94vw; }
@@ -428,19 +431,42 @@
                         grouped[c.type].push(c);
                     });
 
+                    // Rupee amounts per month, worked out by the payroll engine
+                    // (PayrollCalculationEngine::structureMonthlyAmounts) — the
+                    // full-month figure before attendance, not the raw %.
+                    const rupees = function(n) {
+                        return '₹' + Number(n || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                    };
+                    const totalLabels = {
+                        earning: 'Gross Earnings',
+                        deduction: 'Total Deductions',
+                        employer_contribution: 'Total Employer Contributions',
+                        reimbursement: 'Total Reimbursements'
+                    };
+
                     let html = '';
                     $.each(typeLabels, function(type, label) {
                         if (!grouped[type] || !grouped[type].length) return;
 
-                        html += '<div class="breakdown-card"><h6>' + label + '</h6>';
+                        let sectionTotal = 0;
+                        html += '<div class="breakdown-card"><h6>' + label + ' <span class="text-muted fw-normal text-lowercase">(per month)</span></h6>';
                         grouped[type].forEach(function(c) {
-                            const value = c.calculation_method === 'percentage'
-                                ? (parseFloat(c.percentage_value).toString().replace(/\.?0+$/, '')) + '%'
-                                : '₹' + Number(c.amount || 0).toLocaleString('en-IN', {minimumFractionDigits: 2});
-                            html += '<div class="breakdown-row"><span class="label">' + c.name + '</span><span class="value">' + value + '</span></div>';
+                            sectionTotal += Number(c.monthly_amount || 0);
+                            html += '<div class="breakdown-row"><span class="label">' + $('<div>').text(c.name).html() + '</span><span class="value">' + rupees(c.monthly_amount) + '</span></div>';
                         });
+                        html += '<div class="breakdown-row breakdown-total"><span class="label">' + totalLabels[type] + '</span><span class="value">' + rupees(sectionTotal) + '</span></div>';
                         html += '</div>';
                     });
+
+                    const m = d.monthly || {};
+                    html += '<div class="breakdown-card breakdown-summary"><h6>Monthly Summary</h6>' +
+                        '<div class="breakdown-row"><span class="label">Monthly CTC</span><span class="value">' + rupees(m.ctc) + '</span></div>' +
+                        '<div class="breakdown-row"><span class="label">Gross Earnings</span><span class="value">' + rupees(m.gross) + '</span></div>' +
+                        '<div class="breakdown-row"><span class="label">Less: Deductions</span><span class="value">' + rupees(m.deductions) + '</span></div>' +
+                        '<div class="breakdown-row breakdown-total"><span class="label">Net Take-home</span><span class="value">' + rupees(m.net) + '</span></div>' +
+                        '</div>' +
+                        '<div class="text-muted" style="font-size:10.5px;">Full-month amounts before attendance — the payslip can be lower for unpaid leave / LOP days.</div>';
+
                     $('#viewBreakdownContainer').html(html);
 
                     $('#viewReviseBtn').data('user-id', d.user_id);

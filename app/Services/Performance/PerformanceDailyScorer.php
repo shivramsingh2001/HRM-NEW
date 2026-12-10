@@ -263,16 +263,16 @@ class PerformanceDailyScorer
             ->where('task_assigns.tenant_id', $tenantId)
             ->where('task_assigns.assigned_to', $userId)
             ->whereDate('tasks.task_date', $date)
-            ->select('task_assigns.individual_status', 'task_assigns.completed_at', 'task_assigns.updated_at', 'tasks.deadline_date as task_deadline_date')
+            ->select('task_assigns.individual_status', 'task_assigns.completed_at', 'task_assigns.updated_at', 'tasks.deadline_date as task_deadline_date', 'tasks.task_mode', 'tasks.status as task_status', 'tasks.updated_at as task_updated_at')
             ->get();
 
         $assignedCount = $assigned->count();
-        $completed = $assigned->where('individual_status', 'completed');
+        $completed = $assigned->filter(fn ($a) => $this->isAssignmentCompleted($a));
         $completedCount = $completed->count();
 
         $onTimeCount = 0;
         foreach ($completed as $a) {
-            if ($this->completedOnTime($a->completed_at ?? $a->updated_at, $a->task_deadline_date)) {
+            if ($this->completedOnTime($this->completionTime($a), $a->task_deadline_date)) {
                 $onTimeCount++;
             }
         }
@@ -330,7 +330,7 @@ class PerformanceDailyScorer
             ->where('task_assigns.assigned_to', $userId)
             ->whereDate('tasks.task_date', $date)
             ->whereIn('tasks.project_id', $activeProjectIds)
-            ->select('task_assigns.individual_status', 'task_assigns.completed_at', 'task_assigns.updated_at', 'tasks.deadline_date as task_deadline_date')
+            ->select('task_assigns.individual_status', 'task_assigns.completed_at', 'task_assigns.updated_at', 'tasks.deadline_date as task_deadline_date', 'tasks.task_mode', 'tasks.status as task_status', 'tasks.updated_at as task_updated_at')
             ->get();
 
         $assignedCount = $assigned->count();
@@ -338,11 +338,11 @@ class PerformanceDailyScorer
             return ['assigned' => 0, 'completed' => 0, 'on_time' => 0, 'score' => null];
         }
 
-        $completed = $assigned->where('individual_status', 'completed');
+        $completed = $assigned->filter(fn ($a) => $this->isAssignmentCompleted($a));
         $completedCount = $completed->count();
         $onTimeCount = 0;
         foreach ($completed as $a) {
-            if ($this->completedOnTime($a->completed_at ?? $a->updated_at, $a->task_deadline_date)) {
+            if ($this->completedOnTime($this->completionTime($a), $a->task_deadline_date)) {
                 $onTimeCount++;
             }
         }
@@ -352,6 +352,32 @@ class PerformanceDailyScorer
         $score = round((($completionRatio + $onTimeRatio) / 2) * 100, 2);
 
         return ['assigned' => $assignedCount, 'completed' => $completedCount, 'on_time' => $onTimeCount, 'score' => $score];
+    }
+
+    /**
+     * A group task is done for this employee when their own row says so
+     * (task_assigns.individual_status). An individual task is done when the
+     * task itself is completed/approved: its status lives on tasks.status, and
+     * rows saved before TaskAssignStatusSyncObserver existed still say
+     * "pending" in task_assigns.individual_status.
+     */
+    private function isAssignmentCompleted($a): bool
+    {
+        if ($a->individual_status === 'completed') {
+            return true;
+        }
+
+        return $a->task_mode !== 'group'
+            && in_array($a->task_status, ['completed', 'approved'], true);
+    }
+
+    private function completionTime($a)
+    {
+        if ($a->completed_at) {
+            return $a->completed_at;
+        }
+
+        return $a->task_mode === 'group' ? $a->updated_at : ($a->task_updated_at ?? $a->updated_at);
     }
 
     private function completedOnTime($completedAt, $deadlineDate): bool

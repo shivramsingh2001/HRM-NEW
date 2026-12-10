@@ -6,6 +6,7 @@ use App\Models\Task;
 use App\Models\User;
 use App\Observers\BiometricRosterObserver;
 use App\Observers\DatabaseNotificationObserver;
+use App\Observers\TaskAssignStatusSyncObserver;
 use App\Observers\TaskProgressObserver;
 use App\Observers\UserRoleObserver;
 use App\Services\FeatureService;
@@ -53,6 +54,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Keep projects.progress_percentage in sync as tasks change.
         Task::observe(TaskProgressObserver::class);
+
+        // Individual tasks: copy tasks.status onto the assignee's task_assigns row
+        // (individual_status / completed_at), which Performance scoring reads.
+        Task::observe(TaskAssignStatusSyncObserver::class);
 
         // Broadcast module: propagate a mobile-driven notifications.read_at
         // change back onto broadcast_recipients.read_at.

@@ -335,6 +335,64 @@ class PayrollCalculationEngine
         ];
     }
 
+    /**
+     * Full-month rupee amount of every component in one salary structure —
+     * what the structure is worth before attendance: same two passes, base
+     * resolution, statutory overrides and wage ceilings as calculate(), but
+     * no proration, arrears, bonuses or overtime. Used by the Employee Pay
+     * Structures "View" drawer so it shows amounts instead of raw percentages.
+     *
+     * @return array<int, float> payroll_employee_components.id => monthly amount
+     */
+    public function structureMonthlyAmounts(PayrollEmployeeStructure $structure): array
+    {
+        $components = $structure->components()
+            ->with(['component', 'baseComponent', 'baseComponents'])
+            ->enabled()
+            ->get()
+            ->filter(fn ($ec) => $ec->component && $ec->component->is_active)
+            ->sortBy(fn ($ec) => $ec->component->priority)
+            ->values();
+
+        $asOf = ($structure->effective_to && $structure->effective_to->isPast())
+            ? $structure->effective_to->toDateString()
+            : now()->toDateString();
+
+        $context = [
+            'ctc' => (float) $structure->ctc,
+            'tenant_id' => (int) $structure->tenant_id,
+            'month_end_date' => $asOf,
+            'state_code' => Tenant::withoutGlobalScopes()->whereKey($structure->tenant_id)->value('state'),
+        ];
+
+        $resolved = [];
+        $amounts = [];
+        $gross = 0.0;
+
+        foreach ($components as $ec) {
+            if (! in_array($ec->component->component_type, ['earning', 'employer_contribution', 'reimbursement'], true)) {
+                continue;
+            }
+            $amount = $this->resolveComponentRaw($ec, $resolved, null, $context);
+            $resolved[$ec->component->code] = $amount;
+            $amounts[$ec->id] = round($amount, 2);
+            if ($ec->component->component_type === 'earning') {
+                $gross += $amount;
+            }
+        }
+
+        foreach ($components as $ec) {
+            if ($ec->component->component_type !== 'deduction') {
+                continue;
+            }
+            $amount = $this->resolveComponentRaw($ec, $resolved, $gross, $context);
+            $resolved[$ec->component->code] = $amount;
+            $amounts[$ec->id] = round($amount, 2);
+        }
+
+        return $amounts;
+    }
+
     /** All 'pending' arrears for this employee, regardless of which historical month they're from — paid out in the next run computed. */
     private function pendingArrears(int $tenantId, int $userId)
     {
