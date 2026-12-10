@@ -187,7 +187,7 @@ class PayrollEmployeeStructureController extends Controller
         // CTC (Annual CTC / 12) — components are a breakdown OF that
         // monthly figure, not something separate from it.
         $monthlyCtc = round(((float) $data['ctc']) / 12, 2);
-        $monthlyComponentsTotal = $this->estimateMonthlyComponentsTotal($selected, $masters);
+        $monthlyComponentsTotal = $this->estimateMonthlyComponentsTotal($selected, $masters, $monthlyCtc);
 
         if ($monthlyComponentsTotal > $monthlyCtc + 0.01) {
             return response()->json([
@@ -328,16 +328,30 @@ class PayrollEmployeeStructureController extends Controller
      * than guessing; it's still fully validated for real once the actual
      * structure exists and payroll is generated.
      */
-    private function estimateMonthlyComponentsTotal(\Illuminate\Support\Collection $selected, \Illuminate\Support\Collection $masters): float
+    private function estimateMonthlyComponentsTotal(\Illuminate\Support\Collection $selected, \Illuminate\Support\Collection $masters, float $monthlyCtc = 0.0): float
     {
         $fixedAmounts = $selected
             ->filter(fn ($row) => $row['calculation_method'] === 'fixed_amount')
             ->map(fn ($row) => (float) ($row['amount'] ?? 0));
 
+        // An Earning on "% Of" with no base of its own is a % of monthly CTC
+        // (same rule as PayrollCalculationEngine::resolveBase()); it can in
+        // turn be the base of a deduction/contribution (e.g. PF on Basic).
+        $ctcPercentEarnings = $selected
+            ->filter(function ($row, $componentId) use ($masters) {
+                $master = $masters->get((int) $componentId);
+
+                return $row['calculation_method'] === 'percentage'
+                    && $master && $master->component_type === 'earning'
+                    && empty($row['base_component_ids']) && ! $master->calculation_base;
+            })
+            ->map(fn ($row) => $monthlyCtc * ((float) ($row['percentage_value'] ?? 0) / 100));
+
+        $fixedAmounts = $fixedAmounts->union($ctcPercentEarnings);
         $total = $fixedAmounts->sum();
 
         $selected
-            ->filter(fn ($row) => $row['calculation_method'] === 'percentage')
+            ->filter(fn ($row, $componentId) => $row['calculation_method'] === 'percentage' && ! $ctcPercentEarnings->has($componentId))
             ->each(function ($row, $componentId) use ($masters, $fixedAmounts, &$total) {
                 $master = $masters->get((int) $componentId);
                 $baseIds = ! empty($row['base_component_ids'])

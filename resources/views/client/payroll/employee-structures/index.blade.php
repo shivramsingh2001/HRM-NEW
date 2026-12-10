@@ -281,7 +281,7 @@
                             <div class="mb-2">
                                 <div class="text-muted fw-semibold" style="font-size:9.5px;text-transform:uppercase;">{{ $label }}</div>
                                 @foreach ($typeComponents as $c)
-                                    <div class="component-row" data-component-id="{{ $c->id }}">
+                                    <div class="component-row" data-component-id="{{ $c->id }}" data-ctc-percent="{{ $type === 'earning' && ! $c->calculation_base ? 1 : 0 }}">
                                         <div class="form-check mb-0">
                                             <input type="checkbox" class="form-check-input component-toggle"
                                                 name="components[{{ $c->id }}][enabled]" value="1"
@@ -304,7 +304,7 @@
                                         <div class="value-field percentage-field" style="display:none;">
                                             <input type="number" step="0.001" min="0" max="100" class="form-control"
                                                 name="components[{{ $c->id }}][percentage_value]"
-                                                value="{{ $c->percentage_value }}" placeholder="%">
+                                                value="{{ $c->percentage_value }}" placeholder="{{ $type === 'earning' && ! $c->calculation_base ? '% of CTC' : '%' }}">
                                         </div>
                                     </div>
                                     @if ($earningComponents->isNotEmpty() && in_array($type, ['deduction', 'employer_contribution']))
@@ -516,10 +516,23 @@
                 total += amt;
             });
 
+            // An Earning on "% Of" is a % of monthly CTC (Basic 60%, HRA 36%…)
+            // and can be the base of a deduction / contribution after it.
+            const monthlyCtc = (parseFloat($('#ctc').val()) || 0) / 12;
+            $('.component-row[data-ctc-percent="1"]').each(function() {
+                const row = $(this);
+                if (!row.find('.component-toggle').is(':checked')) return;
+                if (row.find('.component-method').val() !== 'percentage') return;
+                const amt = monthlyCtc * (parseFloat(row.find('.percentage-field input').val()) || 0) / 100;
+                fixedAmounts[row.data('component-id')] = amt;
+                total += amt;
+            });
+
             $('.component-row').each(function() {
                 const row = $(this);
                 if (!row.find('.component-toggle').is(':checked')) return;
                 if (row.find('.component-method').val() !== 'percentage') return;
+                if (String(row.data('ctc-percent')) === '1') return;
                 const pct = parseFloat(row.find('.percentage-field input').val()) || 0;
                 let base = 0;
                 $('.base-components-row[data-component-id="' + row.data('component-id') + '"] input[type="checkbox"]:checked')

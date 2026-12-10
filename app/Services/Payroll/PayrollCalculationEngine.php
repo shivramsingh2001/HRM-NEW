@@ -727,9 +727,22 @@ class PayrollCalculationEngine
             return 0.0;
         }
 
+        // payroll_employee_structures.ctc is ANNUAL; every component is a
+        // monthly amount, so a "% of CTC" is a % of the monthly CTC.
+        $monthlyCtc = ((float) ($context['ctc'] ?? 0.0)) / 12;
+
+        // An Earning set to "% Of" on the Employee Pay Structures form has no
+        // base picker, so it is saved with calculation_base_type 'none' —
+        // that means "% of monthly CTC" (e.g. Basic 60%, HRA 36%), not 0.
+        if (! $ec->calculation_base
+            && $ec->calculation_method === 'percentage'
+            && $ec->component?->component_type === 'earning') {
+            return $monthlyCtc;
+        }
+
         return match ($ec->calculation_base) {
             'basic' => $resolvedSoFar['basic'] ?? 0.0,
-            'ctc' => $context['ctc'] ?? 0.0,
+            'ctc' => $monthlyCtc,
             'gross_pass1' => $grossPass1 ?? 0.0,
             default => 0.0,
         };
