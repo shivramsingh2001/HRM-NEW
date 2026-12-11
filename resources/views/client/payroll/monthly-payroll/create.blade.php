@@ -672,6 +672,45 @@
                         </div>
                     @endif
 
+                    {{-- Refusals from the payroll run (locked month, nobody to process, …) --}}
+                    @if (session('error'))
+                        <div class="alert alert-danger m-4 mb-0 d-flex align-items-start">
+                            <i class="feather-alert-circle me-2 mt-1"></i>
+                            <div>{{ session('error') }}</div>
+                        </div>
+                    @endif
+
+                    {{-- Pending payslips already exist: replace them only after confirming --}}
+                    @if (session('warning'))
+                        <div class="alert alert-warning m-4 mb-0">
+                            <div class="d-flex align-items-start">
+                                <i class="feather-alert-triangle me-2 mt-1"></i>
+                                <div>{{ session('warning') }}</div>
+                            </div>
+                            @if (session('existing_employee_ids') && old('payroll_month'))
+                                <form action="{{ route('monthly-payrolls.store') }}" method="POST" class="mt-3 mb-0">
+                                    @csrf
+                                    <input type="hidden" name="force_reprocess" value="1">
+                                    <input type="hidden" name="payroll_month" value="{{ old('payroll_month') }}">
+                                    <input type="hidden" name="employee_selection" value="{{ old('employee_selection', 'all') }}">
+                                    @foreach ((array) old('selected_employees', []) as $selectedId)
+                                        <input type="hidden" name="selected_employees[]" value="{{ $selectedId }}">
+                                    @endforeach
+                                    @if (old('include_overtime'))
+                                        <input type="hidden" name="include_overtime" value="1">
+                                    @endif
+                                    @if (old('include_loan_deductions'))
+                                        <input type="hidden" name="include_loan_deductions" value="1">
+                                    @endif
+                                    <button type="submit" class="btn btn-warning btn-sm">
+                                        <i class="feather-refresh-cw me-1"></i> Replace and process
+                                    </button>
+                                    <a href="{{ route('monthly-payrolls.create') }}" class="btn btn-light btn-sm ms-2">Cancel</a>
+                                </form>
+                            @endif
+                        </div>
+                    @endif
+
                     <!-- Warning Card -->
                     <div class="alert-card warning mx-4 mt-4">
                         <i class="feather-alert-triangle"></i>

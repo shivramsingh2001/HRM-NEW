@@ -146,7 +146,8 @@ class MonthlyPayrollController extends Controller
                 (array) ($request->selected_employees ?? []),
                 (bool) ($request->include_overtime ?? false),
                 (bool) ($request->include_loan_deductions ?? false),
-                $request->has('force_reprocess')
+                // The form always sends this field (0 or 1): read its value.
+                $request->boolean('force_reprocess')
             );
         } catch (PayrollRunException $e) {
             $back = redirect()->back()->with($e->flash, $e->getMessage());
@@ -160,6 +161,10 @@ class MonthlyPayrollController extends Controller
         $processedCount = $result['processed'];
         $errors = $result['errors'];
         $message = $processedCount > 0 ? "Successfully processed {$processedCount} employee(s). " : '';
+        if (! empty($result['skipped'])) {
+            $message .= 'Skipped ' . count($result['skipped']) . ' already processed/paid: '
+                . implode(', ', $result['skipped']) . '. ';
+        }
 
         if (count($errors) > 0) {
             return redirect()

@@ -76,7 +76,10 @@ class PayrollRunService
     /**
      * Process $yearMonth for every eligible employee ('all') or the selected ones.
      *
-     * @return array{processed: int, errors: string[]}
+     * Employees whose payslip for the month is already processed / paid are
+     * skipped (listed in 'skipped'), never replaced.
+     *
+     * @return array{processed: int, errors: string[], skipped: string[]}
      *
      * @throws PayrollRunException refused (locked month, nobody eligible, already processed …) or failed
      */
@@ -136,47 +139,49 @@ class PayrollRunService
             $errors = [];
             $existingEmployees = [];
             $newEmployees = [];
+            $skipped = [];
+
+            $existingPayslips = MonthlyPayroll::whereIn('user_id', $employees->pluck('id'))
+                ->where('payroll_month', $yearMonth)
+                ->get()
+                ->groupBy('user_id');
 
             foreach ($employees as $employee) {
-                $exists = MonthlyPayroll::where('user_id', $employee->id)
-                    ->where('payroll_month', $yearMonth)
-                    ->exists();
+                $payslips = $existingPayslips->get($employee->id);
 
-                if ($exists) {
-                    $existingEmployees[] = $employee;
-                } else {
+                if (! $payslips) {
                     $newEmployees[] = $employee;
+                } elseif ($payslips->contains(fn (MonthlyPayroll $mp) => ! auth()->user()->can('delete', $mp))) {
+                    // Already processed / paid: never replaced here (same rule
+                    // as destroy()). Skipped so everyone else is still paid;
+                    // reopen the payslip to redo it.
+                    $status = $payslips->first(fn (MonthlyPayroll $mp) => $mp->payment_status !== 'pending')->payment_status;
+                    $skipped[] = $employee->name.' ('.$status.')';
+                } else {
+                    $existingEmployees[] = $employee;
                 }
             }
 
-            // Warn about duplicates -- use a dedicated confirm route instead of
-            // injecting HTML into flash (XSS-safe approach)
+            if (empty($newEmployees) && empty($existingEmployees)) {
+                throw new PayrollRunException(
+                    'Nothing to process: every selected employee already has a processed or paid payslip for '
+                    .$date->format('F Y').' ('.implode(', ', $skipped).'). Reopen a payslip to process it again.'
+                );
+            }
+
+            // A pending payslip is only replaced once the user confirms it.
             if (count($existingEmployees) > 0 && ! $forceReprocess) {
                 $names = collect($existingEmployees)->pluck('name')->implode(', ');
                 throw new PayrollRunException(
-                    'The following employees already have payroll for this month: '.e($names).'. Submit again with force_reprocess to overwrite.',
+                    'These employees already have a pending payslip for '.$date->format('F Y').': '.$names
+                    .'. Confirm below to replace them with a fresh calculation.',
                     'warning',
                     ['existing_employee_ids' => collect($existingEmployees)->pluck('id')->toArray()]
                 );
             }
 
             if ($forceReprocess && count($existingEmployees) > 0) {
-                $existingIds = collect($existingEmployees)->pluck('id')->toArray();
-                $toReplace = MonthlyPayroll::whereIn('user_id', $existingIds)
-                    ->where('payroll_month', $yearMonth)
-                    ->get();
-
-                // Never silently replace a payroll that's already been
-                // processed/paid -- same policy destroy() already enforces,
-                // applied here too so force_reprocess can't be used as a
-                // back door around it. Block the whole batch with an
-                // itemized list rather than partially reprocessing.
-                $blocked = $toReplace->reject(fn (MonthlyPayroll $mp) => auth()->user()->can('delete', $mp));
-                if ($blocked->isNotEmpty()) {
-                    $names = $blocked->map(fn (MonthlyPayroll $mp) => optional($mp->user)->name.' ('.$mp->payment_status.')')->implode(', ');
-
-                    throw new PayrollRunException('Cannot force-reprocess -- already processed/paid: '.e($names).'. Deselect them or reopen those payslips first.');
-                }
+                $toReplace = $existingPayslips->only(collect($existingEmployees)->pluck('id')->all())->flatten();
 
                 foreach ($toReplace as $mp) {
                     $this->loanDeductionService->revokeForPayroll($mp->id, $mp->tenant_id);
@@ -256,7 +261,7 @@ class PayrollRunService
 
             DB::commit();
 
-            return ['processed' => $processedCount, 'errors' => $errors];
+            return ['processed' => $processedCount, 'errors' => $errors, 'skipped' => $skipped];
         } catch (PayrollRunException $e) {
             DB::rollBack();
 
