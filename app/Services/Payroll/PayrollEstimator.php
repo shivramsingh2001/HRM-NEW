@@ -22,11 +22,18 @@ class PayrollEstimator
         $totalDeductions = 0.0;
         $totalLoans = 0.0;
 
+        // The page asks for estimates as soon as employees are ticked, which
+        // can be before a month is chosen: fall back to the current month
+        // (loan dues and working days need one) instead of failing.
+        $hasMonth = is_string($payrollMonth) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $payrollMonth);
+        $monthStart = $hasMonth ? Carbon::parse($payrollMonth.'-01') : now()->startOfMonth();
+        $payrollMonth = $monthStart->format('Y-m');
+
         // Anchor to the requested payroll month's end date, not "today",
         // so previewing an estimate for a past/backfilled month reflects
         // the salary structure actually in effect during that month.
-        $estimateAsOf = $payrollMonth
-            ? Carbon::parse($payrollMonth.'-01')->endOfMonth()->toDateString()
+        $estimateAsOf = $hasMonth
+            ? $monthStart->copy()->endOfMonth()->toDateString()
             : now()->toDateString();
 
         $employees = User::whereIn('id', $employeeIds)
@@ -68,7 +75,7 @@ class PayrollEstimator
             'total_deductions' => $totalDeductions,
             'total_loans' => $totalLoans,
             'total_net' => $totalGross - $totalDeductions,
-            'working_days' => Carbon::createFromFormat('Y-m', $payrollMonth)->daysInMonth,
+            'working_days' => $monthStart->daysInMonth,
             'proration_info' => 'Estimates are based on full-month gross. Actual values depend on attendance.',
         ];
     }
