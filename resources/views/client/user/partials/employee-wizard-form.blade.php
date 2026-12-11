@@ -40,7 +40,7 @@
             </div>
             <div class="step-item" data-step="6">
                 <div class="step-number">6</div>
-                <div class="step-label">Payroll</div>
+                <div class="step-label">Salary</div>
             </div>
             <div class="step-item" data-step="7">
                 <div class="step-number">7</div>
@@ -414,283 +414,37 @@
         </div>
     </div>
 
-    <!-- Step 6: Payroll Information -->
+    <!-- Step 6: Salary Structure (same form as Payroll → Employee Payroll Structures) -->
     <div class="step-content" id="step6">
         <div class="form-section">
-            <h5 class="section-title">Payroll & CTC Details</h5>
+            <h5 class="section-title">Salary Structure</h5>
 
-            <div class="alert-info mb-4">
-                <i class="feather-info"></i>
-                <span>Enter Annual CTC - All salary components will be auto-calculated. Basic salary will be
-                    calculated as the remaining amount after all allowances.</span>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label class="form-label">Payroll Structure</label>
-                    <select name="payroll_structure_id" id="payroll_structure_id" class="form-control">
-                        <option value="" selected>Select Payroll Structure (optional)</option>
-                        @foreach ($payrollStructures ?? [] as $structure)
-                            <option value="{{ $structure->id }}"
-                                data-calc='{{ json_encode($structure->calculatorComponents()) }}'>
-                                {{ $structure->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                    <small class="text-muted">Optional — used only to pre-fill the calculator below
-                        from that structure's configured components. The figures saved are always
-                        whatever is shown below.</small>
-                </div>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label class="form-label">Annual CTC (₹) <span class="required">*</span></label>
-                    <input type="number" step="1000" class="form-control" name="annual_ctc" id="annual_ctc"
-                        placeholder="e.g., 600000">
-                    <small class="text-muted">Enter total yearly CTC (including all components)</small>
+            @if ($salaryForm['enabled'] ?? false)
+                <div class="alert-info mb-3">
+                    <i class="feather-info"></i>
+                    <span>Same as Payroll → Employee Payroll Structures: pick a structure template (or components), enter the Annual CTC and save. You can also skip this and set the salary later.</span>
                 </div>
 
-                <div class="form-group">
-                    <label class="form-label">Effective From <span class="required">*</span></label>
-                    <input type="date" class="form-control" name="salary_effective_date" id="salary_effective_date"
-                        required>
-                </div>
-            </div>
-
-            <!-- View Toggle -->
-            <div class="d-flex justify-content-end mb-3">
-                <div class="btn-group btn-group-sm" role="group">
-                    <button type="button" class="btn btn-outline-primary active" id="monthlyViewBtn">Monthly</button>
-                    <button type="button" class="btn btn-outline-primary" id="yearlyViewBtn">Yearly</button>
-                </div>
-            </div>
-
-            <!-- Salary Breakdown Preview -->
-            <div class="salary-breakdown mt-4 p-3 bg-light rounded">
-                <h6 class="mb-3">Salary Breakdown</h6>
-
-                <!-- Monthly View -->
-                <div id="monthlyView">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <table class="table table-sm table-borderless">
-                                <tr class="table-primary">
-                                    <th colspan="2">Earnings (Monthly)</th>
-                                </tr>
-                                <tr>
-                                    <td>HRA:</td>
-                                    <td class="text-end"><span id="monthly_hra">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Conveyance Allowance:</td>
-                                    <td class="text-end"><span id="monthly_conveyance">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Medical Allowance:</td>
-                                    <td class="text-end"><span id="monthly_medical">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Children Allowance:</td>
-                                    <td class="text-end"><span id="monthly_children">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Post Allowance:</td>
-                                    <td class="text-end"><span id="monthly_post">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>LTA:</td>
-                                    <td class="text-end"><span id="monthly_lta">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Monthly Incentive:</td>
-                                    <td class="text-end"><span id="monthly_incentive">0.00</span></td>
-                                </tr>
-                                <tr class="table-info">
-                                    <td><strong>Total Allowances:</strong></td>
-                                    <td class="text-end"><strong><span
-                                                id="monthly_total_allowances">0.00</span></strong></td>
-                                </tr>
-                                <tr class="table-success">
-                                    <td><strong>Basic Salary (Remaining):</strong></td>
-                                    <td class="text-end"><strong><span id="monthly_basic">0.00</span></strong></td>
-                                </tr>
-                                <tr class="table-warning">
-                                    <td><strong>Gross Salary:</strong></td>
-                                    <td class="text-end"><strong><span id="monthly_gross">0.00</span></strong></td>
-                                </tr>
-                            </table>
-                        </div>
-                        <div class="col-md-6">
-                            <table class="table table-sm table-borderless">
-                                <tr class="table-danger">
-                                    <th colspan="2">Deductions (Monthly)</th>
-                                </tr>
-                                <tr>
-                                    <td>Employee PF (12% of Basic):</td>
-                                    <td class="text-end text-danger"><span id="monthly_pf">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Employee ESI:</td>
-                                    <td class="text-end text-danger"><span id="monthly_esi">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Professional Tax:</td>
-                                    <td class="text-end text-danger"><span id="monthly_pt">0.00</span></td>
-                                </tr>
-                                <tr class="table-danger">
-                                    <td><strong>Total Deductions:</strong></td>
-                                    <td class="text-end"><strong><span
-                                                id="monthly_total_deductions">0.00</span></strong></td>
-                                </tr>
-                                <tr class="table-success">
-                                    <td><strong>Net Salary:</strong></td>
-                                    <td class="text-end"><strong><span id="monthly_net">0.00</span></strong></td>
-                                </tr>
-                            </table>
-
-                            <table class="table table-sm table-borderless mt-3">
-                                <tr class="table-secondary">
-                                    <th colspan="2">Employer Contributions</th>
-                                </tr>
-                                <tr>
-                                    <td>Employer PF:</td>
-                                    <td class="text-end"><span id="monthly_employer_pf">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Employer ESI:</td>
-                                    <td class="text-end"><span id="monthly_employer_esi">0.00</span></td>
-                                </tr>
-                                <tr class="table-info">
-                                    <td><strong>Total Monthly CTC:</strong></td>
-                                    <td class="text-end"><strong><span id="monthly_total_ctc">0.00</span></strong>
-                                    </td>
-                                </tr>
-                            </table>
-                        </div>
-                    </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="skip_salary_step">
+                    <label class="form-check-label fw-semibold" for="skip_salary_step">Skip — set salary later</label>
                 </div>
 
-                <!-- Yearly View (Initially Hidden) -->
-                <div id="yearlyView" style="display: none;">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <table class="table table-sm table-borderless">
-                                <tr class="table-primary">
-                                    <th colspan="2">Earnings (Yearly)</th>
-                                </tr>
-                                <tr>
-                                    <td>HRA:</td>
-                                    <td class="text-end"><span id="yearly_hra">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Conveyance Allowance:</td>
-                                    <td class="text-end"><span id="yearly_conveyance">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Medical Allowance:</td>
-                                    <td class="text-end"><span id="yearly_medical">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Children Allowance:</td>
-                                    <td class="text-end"><span id="yearly_children">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Post Allowance:</td>
-                                    <td class="text-end"><span id="yearly_post">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>LTA:</td>
-                                    <td class="text-end"><span id="yearly_lta">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Monthly Incentive:</td>
-                                    <td class="text-end"><span id="yearly_incentive">0.00</span></td>
-                                </tr>
-                                <tr class="table-info">
-                                    <td><strong>Total Allowances:</strong></td>
-                                    <td class="text-end"><strong><span
-                                                id="yearly_total_allowances">0.00</span></strong></td>
-                                </tr>
-                                <tr class="table-success">
-                                    <td><strong>Basic Salary:</strong></td>
-                                    <td class="text-end"><strong><span id="yearly_basic">0.00</span></strong></td>
-                                </tr>
-                                <tr class="table-warning">
-                                    <td><strong>Gross Salary:</strong></td>
-                                    <td class="text-end"><strong><span id="yearly_gross">0.00</span></strong></td>
-                                </tr>
-                            </table>
-                        </div>
-                        <div class="col-md-6">
-                            <table class="table table-sm table-borderless">
-                                <tr class="table-danger">
-                                    <th colspan="2">Deductions (Yearly)</th>
-                                </tr>
-                                <tr>
-                                    <td>Employee PF:</td>
-                                    <td class="text-end text-danger"><span id="yearly_pf">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Employee ESI:</td>
-                                    <td class="text-end text-danger"><span id="yearly_esi">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Professional Tax:</td>
-                                    <td class="text-end text-danger"><span id="yearly_pt">0.00</span></td>
-                                </tr>
-                                <tr class="table-danger">
-                                    <td><strong>Total Deductions:</strong></td>
-                                    <td class="text-end"><strong><span
-                                                id="yearly_total_deductions">0.00</span></strong></td>
-                                </tr>
-                                <tr class="table-success">
-                                    <td><strong>Net Salary:</strong></td>
-                                    <td class="text-end"><strong><span id="yearly_net">0.00</span></strong></td>
-                                </tr>
-                            </table>
+                <div id="wizardSalaryNotice" class="alert alert-info d-none" style="font-size:12px;"></div>
 
-                            <table class="table table-sm table-borderless mt-3">
-                                <tr class="table-secondary">
-                                    <th colspan="2">Employer Contributions</th>
-                                </tr>
-                                <tr>
-                                    <td>Employer PF:</td>
-                                    <td class="text-end"><span id="yearly_employer_pf">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Employer ESI:</td>
-                                    <td class="text-end"><span id="yearly_employer_esi">0.00</span></td>
-                                </tr>
-                                <tr class="table-info">
-                                    <td><strong>Total CTC:</strong></td>
-                                    <td class="text-end"><strong><span id="yearly_total_ctc">0.00</span></strong>
-                                    </td>
-                                </tr>
-                            </table>
-                        </div>
-                    </div>
+                <div id="wizardSalaryForm">
+                    @include('client.payroll.employee-structures.partials.assign-fields', [
+                        'structures' => $salaryForm['structures'],
+                        'components' => $salaryForm['components'],
+                        'showEmployee' => false,
+                    ])
                 </div>
-            </div>
-
-            <!-- Hidden fields to store calculated values (matching user_payrolls table) -->
-            <input type="hidden" name="basic_salary" id="basic_salary">
-            <input type="hidden" name="hra" id="hra">
-            <input type="hidden" name="conveyence" id="conveyence">
-            <input type="hidden" name="medical_allowance" id="medical_allowance">
-            <input type="hidden" name="children_allowance" id="children_allowance">
-            <input type="hidden" name="post_allowance" id="post_allowance">
-            <input type="hidden" name="leave_travel_allowance" id="leave_travel_allowance">
-            <input type="hidden" name="monthly_incentive" id="monthly_incentive">
-            <input type="hidden" name="special_allowance" id="special_allowance">
-            <input type="hidden" name="provident_fund" id="provident_fund">
-            <input type="hidden" name="employer_provident_fund" id="employer_provident_fund">
-            <input type="hidden" name="esi" id="esi">
-            <input type="hidden" name="employer_esi" id="employer_esi">
-            <input type="hidden" name="professional_tax" id="professional_tax">
-            <input type="hidden" name="gross_salary" id="gross_salary">
-            <input type="hidden" name="net_salary" id="net_salary">
-            <input type="hidden" name="ctc" id="ctc">
+            @else
+                <div class="alert-info">
+                    <i class="feather-info"></i>
+                    <span>The salary is set under Payroll → Employee Payroll Structures by someone with payroll access. Click Next to continue.</span>
+                </div>
+            @endif
         </div>
     </div>
 

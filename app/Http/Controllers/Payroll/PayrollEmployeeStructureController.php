@@ -48,11 +48,9 @@ class PayrollEmployeeStructureController extends Controller
             ->get()
             ->keyBy('user_id');
 
-        // Rendered once into the shared Assign/Revise drawer. baseComponents
-        // eager-loaded so the "% Of (Earnings)" multi-select per percentage
-        // component can pre-check the catalog's configured default.
-        $structures = PayrollStructure::where('status', true)->with('components.component.baseComponents', 'components.baseComponents')->orderBy('name')->get();
-        $components = PayrollComponentMaster::active()->with('baseComponents')->orderBy('priority')->orderBy('display_order')->get();
+        // Rendered once into the shared Assign/Revise drawer (same data the
+        // employee wizard's salary step uses).
+        ['structures' => $structures, 'components' => $components] = app(\App\Services\Payroll\PayrollStructureAssignmentService::class)->assignFormData();
 
         return view('client.payroll.employee-structures.index', compact(
             'employees', 'currentStructures', 'structures', 'components'

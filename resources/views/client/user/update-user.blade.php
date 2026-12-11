@@ -466,6 +466,9 @@
             border-color: #4f46e5;
         }
     </style>
+    @if ($salaryForm['enabled'] ?? false)
+        @include('client.payroll.employee-structures.partials.assign-styles')
+    @endif
 @endsection
 
 @section('content-area')
@@ -508,7 +511,7 @@
                             </div>
                             <div class="step-item" data-step="6">
                                 <div class="step-number">6</div>
-                                <div class="step-label">Payroll</div>
+                                <div class="step-label">Salary</div>
                             </div>
                             <div class="step-item" data-step="7">
                                 <div class="step-number">7</div>
@@ -1164,332 +1167,37 @@
                         </div>
                     </div>
 
-                    <!-- Step 6: Payroll Information -->
+                    <!-- Step 6: Salary Structure (same form as Payroll → Employee Payroll Structures) -->
                     <div class="step-content" id="step6">
                         <div class="form-section">
-                            <h5 class="section-title">
-                                <i class="feather-dollar-sign"></i>
-                                Payroll & CTC Details
-                            </h5>
+                            <h5 class="section-title">Salary Structure</h5>
 
-                            <div class="alert-info mb-4">
-                                <i class="feather-info"></i>
-                                <span>Enter Annual CTC - All salary components will be auto-calculated. Basic salary will be
-                                    calculated as the remaining amount after all allowances.</span>
-                            </div>
-
-
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label class="form-label">Payroll Structure</label>
-                                    <select name="payroll_structure_id" id="payroll_structure_id" class="form-control">
-                                        <option value="">Select Payroll Structure (optional)</option>
-                                        @php
-                                            $currentStructureId = $currentPayroll->payroll_structure_id ?? old('payroll_structure_id');
-                                        @endphp
-                                        @foreach ($payrollStructures ?? [] as $structure)
-                                            <option value="{{ $structure->id }}"
-                                                {{ $currentStructureId == $structure->id ? 'selected' : '' }}
-                                                data-calc='{{ json_encode($structure->calculatorComponents()) }}'>
-                                                {{ $structure->name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    <small class="text-muted">Optional — used only to pre-fill the calculator below
-                                        from that structure's configured components. The figures saved are always
-                                        whatever is shown below.</small>
-                                    @error('payroll_structure_id')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-                            </div>
-
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label class="form-label">Annual CTC (₹) <span class="required">*</span></label>
-                                    <input type="number" step="1000" class="form-control" name="annual_ctc"
-                                        id="annual_ctc" placeholder="e.g., 600000"
-                                        value="{{ old('annual_ctc', $currentPayroll->ctc ?? '') }}" required>
-                                    <small class="text-muted">Enter total yearly CTC (including all components)</small>
-                                    @error('annual_ctc')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
+                            @if ($salaryForm['enabled'] ?? false)
+                                <div class="alert-info mb-3">
+                                    <i class="feather-info"></i>
+                                    <span>Same as Payroll → Employee Payroll Structures: pick a structure template (or components), enter the Annual CTC and save. Saving creates a new salary revision; leave "Keep the current salary" ticked to change nothing.</span>
                                 </div>
 
-                                <div class="form-group">
-                                    <label class="form-label">Effective From <span class="required">*</span></label>
-                                    <input type="date" class="form-control" name="salary_effective_date"
-                                        id="salary_effective_date"
-                                        value="{{ old('salary_effective_date', isset($payrollData['salary_effective_date']) ? $payrollData['salary_effective_date'] : date('Y-m-d')) }}"
-                                        required>
-                                    @error('salary_effective_date')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-                            </div>
-
-                            <!-- View Toggle -->
-                            <div class="d-flex justify-content-end mb-3">
-                                <div class="btn-group btn-group-sm" role="group">
-                                    <button type="button" class="btn btn-outline-primary active"
-                                        id="monthlyViewBtn">Monthly</button>
-                                    <button type="button" class="btn btn-outline-primary"
-                                        id="yearlyViewBtn">Yearly</button>
-                                </div>
-                            </div>
-
-                            <!-- Salary Breakdown Preview -->
-                            <div class="salary-breakdown mt-4 p-3 bg-light rounded">
-                                <h6 class="mb-3">Salary Breakdown</h6>
-
-                                <!-- Monthly View -->
-                                <div id="monthlyView">
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <table class="table table-sm table-borderless">
-                                                <tr class="table-primary">
-                                                    <th colspan="2">Earnings (Monthly)</th>
-                                                </tr>
-                                                <tr>
-                                                    <td>HRA:</td>
-                                                    <td class="text-end"><span id="monthly_hra">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Conveyance Allowance:</td>
-                                                    <td class="text-end"><span id="monthly_conveyance">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Medical Allowance:</td>
-                                                    <td class="text-end"><span id="monthly_medical">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Children Allowance:</td>
-                                                    <td class="text-end"><span id="monthly_children">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Post Allowance:</td>
-                                                    <td class="text-end"><span id="monthly_post">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>LTA:</td>
-                                                    <td class="text-end"><span id="monthly_lta">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Monthly Incentive:</td>
-                                                    <td class="text-end"><span id="monthly_incentive">0.00</span></td>
-                                                </tr>
-                                                <tr class="table-info">
-                                                    <td><strong>Total Allowances:</strong></td>
-                                                    <td class="text-end"><strong><span
-                                                                id="monthly_total_allowances">0.00</span></strong></td>
-                                                </tr>
-                                                <tr class="table-success">
-                                                    <td><strong>Basic Salary (Remaining):</strong></td>
-                                                    <td class="text-end"><strong><span
-                                                                id="monthly_basic">0.00</span></strong></td>
-                                                </tr>
-                                                <tr class="table-warning">
-                                                    <td><strong>Gross Salary:</strong></td>
-                                                    <td class="text-end"><strong><span
-                                                                id="monthly_gross">0.00</span></strong></td>
-                                                </tr>
-                                            </table>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <table class="table table-sm table-borderless">
-                                                <tr class="table-danger">
-                                                    <th colspan="2">Deductions (Monthly)</th>
-                                                </tr>
-                                                <tr>
-                                                    <td>Employee PF (12% of Basic):</td>
-                                                    <td class="text-end text-danger"><span id="monthly_pf">0.00</span>
-                                                    </td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Employee ESI:</td>
-                                                    <td class="text-end text-danger"><span id="monthly_esi">0.00</span>
-                                                    </td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Professional Tax:</td>
-                                                    <td class="text-end text-danger"><span id="monthly_pt">0.00</span>
-                                                    </td>
-                                                </tr>
-                                                <tr class="table-danger">
-                                                    <td><strong>Total Deductions:</strong></td>
-                                                    <td class="text-end"><strong><span
-                                                                id="monthly_total_deductions">0.00</span></strong></td>
-                                                </tr>
-                                                <tr class="table-success">
-                                                    <td><strong>Net Salary:</strong></td>
-                                                    <td class="text-end"><strong><span
-                                                                id="monthly_net">0.00</span></strong></td>
-                                                </tr>
-                                            </table>
-
-                                            <table class="table table-sm table-borderless mt-3">
-                                                <tr class="table-secondary">
-                                                    <th colspan="2">Employer Contributions</th>
-                                                </tr>
-                                                <tr>
-                                                    <td>Employer PF:</td>
-                                                    <td class="text-end"><span id="monthly_employer_pf">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Employer ESI:</td>
-                                                    <td class="text-end"><span id="monthly_employer_esi">0.00</span></td>
-                                                </tr>
-                                                <tr class="table-info">
-                                                    <td><strong>Total Monthly CTC:</strong></td>
-                                                    <td class="text-end"><strong><span
-                                                                id="monthly_total_ctc">0.00</span></strong></td>
-                                                </tr>
-                                            </table>
-                                        </div>
-                                    </div>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" id="skip_salary_step">
+                                    <label class="form-check-label fw-semibold" for="skip_salary_step">Keep the current salary (no change)</label>
                                 </div>
 
-                                <!-- Yearly View (Initially Hidden) -->
-                                <div id="yearlyView" style="display: none;">
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <table class="table table-sm table-borderless">
-                                                <tr class="table-primary">
-                                                    <th colspan="2">Earnings (Yearly)</th>
-                                                </tr>
-                                                <tr>
-                                                    <td>HRA:</td>
-                                                    <td class="text-end"><span id="yearly_hra">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Conveyance Allowance:</td>
-                                                    <td class="text-end"><span id="yearly_conveyance">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Medical Allowance:</td>
-                                                    <td class="text-end"><span id="yearly_medical">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Children Allowance:</td>
-                                                    <td class="text-end"><span id="yearly_children">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Post Allowance:</td>
-                                                    <td class="text-end"><span id="yearly_post">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>LTA:</td>
-                                                    <td class="text-end"><span id="yearly_lta">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Monthly Incentive:</td>
-                                                    <td class="text-end"><span id="yearly_incentive">0.00</span></td>
-                                                </tr>
-                                                <tr class="table-info">
-                                                    <td><strong>Total Allowances:</strong></td>
-                                                    <td class="text-end"><strong><span
-                                                                id="yearly_total_allowances">0.00</span></strong></td>
-                                                </tr>
-                                                <tr class="table-success">
-                                                    <td><strong>Basic Salary:</strong></td>
-                                                    <td class="text-end"><strong><span
-                                                                id="yearly_basic">0.00</span></strong></td>
-                                                </tr>
-                                                <tr class="table-warning">
-                                                    <td><strong>Gross Salary:</strong></td>
-                                                    <td class="text-end"><strong><span
-                                                                id="yearly_gross">0.00</span></strong></td>
-                                                </tr>
-                                            </table>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <table class="table table-sm table-borderless">
-                                                <tr class="table-danger">
-                                                    <th colspan="2">Deductions (Yearly)</th>
-                                                </tr>
-                                                <tr>
-                                                    <td>Employee PF:</td>
-                                                    <td class="text-end text-danger"><span id="yearly_pf">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Employee ESI:</td>
-                                                    <td class="text-end text-danger"><span id="yearly_esi">0.00</span>
-                                                    </td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Professional Tax:</td>
-                                                    <td class="text-end text-danger"><span id="yearly_pt">0.00</span></td>
-                                                </tr>
-                                                <tr class="table-danger">
-                                                    <td><strong>Total Deductions:</strong></td>
-                                                    <td class="text-end"><strong><span
-                                                                id="yearly_total_deductions">0.00</span></strong></td>
-                                                </tr>
-                                                <tr class="table-success">
-                                                    <td><strong>Net Salary:</strong></td>
-                                                    <td class="text-end"><strong><span
-                                                                id="yearly_net">0.00</span></strong></td>
-                                                </tr>
-                                            </table>
+                                <div id="wizardSalaryNotice" class="alert alert-info d-none" style="font-size:12px;"></div>
 
-                                            <table class="table table-sm table-borderless mt-3">
-                                                <tr class="table-secondary">
-                                                    <th colspan="2">Employer Contributions</th>
-                                                </tr>
-                                                <tr>
-                                                    <td>Employer PF:</td>
-                                                    <td class="text-end"><span id="yearly_employer_pf">0.00</span></td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Employer ESI:</td>
-                                                    <td class="text-end"><span id="yearly_employer_esi">0.00</span></td>
-                                                </tr>
-                                                <tr class="table-info">
-                                                    <td><strong>Total CTC:</strong></td>
-                                                    <td class="text-end"><strong><span
-                                                                id="yearly_total_ctc">0.00</span></strong></td>
-                                                </tr>
-                                            </table>
-                                        </div>
-                                    </div>
+                                <div id="wizardSalaryForm">
+                                    @include('client.payroll.employee-structures.partials.assign-fields', [
+                                        'structures' => $salaryForm['structures'],
+                                        'components' => $salaryForm['components'],
+                                        'showEmployee' => false,
+                                    ])
                                 </div>
-                            </div>
-
-                            <!-- Hidden fields to store calculated values -->
-                            <input type="hidden" name="basic_salary" id="basic_salary"
-                                value="{{ old('basic_salary', $currentPayroll->basic_salary ?? '') }}">
-                            <input type="hidden" name="hra" id="hra"
-                                value="{{ old('hra', $currentPayroll->hra ?? '') }}">
-                            <input type="hidden" name="conveyence" id="conveyence"
-                                value="{{ old('conveyence', $currentPayroll->conveyence ?? '') }}">
-                            <input type="hidden" name="medical_allowance" id="medical_allowance"
-                                value="{{ old('medical_allowance', $currentPayroll->medical_allowance ?? '') }}">
-                            <input type="hidden" name="children_allowance" id="children_allowance"
-                                value="{{ old('children_allowance', $currentPayroll->children_allowance ?? '') }}">
-                            <input type="hidden" name="post_allowance" id="post_allowance"
-                                value="{{ old('post_allowance', $currentPayroll->post_allowance ?? '') }}">
-                            <input type="hidden" name="leave_travel_allowance" id="leave_travel_allowance"
-                                value="{{ old('leave_travel_allowance', $currentPayroll->leave_travel_allowance ?? '') }}">
-                            <input type="hidden" name="monthly_incentive" id="monthly_incentive"
-                                value="{{ old('monthly_incentive', $currentPayroll->monthly_incentive ?? '') }}">
-                            <input type="hidden" name="special_allowance" id="special_allowance"
-                                value="{{ old('special_allowance', $currentPayroll->special_allowance ?? '') }}">
-                            <input type="hidden" name="provident_fund" id="provident_fund"
-                                value="{{ old('provident_fund', $currentPayroll->provident_fund ?? '') }}">
-                            <input type="hidden" name="employer_provident_fund" id="employer_provident_fund"
-                                value="{{ old('employer_provident_fund', $currentPayroll->employer_provident_fund ?? '') }}">
-                            <input type="hidden" name="esi" id="esi"
-                                value="{{ old('esi', $currentPayroll->esi ?? '') }}">
-                            <input type="hidden" name="employer_esi" id="employer_esi"
-                                value="{{ old('employer_esi', $currentPayroll->employer_esi ?? '') }}">
-                            <input type="hidden" name="professional_tax" id="professional_tax"
-                                value="{{ old('professional_tax', $currentPayroll->professional_tax ?? '') }}">
-                            <input type="hidden" name="gross_salary" id="gross_salary"
-                                value="{{ old('gross_salary', $currentPayroll->gross_salary ?? '') }}">
-                            <input type="hidden" name="net_salary" id="net_salary"
-                                value="{{ old('net_salary', $currentPayroll->net_salary ?? '') }}">
-                            <input type="hidden" name="ctc" id="ctc"
-                                value="{{ old('ctc', $currentPayroll->ctc ?? '') }}">
+                            @else
+                                <div class="alert-info">
+                                    <i class="feather-info"></i>
+                                    <span>The salary is set under Payroll → Employee Payroll Structures by someone with payroll access. Click Next to continue.</span>
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -1707,322 +1415,32 @@
                 $('#country').trigger('change');
             @endif
 
-            // ==================== PAYROLL CALCULATION FUNCTIONS ====================
+            // ==================== STEP 6: SALARY STRUCTURE ====================
+            // Same form + endpoint as Payroll → Employee Payroll Structures
+            // (partials/assign-fields + assign-script, payroll-employee-structures.store).
+            // "Keep the current salary" is ticked when a salary exists, so
+            // walking through the wizard never changes it by accident.
 
-            function calculateSalaryBreakdown() {
-                const annualCTC = parseFloat($('#annual_ctc').val()) || 0;
+            $('#skip_salary_step').on('change', function() {
+                $('#wizardSalaryForm').toggle(!this.checked);
+            });
 
-                if (annualCTC <= 0) {
-                    resetAllFields();
-                    return;
-                }
-
-                const selectedOption = $('#payroll_structure_id option:selected');
-                let calc = {};
-                try {
-                    calc = JSON.parse(selectedOption.attr('data-calc') || '{}');
-                } catch (e) {
-                    calc = {};
-                }
-
-                const monthlyCTC = annualCTC / 12;
-
-                // Which structure component code feeds which calculator field.
-                const ALLOWANCE_FIELDS = {
-                    hra: 'hra',
-                    conveyance: 'conveyence',
-                    medical_allowance: 'medical',
-                    children_allowance: 'children',
-                    post_allowance: 'post',
-                    leave_travel_allowance: 'lta',
-                    monthly_incentive: 'incentive'
-                };
-
-                let pctSum = 0;
-                let fixedSum = 0;
-                const pctByKey = {};
-                const fixedByKey = {};
-                let hasCustomAllowance = false;
-
-                $.each(ALLOWANCE_FIELDS, function(code, key) {
-                    const entry = calc[code];
-                    if (entry && entry.type === 'percentage' && entry.base === 'basic') {
-                        pctByKey[key] = entry.value;
-                        pctSum += entry.value;
-                        hasCustomAllowance = true;
-                    } else if (entry && entry.type === 'fixed') {
-                        fixedByKey[key] = entry.value;
-                        fixedSum += entry.value;
-                        hasCustomAllowance = true;
+            if (window.PayrollAssignForm && $('#payrollAssignFields').length) {
+                PayrollAssignForm.load(userId, function(d) {
+                    if (d.current) {
+                        $('#wizardSalaryNotice').removeClass('d-none').html(
+                            '<i class="feather-info me-1"></i> Current salary structure effective ' +
+                            d.current.effective_from_display + ' (CTC ₹' + Number(d.current.ctc).toLocaleString('en-IN', {minimumFractionDigits: 2}) + '). ' +
+                            'Untick "Keep the current salary" to revise it: the same date corrects it, a new date adds a new version.'
+                        );
+                        $('#skip_salary_step').prop('checked', true).trigger('change');
                     }
-                });
-
-                let basic, hra, conveyence, medical, children, post, lta, incentive;
-
-                if (hasCustomAllowance) {
-                    // Solve for Basic where Basic + fixed allowances + (Basic * pctSum/100) = monthlyCTC
-                    basic = Math.max(0, (monthlyCTC - fixedSum) / (1 + (pctSum / 100)));
-                    hra = fixedByKey.hra !== undefined ? fixedByKey.hra : basic * ((pctByKey.hra || 0) / 100);
-                    conveyence = fixedByKey.conveyence !== undefined ? fixedByKey.conveyence : basic * ((pctByKey.conveyence || 0) / 100);
-                    medical = fixedByKey.medical !== undefined ? fixedByKey.medical : basic * ((pctByKey.medical || 0) / 100);
-                    children = fixedByKey.children !== undefined ? fixedByKey.children : basic * ((pctByKey.children || 0) / 100);
-                    post = fixedByKey.post !== undefined ? fixedByKey.post : basic * ((pctByKey.post || 0) / 100);
-                    lta = fixedByKey.lta !== undefined ? fixedByKey.lta : basic * ((pctByKey.lta || 0) / 100);
-                    incentive = fixedByKey.incentive !== undefined ? fixedByKey.incentive : basic * ((pctByKey.incentive || 0) / 100);
-                } else {
-                    // No Payroll Structure selected, or it has no allowance
-                    // components configured yet — standard starting split.
-                    basic = monthlyCTC * 0.5;
-                    hra = basic * 0.4;
-                    conveyence = 1600;
-                    medical = 1250;
-                    children = 0;
-                    post = 0;
-                    lta = 0;
-                    incentive = 0;
-                }
-
-                const totalAllowances = hra + conveyence + medical + children + post + lta + incentive;
-                const grossSalary = basic + totalAllowances;
-
-                function percentageDeduction(entry, base, defaultPct, defaultCeiling, defaultRule) {
-                    let pct = defaultPct;
-                    let ceilingAmount = defaultCeiling;
-                    let rule = defaultRule;
-
-                    if (entry && entry.type === 'fixed') {
-                        return entry.value;
-                    }
-                    if (entry && entry.type === 'percentage') {
-                        pct = entry.value;
-                        ceilingAmount = entry.ceiling_amount != null ? entry.ceiling_amount : null;
-                        rule = entry.ceiling_rule || null;
-                    }
-                    if (!pct || pct <= 0) {
-                        return 0;
-                    }
-                    if (rule === 'ceiling_exclude' && ceilingAmount && base > ceilingAmount) {
-                        return 0;
-                    }
-                    const effectiveBase = (rule === 'cap_base_before_percentage' && ceilingAmount)
-                        ? Math.min(base, ceilingAmount)
-                        : base;
-
-                    return effectiveBase * (pct / 100);
-                }
-
-                const pfDeduction = percentageDeduction(calc.pf_employee, basic, 12, 15000, 'cap_base_before_percentage');
-                const employerPf = percentageDeduction(calc.pf_employer, basic, 12, 15000, 'cap_base_before_percentage');
-                const esiDeduction = percentageDeduction(calc.esi_employee, grossSalary, 1.75, 21000, 'ceiling_exclude');
-                const employerEsi = percentageDeduction(calc.esi_employer, grossSalary, 3.25, 21000, 'ceiling_exclude');
-
-                let professionalTax;
-                if (calc.pt && calc.pt.type === 'fixed') {
-                    professionalTax = calc.pt.value;
-                } else if (calc.pt && calc.pt.type === 'percentage') {
-                    professionalTax = grossSalary * (calc.pt.value / 100);
-                } else {
-                    professionalTax = 200;
-                }
-
-                const totalDeductions = pfDeduction + esiDeduction + professionalTax;
-                const netSalary = grossSalary - totalDeductions;
-                const totalMonthlyCost = grossSalary + employerPf + employerEsi;
-
-                // Update both monthly and yearly views
-                updateDisplayFields({
-                    // Monthly values
-                    monthly: {
-                            basic: basic,
-                            hra: hra,
-                            conveyence: conveyence,
-                            medical: medical,
-                            children: children,
-                            post: post,
-                            lta: lta,
-                            incentive: incentive,
-                            totalAllowances: totalAllowances,
-                            gross: grossSalary,
-                            pf: pfDeduction,
-                            esi: esiDeduction,
-                            pt: professionalTax,
-                            totalDeductions: totalDeductions,
-                            net: netSalary,
-                            employerPf: employerPf,
-                            employerEsi: employerEsi,
-                            totalMonthlyCost: totalMonthlyCost
-                        },
-                        // Yearly values (monthly × 12)
-                        yearly: {
-                            basic: basic * 12,
-                            hra: hra * 12,
-                            conveyence: conveyence * 12,
-                            medical: medical * 12,
-                            children: children * 12,
-                            post: post * 12,
-                            lta: lta * 12,
-                            incentive: incentive * 12,
-                            totalAllowances: totalAllowances * 12,
-                            gross: grossSalary * 12,
-                            pf: pfDeduction * 12,
-                            esi: esiDeduction * 12,
-                            pt: professionalTax * 12,
-                            totalDeductions: totalDeductions * 12,
-                            net: netSalary * 12,
-                            employerPf: employerPf * 12,
-                            employerEsi: employerEsi * 12,
-                            totalCTCCost: totalMonthlyCost * 12
-                        }
-                    });
-
-                    // Set hidden fields (store monthly values in DB)
-                    setHiddenFields({
-                        basic: basic,
-                        hra: hra,
-                        conveyence: conveyence,
-                        medical: medical,
-                        children: children,
-                        post: post,
-                        lta: lta,
-                        incentive: incentive,
-                        gross: grossSalary,
-                        pf: pfDeduction,
-                        esi: esiDeduction,
-                        pt: professionalTax,
-                        net: netSalary,
-                        employerPf: employerPf,
-                        employerEsi: employerEsi
-                    });
-            }
-
-            function updateDisplayFields(values) {
-                // Monthly view
-                $('#monthly_basic').text('₹' + formatNumber(values.monthly.basic));
-                $('#monthly_hra').text('₹' + formatNumber(values.monthly.hra));
-                $('#monthly_conveyance').text('₹' + formatNumber(values.monthly.conveyence));
-                $('#monthly_medical').text('₹' + formatNumber(values.monthly.medical));
-                $('#monthly_children').text('₹' + formatNumber(values.monthly.children));
-                $('#monthly_post').text('₹' + formatNumber(values.monthly.post));
-                $('#monthly_lta').text('₹' + formatNumber(values.monthly.lta));
-                $('#monthly_incentive').text('₹' + formatNumber(values.monthly.incentive));
-                $('#monthly_total_allowances').text('₹' + formatNumber(values.monthly.totalAllowances));
-                $('#monthly_gross').text('₹' + formatNumber(values.monthly.gross));
-                $('#monthly_pf').text('₹' + formatNumber(values.monthly.pf));
-                $('#monthly_esi').text('₹' + formatNumber(values.monthly.esi));
-                $('#monthly_pt').text('₹' + formatNumber(values.monthly.pt));
-                $('#monthly_total_deductions').text('₹' + formatNumber(values.monthly.totalDeductions));
-                $('#monthly_net').text('₹' + formatNumber(values.monthly.net));
-                $('#monthly_employer_pf').text('₹' + formatNumber(values.monthly.employerPf));
-                $('#monthly_employer_esi').text('₹' + formatNumber(values.monthly.employerEsi));
-                $('#monthly_total_ctc').text('₹' + formatNumber(values.monthly.totalMonthlyCost));
-
-                // Yearly view
-                $('#yearly_basic').text('₹' + formatNumber(values.yearly.basic));
-                $('#yearly_hra').text('₹' + formatNumber(values.yearly.hra));
-                $('#yearly_conveyance').text('₹' + formatNumber(values.yearly.conveyence));
-                $('#yearly_medical').text('₹' + formatNumber(values.yearly.medical));
-                $('#yearly_children').text('₹' + formatNumber(values.yearly.children));
-                $('#yearly_post').text('₹' + formatNumber(values.yearly.post));
-                $('#yearly_lta').text('₹' + formatNumber(values.yearly.lta));
-                $('#yearly_incentive').text('₹' + formatNumber(values.yearly.incentive));
-                $('#yearly_total_allowances').text('₹' + formatNumber(values.yearly.totalAllowances));
-                $('#yearly_gross').text('₹' + formatNumber(values.yearly.gross));
-                $('#yearly_pf').text('₹' + formatNumber(values.yearly.pf));
-                $('#yearly_esi').text('₹' + formatNumber(values.yearly.esi));
-                $('#yearly_pt').text('₹' + formatNumber(values.yearly.pt));
-                $('#yearly_total_deductions').text('₹' + formatNumber(values.yearly.totalDeductions));
-                $('#yearly_net').text('₹' + formatNumber(values.yearly.net));
-                $('#yearly_employer_pf').text('₹' + formatNumber(values.yearly.employerPf));
-                $('#yearly_employer_esi').text('₹' + formatNumber(values.yearly.employerEsi));
-                $('#yearly_total_ctc').text('₹' + formatNumber(values.yearly.totalCTCCost));
-            }
-
-            function setHiddenFields(values) {
-                $('#basic_salary').val(values.basic.toFixed(2));
-                $('#hra').val(values.hra.toFixed(2));
-                $('#conveyence').val(values.conveyence.toFixed(2));
-                $('#medical_allowance').val(values.medical.toFixed(2));
-                $('#children_allowance').val((values.children || 0).toFixed(2));
-                $('#post_allowance').val((values.post || 0).toFixed(2));
-                $('#leave_travel_allowance').val((values.lta || 0).toFixed(2));
-                $('#monthly_incentive').val((values.incentive || 0).toFixed(2));
-                $('#special_allowance').val('0.00');
-                $('#gross_salary').val(values.gross.toFixed(2));
-                $('#provident_fund').val(values.pf.toFixed(2));
-                $('#esi').val(values.esi.toFixed(2));
-                $('#professional_tax').val(values.pt.toFixed(2));
-                $('#net_salary').val(values.net.toFixed(2));
-                $('#employer_provident_fund').val(values.employerPf.toFixed(2));
-                $('#employer_esi').val(values.employerEsi.toFixed(2));
-                $('#ctc').val((values.gross + values.employerPf + values.employerEsi).toFixed(2));
-
-                // Update salary field in step 5 if it exists
-                if ($('input[name="salary"]').length) {
-                    $('input[name="salary"]').val(values.gross.toFixed(2));
-                }
-            }
-
-            function formatNumber(num) {
-                if (num === 0) return '0.00';
-                let numStr = num.toFixed(2);
-                let parts = numStr.split('.');
-                let integerPart = parts[0];
-                let decimalPart = parts[1];
-                let lastThree = integerPart.slice(-3);
-                let otherNumbers = integerPart.slice(0, -3);
-                if (otherNumbers !== '') {
-                    integerPart = otherNumbers.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + lastThree;
-                }
-                return integerPart + '.' + decimalPart;
-            }
-
-            function resetAllFields() {
-                // Reset display fields
-                const displayFields = ['monthly_basic', 'monthly_hra', 'monthly_conveyance', 'monthly_medical',
-                    'monthly_children', 'monthly_post', 'monthly_lta', 'monthly_incentive',
-                    'monthly_total_allowances', 'monthly_gross', 'monthly_pf', 'monthly_esi',
-                    'monthly_pt', 'monthly_total_deductions', 'monthly_net', 'monthly_employer_pf',
-                    'monthly_employer_esi', 'monthly_total_ctc', 'yearly_basic', 'yearly_hra',
-                    'yearly_conveyance', 'yearly_medical', 'yearly_children', 'yearly_post',
-                    'yearly_lta', 'yearly_incentive', 'yearly_total_allowances', 'yearly_gross',
-                    'yearly_pf', 'yearly_esi', 'yearly_pt', 'yearly_total_deductions', 'yearly_net',
-                    'yearly_employer_pf', 'yearly_employer_esi', 'yearly_total_ctc'
-                ];
-
-                displayFields.forEach(field => {
-                    $('#' + field).text('₹0.00');
                 });
             }
 
-            // Payroll event listeners
-            $('#annual_ctc, #payroll_structure_id').on('change keyup', function() {
-                calculateSalaryBreakdown();
-            });
-
-            // View toggle
-            $('#monthlyViewBtn').click(function() {
-                $(this).addClass('active');
-                $('#yearlyViewBtn').removeClass('active');
-                $('#monthlyView').show();
-                $('#yearlyView').hide();
-            });
-
-            $('#yearlyViewBtn').click(function() {
-                $(this).addClass('active');
-                $('#monthlyViewBtn').removeClass('active');
-                $('#yearlyView').show();
-                $('#monthlyView').hide();
-            });
 
             // Show first step
             showStep(currentStep);
-
-            // Calculate payroll if data exists
-            @if ($user->payrolls && $user->payrolls->where('is_current', true)->first())
-                setTimeout(function() {
-                    calculateSalaryBreakdown();
-                }, 500);
-            @endif
 
             // ==================== STEP NAVIGATION ====================
 
@@ -2037,11 +1455,6 @@
                                 top: 0,
                                 behavior: 'smooth'
                             });
-
-                            // Trigger calculation when reaching step 6
-                            if (currentStep === 6) {
-                                setTimeout(calculateSalaryBreakdown, 100);
-                            }
                         }
                     });
                 }
@@ -2050,6 +1463,12 @@
             // Previous button click
             $('#prevBtn').click(function() {
                 if (currentStep > 1) {
+                    // Going back from the salary step never saves it.
+                    if (currentStep === 6) {
+                        currentStep--;
+                        showStep(currentStep);
+                        return;
+                    }
                     // Save current step before going back
                     if (validateStep(currentStep)) {
                         saveStep(currentStep, function() {
@@ -2197,25 +1616,6 @@
                 }
             }
 
-            if (step === 6) {
-                // Validate Step 6 (Payroll) — Payroll Structure is optional,
-                // only used to pre-fill the calculator.
-                const annualCTC = currentStepElement.find('input[name="annual_ctc"]');
-                if (!annualCTC.val()) {
-                    showError(annualCTC, 'Annual CTC is required');
-                    isValid = false;
-                } else if (parseFloat(annualCTC.val()) < 10000) {
-                    showError(annualCTC, 'Annual CTC must be at least ₹10,000');
-                    isValid = false;
-                }
-
-                const effectiveDate = currentStepElement.find('input[name="salary_effective_date"]');
-                if (!effectiveDate.val()) {
-                    showError(effectiveDate, 'Effective date is required');
-                    isValid = false;
-                }
-            }
-
             if (!isValid) {
                 const firstError = $(`#step${step} .is-invalid:first`);
                 if (firstError.length) {
@@ -2239,7 +1639,38 @@
 
         // ==================== AJAX FUNCTIONS ====================
 
+        // Step 6 is saved through payroll-employee-structures.store, exactly
+        // like the Assign / Revise drawer (approval workflow, arrears and
+        // revision log included) — or skipped while "Keep the current salary"
+        // is ticked.
+        function saveSalaryStep(callback) {
+            if (!window.PayrollAssignForm || !$('#payrollAssignFields').length || $('#skip_salary_step').is(':checked')) {
+                if (callback) callback();
+                return;
+            }
+
+            const btn = $('#nextBtn').is(':visible') ? $('#nextBtn') : $('#submitBtn');
+            const originalText = btn.html();
+            btn.html('<span class="spinner-border spinner-border-sm me-2"></span>Saving...').prop('disabled', true);
+
+            PayrollAssignForm.save(userId, {
+                success: function(response) {
+                    btn.html(originalText).prop('disabled', false);
+                    toastr.success(response.message || 'Salary structure saved');
+                    if (callback) callback();
+                },
+                error: function() {
+                    btn.html(originalText).prop('disabled', false);
+                }
+            });
+        }
+
         function saveStep(step, callback) {
+            if (step === 6) {
+                saveSalaryStep(callback);
+                return;
+            }
+
             const nextBtn = $('#nextBtn');
             const submitBtn = $('#submitBtn');
             const originalText = nextBtn.is(':visible') ? nextBtn.html() : submitBtn.html();
@@ -2395,4 +1826,8 @@
             });
         }
     </script>
+    @if ($salaryForm['enabled'] ?? false)
+        {{-- Step 6: shared salary form behaviour (window.PayrollAssignForm) --}}
+        @include('client.payroll.employee-structures.partials.assign-script', ['structures' => $salaryForm['structures']])
+    @endif
 @endsection

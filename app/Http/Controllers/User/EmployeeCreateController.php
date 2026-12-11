@@ -39,7 +39,6 @@ class EmployeeCreateController extends Controller
     public function create()
     {
         session()->forget('employee_id');
-        $data['payrollStructures'] = PayrollStructure::where('status', 1)->with('components.component')->orderBy('name')->get();
         $data['departments'] = Department::where('status', 1)->get();
         $data['designations'] = Designation::where('status', 1)->get();
         $data['employement_types'] = EmployementType::where('status', 1)->get();
@@ -49,6 +48,7 @@ class EmployeeCreateController extends Controller
         $data['branches'] = AttendanceLocation::where('status', 1)->get();
         $data['companyBranches'] = CompanyBranch::where('status', 1)->get();
         $data['leave_types'] = LeaveType::where('status', 1)->get();
+        $data['salaryForm'] = $this->salaryStepData();
 
         return view('client.user.add-user', $data);
     }
@@ -101,6 +101,7 @@ class EmployeeCreateController extends Controller
                 'success' => true,
                 'message' => 'Step '.$step.' saved successfully',
                 'employee_id' => $employeeId,
+                'user_id' => User::where('employee_id', $employeeId)->value('id'), // step 6 (salary) saves by user id
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             DB::rollBack();
@@ -540,6 +541,7 @@ class EmployeeCreateController extends Controller
                 'payroll' => $payroll,
                 'documents' => $documents,
                 'last_step' => session('last_step', 1),
+                'user_id' => $user->id, // step 6 (salary) saves by user id
             ];
 
             return response()->json([

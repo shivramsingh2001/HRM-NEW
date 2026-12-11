@@ -65,10 +65,10 @@ class EmployeeEditController extends Controller
                     ->where('status', 1)
                     ->get(),
                 'languages' => Language::where('status', 1)->get(),
-                'payrollStructures' => PayrollStructure::where('status', 1)->with('components.component')->orderBy('name')->get(),
                 'countries' => Country::where('status', 1)->get(),
                 'branches' => AttendanceLocation::where('status', 1)->get(),
                 'companyBranches' => CompanyBranch::where('status', 1)->get(),
+                'salaryForm' => $this->salaryStepData(),
             ];
 
             return view('client.user.update-user', $data);

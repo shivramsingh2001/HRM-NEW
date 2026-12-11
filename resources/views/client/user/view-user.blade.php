@@ -843,6 +843,9 @@
             }
         }
     </style>
+    @if ($salaryForm['enabled'] ?? false)
+        @include('client.payroll.employee-structures.partials.assign-styles')
+    @endif
 @endsection
 
 @section('content-area')
@@ -1852,6 +1855,8 @@
         const totalSteps = 7;
         let employeeId = '';
         let editEncryptedId = '';
+        let wizardUserId = null;   // numeric id — step 6 (salary) saves by it
+        let salaryLoadedFor = null;
 
         const editUpdateStepUrlTemplate = "{{ route('employee.update.step', ['id' => '__ID__']) }}";
         const editCompleteUpdateUrlTemplate = "{{ route('employee.complete.update', ['id' => '__ID__']) }}";
@@ -1944,11 +1949,14 @@
             $('#state').html('<option value="">Select State</option>');
             $('#city').html('<option value="">Select City</option>');
             populateDocumentRows([]);
-            resetAllFields();
-            $('#monthlyViewBtn').addClass('active');
-            $('#yearlyViewBtn').removeClass('active');
-            $('#monthlyView').show();
-            $('#yearlyView').hide();
+            // Step 6 (salary): blank shared form, not skipped, nothing loaded yet.
+            wizardUserId = null;
+            salaryLoadedFor = null;
+            $('#wizardSalaryNotice').addClass('d-none').html('');
+            $('#skip_salary_step').prop('checked', false).trigger('change');
+            if (window.PayrollAssignForm && $('#payrollAssignFields').length) {
+                PayrollAssignForm.reset();
+            }
             currentStep = 1;
             showStep(currentStep);
         }
@@ -2035,275 +2043,11 @@
                 }
             });
 
-            // ==================== PAYROLL CALCULATION ====================
-
-            function calculateSalaryBreakdown() {
-                const annualCTC = parseFloat($('#annual_ctc').val()) || 0;
-
-                if (annualCTC <= 0) {
-                    resetAllFields();
-                    return;
-                }
-
-                const selectedOption = $('#payroll_structure_id option:selected');
-                let calc = {};
-                try {
-                    calc = JSON.parse(selectedOption.attr('data-calc') || '{}');
-                } catch (e) {
-                    calc = {};
-                }
-
-                const monthlyCTC = annualCTC / 12;
-
-                const ALLOWANCE_FIELDS = {
-                    hra: 'hra',
-                    conveyance: 'conveyence',
-                    medical_allowance: 'medical',
-                    children_allowance: 'children',
-                    post_allowance: 'post',
-                    leave_travel_allowance: 'lta',
-                    monthly_incentive: 'incentive'
-                };
-
-                let pctSum = 0;
-                let fixedSum = 0;
-                const pctByKey = {};
-                const fixedByKey = {};
-                let hasCustomAllowance = false;
-
-                $.each(ALLOWANCE_FIELDS, function(code, key) {
-                    const entry = calc[code];
-                    if (entry && entry.type === 'percentage' && entry.base === 'basic') {
-                        pctByKey[key] = entry.value;
-                        pctSum += entry.value;
-                        hasCustomAllowance = true;
-                    } else if (entry && entry.type === 'fixed') {
-                        fixedByKey[key] = entry.value;
-                        fixedSum += entry.value;
-                        hasCustomAllowance = true;
-                    }
-                });
-
-                let basic, hra, conveyence, medical, children, post, lta, incentive;
-
-                if (hasCustomAllowance) {
-                    basic = Math.max(0, (monthlyCTC - fixedSum) / (1 + (pctSum / 100)));
-                    hra = fixedByKey.hra !== undefined ? fixedByKey.hra : basic * ((pctByKey.hra || 0) / 100);
-                    conveyence = fixedByKey.conveyence !== undefined ? fixedByKey.conveyence : basic * ((pctByKey
-                        .conveyence || 0) / 100);
-                    medical = fixedByKey.medical !== undefined ? fixedByKey.medical : basic * ((pctByKey.medical ||
-                        0) / 100);
-                    children = fixedByKey.children !== undefined ? fixedByKey.children : basic * ((pctByKey
-                        .children || 0) / 100);
-                    post = fixedByKey.post !== undefined ? fixedByKey.post : basic * ((pctByKey.post || 0) / 100);
-                    lta = fixedByKey.lta !== undefined ? fixedByKey.lta : basic * ((pctByKey.lta || 0) / 100);
-                    incentive = fixedByKey.incentive !== undefined ? fixedByKey.incentive : basic * ((pctByKey
-                        .incentive || 0) / 100);
-                } else {
-                    basic = monthlyCTC * 0.5;
-                    hra = basic * 0.4;
-                    conveyence = 1600;
-                    medical = 1250;
-                    children = 0;
-                    post = 0;
-                    lta = 0;
-                    incentive = 0;
-                }
-
-                const totalAllowances = hra + conveyence + medical + children + post + lta + incentive;
-                const grossSalary = basic + totalAllowances;
-
-                function percentageDeduction(entry, base, defaultPct, defaultCeiling, defaultRule) {
-                    let pct = defaultPct;
-                    let ceilingAmount = defaultCeiling;
-                    let rule = defaultRule;
-
-                    if (entry && entry.type === 'fixed') {
-                        return entry.value;
-                    }
-                    if (entry && entry.type === 'percentage') {
-                        pct = entry.value;
-                        ceilingAmount = entry.ceiling_amount != null ? entry.ceiling_amount : null;
-                        rule = entry.ceiling_rule || null;
-                    }
-                    if (!pct || pct <= 0) {
-                        return 0;
-                    }
-                    if (rule === 'ceiling_exclude' && ceilingAmount && base > ceilingAmount) {
-                        return 0;
-                    }
-                    const effectiveBase = (rule === 'cap_base_before_percentage' && ceilingAmount) ?
-                        Math.min(base, ceilingAmount) : base;
-
-                    return effectiveBase * (pct / 100);
-                }
-
-                const pfDeduction = percentageDeduction(calc.pf_employee, basic, 12, 15000,
-                    'cap_base_before_percentage');
-                const employerPf = percentageDeduction(calc.pf_employer, basic, 12, 15000,
-                    'cap_base_before_percentage');
-                const esiDeduction = percentageDeduction(calc.esi_employee, grossSalary, 1.75, 21000,
-                    'ceiling_exclude');
-                const employerEsi = percentageDeduction(calc.esi_employer, grossSalary, 3.25, 21000,
-                    'ceiling_exclude');
-
-                let professionalTax;
-                if (calc.pt && calc.pt.type === 'fixed') {
-                    professionalTax = calc.pt.value;
-                } else if (calc.pt && calc.pt.type === 'percentage') {
-                    professionalTax = grossSalary * (calc.pt.value / 100);
-                } else {
-                    professionalTax = 200;
-                }
-
-                const totalDeductions = pfDeduction + esiDeduction + professionalTax;
-                const netSalary = grossSalary - totalDeductions;
-                const totalMonthlyCost = grossSalary + employerPf + employerEsi;
-
-                updateDisplayFields({
-                    monthly: {
-                        basic: basic,
-                        hra: hra,
-                        conveyence: conveyence,
-                        medical: medical,
-                        children: children,
-                        post: post,
-                        lta: lta,
-                        incentive: incentive,
-                        totalAllowances: totalAllowances,
-                        gross: grossSalary,
-                        pf: pfDeduction,
-                        esi: esiDeduction,
-                        pt: professionalTax,
-                        totalDeductions: totalDeductions,
-                        net: netSalary,
-                        employerPf: employerPf,
-                        employerEsi: employerEsi,
-                        totalMonthlyCost: totalMonthlyCost
-                    },
-                    yearly: {
-                        basic: basic * 12,
-                        hra: hra * 12,
-                        conveyence: conveyence * 12,
-                        medical: medical * 12,
-                        children: children * 12,
-                        post: post * 12,
-                        lta: lta * 12,
-                        incentive: incentive * 12,
-                        totalAllowances: totalAllowances * 12,
-                        gross: grossSalary * 12,
-                        pf: pfDeduction * 12,
-                        esi: esiDeduction * 12,
-                        pt: professionalTax * 12,
-                        totalDeductions: totalDeductions * 12,
-                        net: netSalary * 12,
-                        employerPf: employerPf * 12,
-                        employerEsi: employerEsi * 12,
-                        totalCTCCost: totalMonthlyCost * 12
-                    }
-                });
-
-                setHiddenFields({
-                    basic: basic,
-                    hra: hra,
-                    conveyence: conveyence,
-                    medical: medical,
-                    children: children,
-                    post: post,
-                    lta: lta,
-                    incentive: incentive,
-                    gross: grossSalary,
-                    pf: pfDeduction,
-                    esi: esiDeduction,
-                    pt: professionalTax,
-                    net: netSalary,
-                    employerPf: employerPf,
-                    employerEsi: employerEsi
-                });
-            }
-            window.calculateSalaryBreakdown = calculateSalaryBreakdown;
-
-            function updateDisplayFields(values) {
-                $('#monthly_basic').text('₹' + formatNumber(values.monthly.basic));
-                $('#monthly_hra').text('₹' + formatNumber(values.monthly.hra));
-                $('#monthly_conveyance').text('₹' + formatNumber(values.monthly.conveyence));
-                $('#monthly_medical').text('₹' + formatNumber(values.monthly.medical));
-                $('#monthly_children').text('₹' + formatNumber(values.monthly.children));
-                $('#monthly_post').text('₹' + formatNumber(values.monthly.post));
-                $('#monthly_lta').text('₹' + formatNumber(values.monthly.lta));
-                $('#monthly_incentive').text('₹' + formatNumber(values.monthly.incentive));
-                $('#monthly_total_allowances').text('₹' + formatNumber(values.monthly.totalAllowances));
-                $('#monthly_gross').text('₹' + formatNumber(values.monthly.gross));
-                $('#monthly_pf').text('₹' + formatNumber(values.monthly.pf));
-                $('#monthly_esi').text('₹' + formatNumber(values.monthly.esi));
-                $('#monthly_pt').text('₹' + formatNumber(values.monthly.pt));
-                $('#monthly_total_deductions').text('₹' + formatNumber(values.monthly.totalDeductions));
-                $('#monthly_net').text('₹' + formatNumber(values.monthly.net));
-                $('#monthly_employer_pf').text('₹' + formatNumber(values.monthly.employerPf));
-                $('#monthly_employer_esi').text('₹' + formatNumber(values.monthly.employerEsi));
-                $('#monthly_total_ctc').text('₹' + formatNumber(values.monthly.totalMonthlyCost));
-
-                $('#yearly_basic').text('₹' + formatNumber(values.yearly.basic));
-                $('#yearly_hra').text('₹' + formatNumber(values.yearly.hra));
-                $('#yearly_conveyance').text('₹' + formatNumber(values.yearly.conveyence));
-                $('#yearly_medical').text('₹' + formatNumber(values.yearly.medical));
-                $('#yearly_children').text('₹' + formatNumber(values.yearly.children));
-                $('#yearly_post').text('₹' + formatNumber(values.yearly.post));
-                $('#yearly_lta').text('₹' + formatNumber(values.yearly.lta));
-                $('#yearly_incentive').text('₹' + formatNumber(values.yearly.incentive));
-                $('#yearly_total_allowances').text('₹' + formatNumber(values.yearly.totalAllowances));
-                $('#yearly_gross').text('₹' + formatNumber(values.yearly.gross));
-                $('#yearly_pf').text('₹' + formatNumber(values.yearly.pf));
-                $('#yearly_esi').text('₹' + formatNumber(values.yearly.esi));
-                $('#yearly_pt').text('₹' + formatNumber(values.yearly.pt));
-                $('#yearly_total_deductions').text('₹' + formatNumber(values.yearly.totalDeductions));
-                $('#yearly_net').text('₹' + formatNumber(values.yearly.net));
-                $('#yearly_employer_pf').text('₹' + formatNumber(values.yearly.employerPf));
-                $('#yearly_employer_esi').text('₹' + formatNumber(values.yearly.employerEsi));
-                $('#yearly_total_ctc').text('₹' + formatNumber(values.yearly.totalCTCCost));
-            }
-
-            function setHiddenFields(values) {
-                $('#basic_salary').val(values.basic.toFixed(2));
-                $('#hra').val(values.hra.toFixed(2));
-                $('#conveyence').val(values.conveyence.toFixed(2));
-                $('#medical_allowance').val(values.medical.toFixed(2));
-                $('#children_allowance').val((values.children || 0).toFixed(2));
-                $('#post_allowance').val((values.post || 0).toFixed(2));
-                $('#leave_travel_allowance').val((values.lta || 0).toFixed(2));
-                $('#monthly_incentive').val((values.incentive || 0).toFixed(2));
-                $('#special_allowance').val('0.00');
-                $('#gross_salary').val(values.gross.toFixed(2));
-                $('#provident_fund').val(values.pf.toFixed(2));
-                $('#esi').val(values.esi.toFixed(2));
-                $('#professional_tax').val(values.pt.toFixed(2));
-                $('#net_salary').val(values.net.toFixed(2));
-                $('#employer_provident_fund').val(values.employerPf.toFixed(2));
-                $('#employer_esi').val(values.employerEsi.toFixed(2));
-                $('#ctc').val((values.gross + values.employerPf + values.employerEsi).toFixed(2));
-                $('input[name="salary"]').val(values.gross.toFixed(2));
-            }
-
-            $('#monthlyViewBtn').on('click', function() {
-                $(this).addClass('active');
-                $('#yearlyViewBtn').removeClass('active');
-                $('#monthlyView').show();
-                $('#yearlyView').hide();
-            });
-
-            $('#yearlyViewBtn').on('click', function() {
-                $(this).addClass('active');
-                $('#monthlyViewBtn').removeClass('active');
-                $('#yearlyView').show();
-                $('#monthlyView').hide();
-            });
-
-            $('#annual_ctc').on('input', function() {
-                calculateSalaryBreakdown();
-            });
-
-            $('#payroll_structure_id').on('change', function() {
-                calculateSalaryBreakdown();
+            // ==================== STEP 6: SALARY STRUCTURE ====================
+            // Same form + endpoint as Payroll → Employee Payroll Structures
+            // (partials/assign-fields + assign-script, payroll-employee-structures.store).
+            $('#skip_salary_step').on('change', function() {
+                $('#wizardSalaryForm').toggle(!this.checked);
             });
 
             // ==================== STEP NAVIGATION ====================
@@ -2315,7 +2059,7 @@
                             currentStep++;
                             showStep(currentStep);
                             if (currentStep === 6) {
-                                setTimeout(calculateSalaryBreakdown, 100);
+                                prepareSalaryStep();
                             }
                         }
                     });
@@ -2324,6 +2068,12 @@
 
             $('#prevBtn').on('click', function() {
                 if (currentStep > 1) {
+                    // Going back from the salary step never saves it.
+                    if (currentStep === 6) {
+                        currentStep--;
+                        showStep(currentStep);
+                        return;
+                    }
                     if (validateStep(currentStep)) {
                         saveStep(currentStep, function() {
                             currentStep--;
@@ -2500,23 +2250,6 @@
                 }
             }
 
-            if (step === 6) {
-                const annualCTC = currentStepElement.find('input[name="annual_ctc"]');
-                if (!annualCTC.val()) {
-                    showError(annualCTC, 'Annual CTC is required');
-                    isValid = false;
-                } else if (parseFloat(annualCTC.val()) < 100000) {
-                    showError(annualCTC, 'Annual CTC must be at least ₹1,00,000');
-                    isValid = false;
-                }
-
-                const effectiveDate = currentStepElement.find('input[name="salary_effective_date"]');
-                if (!effectiveDate.val()) {
-                    showError(effectiveDate, 'Effective date is required');
-                    isValid = false;
-                }
-            }
-
             if (!isValid) {
                 const firstError = $(`#step${step} .is-invalid:first`);
                 if (firstError.length) {
@@ -2538,7 +2271,66 @@
 
         // ==================== AJAX ====================
 
+        // ==================== STEP 6: SALARY STRUCTURE ====================
+
+        // Arriving on step 6: load the employee's current salary into the
+        // shared form, the way Payroll → Employee Payroll Structures does. When
+        // one exists, "Keep the current salary" starts ticked so walking
+        // through Edit never changes it by accident.
+        function prepareSalaryStep() {
+            const $skipLabel = $('label[for="skip_salary_step"]');
+            $skipLabel.text('Skip — set salary later');
+            if (!window.PayrollAssignForm || !$('#payrollAssignFields').length || !wizardUserId || salaryLoadedFor === wizardUserId) {
+                return;
+            }
+            salaryLoadedFor = wizardUserId;
+            PayrollAssignForm.load(wizardUserId, function(d) {
+                if (!d.current) return;
+                $skipLabel.text('Keep the current salary (no change)');
+                $('#wizardSalaryNotice').removeClass('d-none').html(
+                    '<i class="feather-info me-1"></i> Current salary structure effective ' +
+                    d.current.effective_from_display + ' (CTC ₹' + Number(d.current.ctc).toLocaleString('en-IN', {minimumFractionDigits: 2}) + '). ' +
+                    'Untick "Keep the current salary" to revise it: the same date corrects it, a new date adds a new version.'
+                );
+                $('#skip_salary_step').prop('checked', true).trigger('change');
+            });
+        }
+
+        // Saved through payroll-employee-structures.store, exactly like the
+        // Assign / Revise drawer (approval workflow, arrears and revision log
+        // included) — or skipped.
+        function saveSalaryStep(callback) {
+            if (!window.PayrollAssignForm || !$('#payrollAssignFields').length || $('#skip_salary_step').is(':checked')) {
+                if (callback) callback();
+                return;
+            }
+            if (!wizardUserId) {
+                toastr.error('Save the earlier steps first.');
+                return;
+            }
+
+            const btn = $('#nextBtn').is(':visible') ? $('#nextBtn') : $('#submitBtn');
+            const originalText = btn.html();
+            btn.html('<span class="spinner-border spinner-border-sm me-2"></span>Saving...').prop('disabled', true);
+
+            PayrollAssignForm.save(wizardUserId, {
+                success: function(response) {
+                    btn.html(originalText).prop('disabled', false);
+                    toastr.success(response.message || 'Salary structure saved');
+                    if (callback) callback();
+                },
+                error: function() {
+                    btn.html(originalText).prop('disabled', false);
+                }
+            });
+        }
+
         function saveStep(step, callback) {
+            if (step === 6) {
+                saveSalaryStep(callback);
+                return;
+            }
+
             const nextBtn = $('#nextBtn');
             const submitBtn = $('#submitBtn');
             const originalText = nextBtn.is(':visible') ? nextBtn.html() : submitBtn.html();
@@ -2582,6 +2374,9 @@
                         if (wizardMode === 'add' && response.employee_id) {
                             employeeId = response.employee_id;
                             $('#employee_id').val(employeeId);
+                        }
+                        if (response.user_id) {
+                            wizardUserId = response.user_id;
                         }
 
                         toastr.success(response.message || `Step ${step} saved successfully`);
@@ -2779,23 +2574,9 @@
                 $('#employeeForm input[name="branch_name"]').val(data.bank.branch_name);
             }
 
-            if (data.payroll) {
-                $('#employeeForm select[name="payroll_structure_id"]').val(data.payroll.payroll_structure_id);
-                $('#employeeForm input[name="annual_ctc"]').val(data.payroll.ctc);
-                $('#employeeForm input[name="salary_effective_date"]').val(data.payroll.effective_from);
-
-                setTimeout(function() {
-                    if (typeof window.calculateSalaryBreakdown === 'function') {
-                        window.calculateSalaryBreakdown();
-                    }
-                }, 400);
-            } else if (data.job && data.job.salary) {
-                $('#employeeForm input[name="annual_ctc"]').val((parseFloat(data.job.salary) * 12).toFixed(0));
-                setTimeout(function() {
-                    if (typeof window.calculateSalaryBreakdown === 'function') {
-                        window.calculateSalaryBreakdown();
-                    }
-                }, 400);
+            // Step 6 (salary) loads its own data by user id when reached.
+            if (data.user_id) {
+                wizardUserId = data.user_id;
             }
 
             populateDocumentRows(data.documents || []);
@@ -2866,45 +2647,6 @@
             $group.toggleClass('d-none', $(this).val() !== 'other');
         });
 
-        function resetAllFields() {
-            const spanIds = [
-                'monthly_hra', 'monthly_conveyance', 'monthly_medical', 'monthly_children', 'monthly_post',
-                'monthly_lta', 'monthly_incentive', 'monthly_total_allowances', 'monthly_basic',
-                'monthly_gross', 'monthly_pf', 'monthly_esi', 'monthly_pt', 'monthly_total_deductions',
-                'monthly_net', 'monthly_employer_pf', 'monthly_employer_esi', 'monthly_total_ctc',
-                'yearly_hra', 'yearly_conveyance', 'yearly_medical', 'yearly_children', 'yearly_post',
-                'yearly_lta', 'yearly_incentive', 'yearly_total_allowances', 'yearly_basic', 'yearly_gross',
-                'yearly_pf', 'yearly_esi', 'yearly_pt', 'yearly_total_deductions', 'yearly_net',
-                'yearly_employer_pf', 'yearly_employer_esi', 'yearly_total_ctc'
-            ];
-            spanIds.forEach(id => $('#' + id).text('0.00'));
-
-            $('#employeeForm input[type="hidden"][id]').each(function() {
-                const id = $(this).attr('id');
-                if (['current_step', 'form_step', 'employee_id', 'csrf'].indexOf(id) === -1) {
-                    $(this).val('');
-                }
-            });
-        }
-
-        function formatNumber(num) {
-            if (num === 0) return '0.00';
-
-            let numStr = num.toFixed(2);
-            let parts = numStr.split('.');
-            let integerPart = parts[0];
-            let decimalPart = parts[1];
-
-            let lastThree = integerPart.slice(-3);
-            let otherNumbers = integerPart.slice(0, -3);
-
-            if (otherNumbers !== '') {
-                integerPart = otherNumbers.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + lastThree;
-            }
-
-            return integerPart + '.' + decimalPart;
-        }
-
         function submitForm() {
             const label = wizardMode === 'edit' ? 'Save Changes' : 'Submit';
             $('#submitBtn').html('<span class="spinner-border spinner-border-sm me-2"></span>Submitting...')
@@ -2964,4 +2706,8 @@
             });
         }
     </script>
+    @if ($salaryForm['enabled'] ?? false)
+        {{-- Add/Edit drawer step 6: shared salary form behaviour (window.PayrollAssignForm) --}}
+        @include('client.payroll.employee-structures.partials.assign-script', ['structures' => $salaryForm['structures']])
+    @endif
 @endsection

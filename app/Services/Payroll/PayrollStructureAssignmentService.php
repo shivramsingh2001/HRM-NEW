@@ -47,6 +47,28 @@ class PayrollStructureAssignmentService
     ];
 
     /**
+     * What the shared "Assign Dynamic Payroll Structure" form needs
+     * (partial client/payroll/employee-structures/partials/assign-fields):
+     * active structure templates and the active component catalog. Used by
+     * the Employee Payroll Structures page and the employee wizard's salary
+     * step, so both render the exact same form.
+     *
+     * @return array{structures: \Illuminate\Support\Collection, components: \Illuminate\Support\Collection}
+     */
+    public function assignFormData(): array
+    {
+        return [
+            // baseComponents eager-loaded so the "% Of (Earnings)" choices can
+            // pre-check the catalog's configured default.
+            'structures' => \App\Models\PayrollStructure::where('status', true)
+                ->with('components.component.baseComponents', 'components.baseComponents')
+                ->orderBy('name')->get(),
+            'components' => PayrollComponentMaster::active()->with('baseComponents')
+                ->orderBy('priority')->orderBy('display_order')->get(),
+        ];
+    }
+
+    /**
      * Build a [componentMasterId => spec] map from the same flat field names
      * the legacy wizard/profile forms use. Skips zero-value fields and any
      * code not present in this tenant's own catalog (never guesses/creates a

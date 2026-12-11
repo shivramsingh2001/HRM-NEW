@@ -198,6 +198,28 @@ trait EmployeeFormHelpers
      *                                       the one submitted here — otherwise 'initial' (no prior structure) or
      *                                       an in-place update (identical effective date resubmitted) takes over.
      */
+    /**
+     * Data for the wizard's salary step (step 6). It renders the same
+     * "Assign Dynamic Payroll Structure" form as Payroll → Employee Payroll
+     * Structures and saves to the same endpoint (payroll-employee-structures.store),
+     * so it is only offered when that endpoint would accept the user: payroll
+     * feature on + payroll view/edit permission. Otherwise the step only
+     * explains where the salary is set and can be skipped.
+     *
+     * @return array{enabled: bool, structures: \Illuminate\Support\Collection, components: \Illuminate\Support\Collection}
+     */
+    private function salaryStepData(): array
+    {
+        $rbac = app(\App\Services\RbacService::class);
+        $enabled = app(\App\Services\FeatureService::class)->enabledForCurrentTenant('payroll')
+            && $rbac->currentCan('payroll', 'view')
+            && $rbac->currentCan('payroll', 'edit');
+
+        return ['enabled' => $enabled] + ($enabled
+            ? app(PayrollStructureAssignmentService::class)->assignFormData()
+            : ['structures' => collect(), 'components' => collect()]);
+    }
+
     private function assignDynamicStructureFromWizardValues(int $tenantId, User $user, array $validated, string $defaultRevisionType, string $reason): void
     {
         $service = app(PayrollStructureAssignmentService::class);

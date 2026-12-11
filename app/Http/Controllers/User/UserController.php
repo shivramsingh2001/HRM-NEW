@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Log;
 
 class UserController extends Controller
 {
+    use \App\Http\Controllers\Concerns\EmployeeFormHelpers;
+
     /**
      * Display a listing of employees
      */
@@ -207,10 +209,10 @@ class UserController extends Controller
             $branches = AttendanceLocation::where('status', 1)->get();
             $companyBranches = CompanyBranch::where('status', 1)->get();
             $leave_types = LeaveType::where('status', 1)->get();
-            $payrollStructures = PayrollStructure::where('status', 1)->with('components.component')->orderBy('name')->get();
             $countries = Country::where('status', 1)->get();
+            $salaryForm = $this->salaryStepData(); // Add/Edit drawer step 6 = the Assign Dynamic Payroll Structure form
 
-            return view('client.user.view-user', compact('designations', 'users', 'totalEmployees', 'activeEmployees', 'inactiveEmployees', 'fieldEmployees', 'officeEmployees', 'faceRegisteredEmployees', 'hrCount', 'managerCount', 'employeeCount', 'departments', 'allEmployees', 'selectedEmployeeData', 'fieldTrackingEnabled', 'fieldTrackingSeats', 'fieldTrackingSeatsUsed', 'pushDevices', 'reportingHeads', 'employementTypes', 'languages', 'branches', 'companyBranches', 'leave_types', 'payrollStructures', 'countries'));
+            return view('client.user.view-user', compact('designations', 'users', 'totalEmployees', 'activeEmployees', 'inactiveEmployees', 'fieldEmployees', 'officeEmployees', 'faceRegisteredEmployees', 'hrCount', 'managerCount', 'employeeCount', 'departments', 'allEmployees', 'selectedEmployeeData', 'fieldTrackingEnabled', 'fieldTrackingSeats', 'fieldTrackingSeatsUsed', 'pushDevices', 'reportingHeads', 'employementTypes', 'languages', 'branches', 'companyBranches', 'leave_types', 'countries', 'salaryForm'));
         } catch (\Exception $e) {
             Log::error('Error fetching employees: ' . $e->getMessage());
 
