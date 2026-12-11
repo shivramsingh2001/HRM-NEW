@@ -18,4 +18,10 @@ class LeaveTransaction extends Model
     {
         return $this->belongsTo(LeaveType::class, 'leave_type');
     }
+
+    /** The leave request this transaction came from (deductions on approval). */
+    public function leave()
+    {
+        return $this->belongsTo(Leave::class, 'leave_id');
+    }
 }

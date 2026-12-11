@@ -523,7 +523,8 @@
                 <table class="table">
                     <thead>
                         <tr>
-                            <th>Date</th>
+                            <th>Transaction Date</th>
+                            <th>Leave Date</th>
                             <th>Type</th>
                             <th>Leave Type</th>
                             <th>Amount</th>
@@ -539,6 +540,37 @@
                                     <span class="fw-semibold">{{ $transaction->created_at->format('d M Y') }}</span>
                                     <br>
                                     <small class="text-muted">{{ $transaction->created_at->format('h:i A') }}</small>
+                                </td>
+                                <td>
+                                    @php
+                                        // Leave Date: the day(s) of the leave a deduction was taken for.
+                                        $lv = $transaction->transaction_type == 'sub' ? $transaction->leave : null;
+                                        $halfLabels = ['session1' => 'First Half', 'session2' => 'Second Half'];
+                                    @endphp
+                                    @if ($lv && $lv->start_date)
+                                        @php
+                                            $lvStart = \Carbon\Carbon::parse($lv->start_date);
+                                            $lvEnd = $lv->end_date ? \Carbon\Carbon::parse($lv->end_date) : $lvStart;
+                                            $startHalf = $halfLabels[$lv->start_session] ?? null;
+                                            $endHalf = $halfLabels[$lv->end_session] ?? null;
+                                        @endphp
+                                        <span class="fw-semibold">{{ $lvStart->format('d M Y') }}</span>
+                                        @if ($startHalf)
+                                            <small class="text-muted">({{ $startHalf }})</small>
+                                        @endif
+                                        @if (!$lvStart->isSameDay($lvEnd))
+                                            <br><small class="text-muted">to</small>
+                                            <span class="fw-semibold">{{ $lvEnd->format('d M Y') }}</span>
+                                            @if ($endHalf)
+                                                <small class="text-muted">({{ $endHalf }})</small>
+                                            @endif
+                                        @endif
+                                        @if ($lv->leave_id)
+                                            <br><small class="text-muted">{{ $lv->leave_id }}</small>
+                                        @endif
+                                    @else
+                                        <span class="text-muted">—</span>
+                                    @endif
                                 </td>
                                 <td>
                                     @if ($transaction->transaction_type == 'add')
@@ -585,7 +617,7 @@
 
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center py-5">
+                                <td colspan="8" class="text-center py-5">
                                     <div class="empty-state">
                                         <i class="fas fa-inbox"></i>
                                         <h4>No Transactions Found</h4>

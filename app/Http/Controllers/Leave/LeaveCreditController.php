@@ -207,7 +207,7 @@ class LeaveCreditController extends Controller
             ->first();
 
         // Get paginated transactions - THIS IS THE KEY CHANGE
-        $transactions = LeaveTransaction::with('leaveType')
+        $transactions = LeaveTransaction::with(['leaveType', 'leave:id,leave_id,start_date,start_session,end_date,end_session'])
             ->where('user_id', $userId)
             ->where('tenant_id', $tenantId)
             ->orderBy('created_at', 'desc')
@@ -250,7 +250,7 @@ class LeaveCreditController extends Controller
             ->first();
 
         // Get paginated transactions - THIS IS THE KEY CHANGE
-        $transactions = LeaveTransaction::with('leaveType')
+        $transactions = LeaveTransaction::with(['leaveType', 'leave:id,leave_id,start_date,start_session,end_date,end_session'])
             ->where('user_id', $userId)
             ->where('tenant_id', $tenantId)
             ->orderBy('created_at', 'desc')
