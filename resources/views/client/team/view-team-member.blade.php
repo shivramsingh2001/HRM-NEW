@@ -1920,7 +1920,9 @@
 
                 const shiftType = document.getElementById('modalShiftType');
                 const isOvernight = shiftType && shiftType.textContent.includes('Overnight');
-                if (!inOnly && !isOvernight && clockOut <= clockIn) {
+                // "Clock-out is on the next day" ticked: 21:00 → 03:00 is valid on any shift (or none).
+                const nextDay = document.getElementById('clockOutNextDay')?.checked;
+                if (!inOnly && !isOvernight && !nextDay && clockOut <= clockIn) {
                     toastr.error('Clock Out must be after Clock In for a regular shift');
                     return;
                 }
