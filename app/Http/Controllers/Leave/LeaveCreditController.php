@@ -319,7 +319,7 @@ class LeaveCreditController extends Controller
                     continue;
                 }
 
-                foreach ($leaveTypes as $leaveType) {
+                foreach ($leaveTypes->whereIn('id', $user->jobDetails?->assignedLeaveTypeIds() ?? []) as $leaveType) { // assigned types only; none → nothing
                     $credited = $this->creditLeaveForUser(
                         $user,
                         $leaveType,
@@ -532,10 +532,10 @@ class LeaveCreditController extends Controller
         DB::beginTransaction();
 
         try {
-            // Get all active leave types for this tenant
+            // Active leave types ASSIGNED to this employee — none assigned, nothing credited.
             $leaveTypes = LeaveType::where('tenant_id', $user->tenant_id)
                 ->where('status', 1)
-                ->where('credit_value', '>', 0)
+                ->where('credit_value', '>', 0)->whereIn('id', $user->jobDetails?->assignedLeaveTypeIds() ?? [])
                 ->get();
 
             $creditedCount = 0;

@@ -157,18 +157,9 @@ class CreditWeeklyLeaves extends Command
             }
         }
         
-        // If no leave types assigned, get all active leave types for the tenant
-        if (empty($assignedLeaveTypeIds)) {
-            $assignedLeaveTypeIds = LeaveType::where('tenant_id', $tenantId)
-                ->where('status', 1)
-                ->pluck('id')
-                ->toArray();
-            
-            if (!empty($assignedLeaveTypeIds)) {
-                $this->warn("No assigned leave types found for user ID: {$user->id}, using all active leave types");
-            }
-        }
-        
+        // No leave types assigned → no automatic credit (2026-12-14). This used to
+        // fall back to EVERY active leave type of the company, so an employee
+        // nobody had set up got all of them; the caller now skips them.
         return $assignedLeaveTypeIds;
     }
 

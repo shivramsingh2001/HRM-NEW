@@ -20,7 +20,7 @@ class LeaveTransaction extends Model
     }
 
     /** The leave request this transaction came from (deductions on approval). */
-    public function leave()
+    public function leave(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Leave::class, 'leave_id');
     }

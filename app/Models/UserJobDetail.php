@@ -74,4 +74,22 @@ class UserJobDetail extends Model
     {
         return !is_null($this->leaving_date) && $this->leaving_date <= now();
     }
+
+    /**
+     * Leave type ids assigned to the employee (`leave_assigned`: a JSON list, or
+     * {"leave_types": [...]}). Empty when nothing is assigned — such an employee
+     * gets no automatic leave credit (2026-12-14).
+     *
+     * @return int[]
+     */
+    public function assignedLeaveTypeIds(): array
+    {
+        $raw = $this->getAttribute('leave_assigned');
+        $list = is_string($raw) ? json_decode($raw, true) : $raw;
+        if (is_array($list) && isset($list['leave_types'])) {
+            $list = $list['leave_types'];
+        }
+
+        return is_array($list) ? array_values(array_unique(array_map('intval', array_filter($list, 'is_numeric')))) : [];
+    }
 }
