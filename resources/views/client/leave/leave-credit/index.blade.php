@@ -295,12 +295,16 @@
 
 
         /* ==================== EMPTY STATE ==================== */
+        /* Sr No. column + compact remarks (2026-12-14) */
+        .sr-col { width: 56px; text-align: center; color: #64748b; white-space: nowrap; }
+        .remarks-cell { font-size: 11px; display: inline-block; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+
         .empty-state {
-            padding: 48px 24px;
+            padding: 24px 16px;
             text-align: center;
             background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
             border-radius: 16px;
-            margin: 24px;
+            margin: 8px;
         }
 
         .empty-state i {
@@ -681,7 +685,7 @@
         @endif
 
         <!-- All Employees Leave Balance Table with Pagination -->
-        <div class="row mt-4">
+        <div class="row mt-3">
             <div class="col-12">
                 <div class="card">
                     <div class="card-header d-flex justify-content-between align-items-center">
@@ -700,6 +704,7 @@
                             <table class="table">
                                 <thead>
                                     <tr>
+                                        <th class="sr-col">Sr No.</th>
                                         <th>Employee</th>
                                         <th>Joining Date</th>
                                         <th>Current Balance</th>
@@ -717,6 +722,7 @@
                                             $hasBalance = $user->leaveBalance !== null;
                                         @endphp
                                         <tr>
+                                            <td class="sr-col">{{ $allUsers->firstItem() + $loop->index }}</td>
                                             <td>
                                                 <div class="employee-info">
                                                     <div class="employee-avatar">
@@ -738,8 +744,7 @@
                                                 @endif
                                             </td>
                                             <td>
-                                                <span class="badge {{ $balanceClass }}"
-                                                    style="font-size: 12px; padding: 6px 12px;">
+                                                <span class="badge {{ $balanceClass }}">
                                                     <i
                                                         class="feather-{{ $balance > 0 ? 'arrow-up' : 'minus' }} me-1"></i>
                                                     {{ number_format($balance, 2) }} days
@@ -776,7 +781,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="5" class="text-center py-5">
+                                            <td colspan="6" class="text-center py-3">
                                                 <div class="empty-state">
                                                     <i class="feather-users"></i>
                                                     <h4>No Employees Found</h4>
@@ -853,7 +858,7 @@
 
         <!-- Users Without Balance Section (if you want to keep it separate) -->
         @if ($usersWithoutBalance->count() > 0)
-            <div class="row mt-4">
+            <div class="row mt-3">
                 <div class="col-12">
                     <div class="card">
                         <div class="card-header d-flex justify-content-between align-items-center">
@@ -868,6 +873,7 @@
                                 <table class="table">
                                     <thead>
                                         <tr>
+                                            <th class="sr-col">Sr No.</th>
                                             <th>Employee</th>
                                             <th>Email</th>
                                             <th>Joining Date</th>
@@ -878,6 +884,7 @@
                                     <tbody>
                                         @foreach ($usersWithoutBalance as $user)
                                             <tr>
+                                                <td class="sr-col">{{ $loop->iteration }}</td>
                                                 <td>
                                                     <div class="d-flex align-items-center">
                                                         <div class="avatar-sm me-2">
@@ -935,7 +942,7 @@
         @endif
 
         <!-- Recent Credit Transactions -->
-        <div class="row mt-4">
+        <div class="row mt-3">
             <div class="col-12">
                 <div class="card">
                     <div class="card-header d-flex justify-content-between align-items-center">
@@ -957,6 +964,7 @@
                             <table class="table">
                                 <thead>
                                     <tr>
+                                        <th class="sr-col">Sr No.</th>
                                         <th>Date</th>
                                         <th>Employee</th>
                                         <th>Leave Type</th>
@@ -971,26 +979,19 @@
                                 <tbody>
                                     @forelse($recentTransactions as $transaction)
                                         <tr>
-                                            <td>
-                                                <span
-                                                    class="fw-semibold">{{ $transaction->created_at->format('d M Y') }}</span>
-                                                <br>
-                                                <small
-                                                    class="text-muted">{{ $transaction->created_at->format('H:i') }}</small>
+                                            <td class="sr-col">{{ $loop->iteration }}</td>
+                                            <td class="text-nowrap">
+                                                <span class="fw-semibold">{{ $transaction->created_at->format('d M Y') }}</span>
+                                                <small class="text-muted">{{ $transaction->created_at->format('H:i') }}</small>
                                             </td>
                                             <td>
-                                                <div class="d-flex align-items-center">
-                                                    <div class="avatar-md me-2">
-                                                        <span class="avatar-title bg-soft-primary rounded-circle">
-                                                            {{ strtoupper(substr($transaction->user->name ?? 'NA', 0, 2)) }}
-                                                        </span>
+                                                <div class="employee-info">
+                                                    <div class="employee-avatar">
+                                                        {{ strtoupper(substr($transaction->user->name ?? 'NA', 0, 2)) }}
                                                     </div>
-                                                    <div>
-                                                        <strong>{{ $transaction->user->name ?? 'N/A' }}
-                                                            (<small>{{ $transaction->user->employee_id ?? 'N/A' }}</small>)</strong>
-                                                        <br>
-                                                        <small
-                                                            class="text-muted">{{ $transaction->user->email ?? '' }}</small>
+                                                    <div class="employee-details">
+                                                        <div class="employee-name">{{ $transaction->user->name ?? 'N/A' }} <small class="text-muted">({{ $transaction->user->employee_id ?? 'N/A' }})</small></div>
+                                                        <div class="employee-id">{{ $transaction->user->email ?? '' }}</div>
                                                     </div>
                                                 </div>
                                             </td>
@@ -1015,8 +1016,7 @@
                                             <td>{{ number_format($transaction->before_leaves, 2) }}</td>
                                             <td><strong>{{ number_format($transaction->after_leaves, 2) }}</strong></td>
                                             <td>
-                                                <span class="text-muted"
-                                                    style="font-size: 11px;">{{ $transaction->remarks }}</span>
+                                                <span class="text-muted remarks-cell" title="{{ $transaction->remarks }}">{{ $transaction->remarks }}</span>
                                             </td>
                                             <td class="text-center">
                                                 <a href="{{ route('leave-credit.transactions', $transaction->user_id) }}"
@@ -1027,7 +1027,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="9" class="text-center py-5">
+                                            <td colspan="10" class="text-center py-3">
                                                 <div class="empty-state">
                                                     <i class="feather-inbox"></i>
                                                     <h4>No Transactions Found</h4>
