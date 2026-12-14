@@ -152,6 +152,15 @@ Schedule::command('performance:calculate-daily')
 ->runInBackground()
 ->appendOutputTo(storage_path('logs/performance-daily.log'));
 
+// Month-to-date rollup (2026-12-14): the performance pages open on the month of
+// the latest scored day (App\Support\PerformanceMonth), so refresh that month's
+// monthly rows every night after the daily scores — no "score ready" notice.
+Schedule::command('performance:rollup-monthly --force --month=' . \App\Support\PerformanceMonth::default())
+->dailyAt('03:15')
+->withoutOverlapping()
+->runInBackground()
+->appendOutputTo(storage_path('logs/performance-monthly.log'));
+
 Schedule::command('performance:rollup-monthly --notify')
 ->monthlyOn(1, '03:00')
 ->withoutOverlapping()

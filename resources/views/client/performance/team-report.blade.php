@@ -115,7 +115,7 @@
                     class="btn btn-outline-secondary">
                     <i class="feather-chevron-left"></i>
                 </a>
-                <button class="btn btn-light disabled">{{ date('F Y', strtotime($month . '-01')) }}</button>
+                <button class="btn btn-light disabled">{{ date('F Y', strtotime($month . '-01')) }}@if ($scoredUpTo ?? null) <small class="text-muted" title="Month to date — scores are calculated each night for the previous day">(up to {{ \Carbon\Carbon::parse($scoredUpTo)->format('d M') }})</small>@endif</button>
                 @if ($nextMonth)
                     <a href="{{ route('performance.team', array_merge(request()->except('month'), ['month' => $nextMonth])) }}"
                         class="btn btn-outline-secondary">

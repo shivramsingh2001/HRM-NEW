@@ -37,7 +37,7 @@ class ManagerPerformanceReviewController extends Controller
             abort(403, 'You are not authorized to view this page.');
         }
 
-        $month = $request->get('month', now()->subMonth()->format('Y-m'));
+        $month = $request->get('month', \App\Support\PerformanceMonth::default());
         $reportingMonth = $month . '-01';
         $departmentId = $request->get('department_id');
         $statusFilter = $request->get('status');
@@ -149,7 +149,7 @@ class ManagerPerformanceReviewController extends Controller
         ]);
 
         $employee = User::findOrFail($userId);
-        $month = $request->get('month', now()->subMonth()->format('Y-m'));
+        $month = $request->get('month', \App\Support\PerformanceMonth::default());
         $reportingMonth = $month . '-01';
 
         // Authorization
@@ -376,7 +376,7 @@ class ManagerPerformanceReviewController extends Controller
     public function pendingCount()
     {
         $user = Auth::user();
-        $month = now()->subMonth()->format('Y-m');
+        $month = \App\Support\PerformanceMonth::default();
         $reportingMonth = $month . '-01';
 
         $employeeQuery = User::where('status', '1')->whereIn('role', ['employee', 'manager']);
@@ -403,7 +403,7 @@ class ManagerPerformanceReviewController extends Controller
     public function export(Request $request)
     {
         $user = Auth::user();
-        $month = $request->get('month', now()->subMonth()->format('Y-m'));
+        $month = $request->get('month', \App\Support\PerformanceMonth::default());
         $reportingMonth = $month . '-01';
         $departmentId = $request->get('department_id');
 

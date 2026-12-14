@@ -97,7 +97,7 @@ class PerformanceController extends Controller
     public function individualReport($userId, Request $request, PerformanceRollupService $rollup, bool $selfView = false)
     {
         $employee = User::findOrFail($userId);
-        $month = $request->get('month', now()->subMonth()->format('Y-m'));
+        $month = $request->get('month', \App\Support\PerformanceMonth::default());
         $reportingMonth = $month . '-01';
 
         $currentDate = Carbon::parse($month . '-01');
@@ -119,7 +119,7 @@ class PerformanceController extends Controller
             ->where('reporting_month', $reportingMonth)
             ->first();
 
-        if (!$kpiScore) {
+        if (\App\Support\PerformanceMonth::needsRollup($kpiScore, $month)) { // none yet, or a running month not refreshed today
             // Fast on-demand rollup, guarded by a short lock — aggregates
             // already-precomputed daily rows rather than re-deriving from raw
             // attendance/task data, so this stays cheap even under concurrent
@@ -252,7 +252,7 @@ class PerformanceController extends Controller
             'companyRank',
             'departmentRank',
             'selfView'
-        ));
+        ) + ['scoredUpTo' => \App\Support\PerformanceMonth::scoredUpTo($month)]);
     }
 
     /**
@@ -310,7 +310,7 @@ class PerformanceController extends Controller
             abort(403, 'You are not authorized to view team reports.');
         }
 
-        $month = $request->get('month', now()->subMonth()->format('Y-m'));
+        $month = $request->get('month', \App\Support\PerformanceMonth::default());
         $reportingMonth = $month . '-01';
 
         $currentDate = Carbon::parse($month . '-01');
@@ -432,6 +432,6 @@ class PerformanceController extends Controller
             'nextMonth',
             'availableMonths',
             'allEmployees'
-        ));
+        ) + ['scoredUpTo' => \App\Support\PerformanceMonth::scoredUpTo($month)]);
     }
 }
