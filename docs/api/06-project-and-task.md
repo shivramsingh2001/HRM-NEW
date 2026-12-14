@@ -8,6 +8,24 @@ No fixed response envelope — shapes are per-controller, taken from the actual 
 
 ---
 
+## Team tasks — what the app should change (2026-12-14)
+
+Employees can have more than one reporting head (`user_reporting_heads`). The task APIs now treat every head equally. **No URL, request field or existing response key was removed or renamed** — old app builds keep working; the items below make the app show the new behaviour correctly.
+
+| Screen / API | What changed on the server | What the app should do |
+|---|---|---|
+| Manager task list — `GET /api/manager/task/view-assign-by-me` | Lists **all tasks of everyone reporting to me (any head)**, plus tasks I assigned to anyone else. `assigned_by` is now the real assigner (it used to always be my own name). New keys `can_approve`, `is_self_assigned`. | Show Approve / Reject **only when `can_approve` is `true`** (do not compare `assigned_by` with the logged-in name). Show a **"Self assigned"** label when `is_self_assigned` is `true`. Optionally rename the tab to **"Team tasks"**. |
+| Create task — `POST /api/manager/task-assign` with `self_assigned = 1` | The task is saved as the employee's own (no longer under the primary head). Every reporting head is notified. | Nothing required. New push / bell type **`task_self_created`** (`task_id` in data) — open the task detail on tap. |
+| Approve / reject — `POST /api/manager/update-approval` | Manager task: its assigner. Self task: **any** reporting head. **Admin and HR: any task.** Nobody their own (admin excepted). First decision wins. New messages: `"This task was already approved by <name>."` / `"... rejected by <name>."`, and the "can't approve your own request" message. | Show the `message` as-is when `success` is `false`, then refresh the list. |
+| Task detail — `GET /api/task/view-detail/{id}` | Any reporting head can open it. New keys `can_approve`, `is_self_assigned`. | Use `can_approve` for the buttons on this screen too. |
+| My tasks — `GET /api/task/view-assign-to-me` | New key `is_self_assigned`; for a self task `assigned_by` is the employee's own name. | Show "Self assigned" instead of the name when `is_self_assigned` is `true`. |
+| Notifications | Status updates (in progress / hold / completed) on a self task go to **all** heads; when one head decides a self task, the other heads get an info notice (`task_status_update`). | Nothing required. |
+
+Self tasks created **before** 2026-12-14 were stored under the primary head's name — they keep showing that name with `is_self_assigned = false`, and only that head can decide them.
+
+---
+
+
 ## Project
 
 Controller: `app/Http/Controllers/Api/Project/ProjectController.php`
@@ -98,13 +116,13 @@ Controller: `app/Http/Controllers/Api/Task/TaskController.php`
 ---
 
 ### GET /api/manager/task/view-assign-by-me
-**Purpose:** Paginated list of tasks the current user has assigned to others, with filters and per-task member roster.
-**Auth:** JWT + Device-Token. **Permission:** none (despite the `manager/` prefix — any authenticated user who has assigned at least one task can call this; the commented-out role check was removed).
+**Purpose:** Paginated **team task list** (changed 2026-12-14): every task of everyone who reports to the current user through **any** reporting head (`user_reporting_heads`, not only the primary one), whoever assigned it, **plus** every task the current user assigned to someone else. The user's own self-tasks are not listed. Logic: `App\Services\Task\TeamTaskListService` + `TaskVisibilityService::teamTaskQuery()`.
+**Auth:** JWT + Device-Token. **Permission:** none (despite the `manager/` prefix — any authenticated user can call this; someone with no reportees sees only what they assigned).
 
 **Query parameters (filters):**
 | Field | Notes |
 |---|---|
-| `assigned_to` | filter to one assignee, or `all`. |
+| `assigned_to` | only tasks that have this assignee, or `all`. |
 | `project_id` | filter to one project, or `all`. |
 | `date_from` / `date_to` | range on `deadline_date`. |
 | `status` | exact match, or `all`. |
@@ -116,17 +134,23 @@ Controller: `app/Http/Controllers/Api/Task/TaskController.php`
 ```json
 {
   "success": true, "message": "Tasks assigned by you fetched successfully",
-  "data": [{"id": 88, "task_code": "TASK-00088", "title": "Prepare Q3 report", "priority": "high", "status": "pending", "task_date": "2026-09-25", "deadline_date": "2026-10-01", "project_name": "Client Onboarding", "project_code": "PRJ-01", "assigned_to": "Asha Rao", "assigned_by": "Vikram Shah", "task_mode": "individual"}],
+  "data": [{"id": 88, "task_code": "TASK-00088", "title": "Prepare Q3 report", "priority": "high", "status": "completed", "task_date": "2026-09-25", "deadline_date": "2026-10-01", "project_name": "Client Onboarding", "project_code": "PRJ-01", "assigned_to": "Asha Rao", "assigned_by": "Vikram Shah", "task_mode": "individual", "can_approve": true, "is_self_assigned": false}],
   "pagination": {"current_page": 1, "last_page": 1, "per_page": 15, "total": 1, "first_page_url": "...", "last_page_url": "...", "prev_page_url": null, "next_page_url": null}
 }
 ```
 
-**Error responses:** `500 {"success": false, "message": "An error occurred. Please try again later.", }`.
+| Key | Meaning |
+|---|---|
+| `assigned_by` | The real assigner's name — the caller's own name when the caller assigned it; for a **self task** the employee's own name. (Before 2026-12-14 it was always the caller's name.) |
+| `is_self_assigned` | `true` when the employee created the task for themselves — show a "Self assigned" label. Self tasks created before 2026-12-14 were saved under the primary head and show `false` with that head's name. |
+| `can_approve` | `true` only when the task is `completed` **and** the caller may decide it: the assigner for a manager-assigned task, any reporting head for a self task, Admin / HR for any task, never one's own task (admin excepted). Show Approve / Reject only when `true`. |
+
+**Error responses:** `500 {"success": false, "message": "An error occurred. Please try again later."}`.
 
 ---
 
 ### GET /api/task/view-assign-to-me
-**Purpose:** Paginated list of tasks assigned to the current user, sorted by priority then nearest deadline.
+**Purpose:** Paginated list of tasks assigned to the current user, sorted by priority then nearest deadline. `is_self_assigned` (added 2026-12-14) is `true` for an individual task the employee created for themselves — `assigned_by` is then their own name; show a "Self assigned" label.
 **Auth:** JWT + Device-Token. **Permission:** none.
 
 **Query parameters:** `per_page` (default 15).
@@ -135,7 +159,7 @@ Controller: `app/Http/Controllers/Api/Task/TaskController.php`
 ```json
 {
   "success": true, "message": "Tasks assigned to you fetched successfully",
-  "data": [{"id": 88, "task_code": "TASK-00088", "task_mode": "individual", "title": "Prepare Q3 report", "priority": "high", "status": "pending", "task_date": "2026-09-25", "deadline_date": "2026-10-01", "project_name": "Client Onboarding", "project_code": "PRJ-01", "assigned_by": "Vikram Shah", "assigned_to": "Asha Rao"}],
+  "data": [{"id": 88, "task_code": "TASK-00088", "task_mode": "individual", "title": "Prepare Q3 report", "priority": "high", "status": "pending", "task_date": "2026-09-25", "deadline_date": "2026-10-01", "project_name": "Client Onboarding", "project_code": "PRJ-01", "assigned_by": "Vikram Shah", "assigned_to": "Asha Rao", "is_self_assigned": false}],
   "pagination": {"current_page": 1, "last_page": 1, "per_page": 15, "total": 1, "first_page_url": "...", "last_page_url": "...", "prev_page_url": null, "next_page_url": null}
 }
 ```
@@ -175,7 +199,7 @@ Controller: `app/Http/Controllers/Api/Task/TaskController.php`
 
 ### POST /api/manager/update-approval
 **Purpose:** Approve or reject a completed task; rejecting spins up a brand-new task (same details, `parent_task_id` linked) reassigned to the same person.
-**Auth:** JWT + Device-Token. **Permission:** none — checked inline (caller must be the task's assigner, i.e. `task_assigns.assigned_by = caller`).
+**Auth:** JWT + Device-Token. **Permission:** none — checked inline via `TaskVisibilityService::decisionError()` (2026-12-14): a manager-assigned task only by its assigner (`task_assigns.assigned_by = caller`); a **self task** (employee assigned it to themselves) by **any** of the employee's reporting heads; **Admin and HR may decide any task**; never one's own task (admin excepted). The task row is locked (`lockForUpdate`) so when two heads decide at once only the first counts. Use the list's `can_approve` to show the buttons.
 
 **Request body:**
 | Field | Type | Required | Notes |
@@ -190,17 +214,21 @@ Controller: `app/Http/Controllers/Api/Task/TaskController.php`
 | Status | Condition | Body |
 |---|---|---|
 | 200 | Validation failure | `{"success": false, "message": "<first validator error>"}` |
-| 200 | Caller is not the task's assigner | `{"success": false, "message": "Only the person who assigned this task can approve/reject it."}` |
-| 200 | Task not in `completed` status | `{"success": false, "message": "Only completed tasks can be approved or rejected."}` |
+| 200 | Caller may not decide this task | `{"success": false, "message": "Only the person who assigned this task can approve/reject it."}` |
+| 200 | The employee tries to decide their own self task | `{"success": false, "message": "You can't approve your own request. It goes to your reporting head, HR or admin."}` |
+| 200 | Already decided (e.g. another head was first) | `{"success": false, "message": "This task was already approved by <name>."}` (or `rejected`) |
+| 200 | Task in any other non-`completed` status | `{"success": false, "message": "Only completed tasks can be approved or rejected."}` |
 | 500 | Unhandled — leaks exception text | `{"success": false, "message": "An error occurred. Please try again later. <exception message>"}` |
 
-**Special behavior / notes:** On rejection, a full duplicate `Task` row is created (new `task_code`, `parent_task_id` pointing at the original, `rejection_remarks` set to the approver's remarks) and re-assigned to the same employee with a fresh `pending` status — this is how "send back for rework" is modeled, not an in-place reopen.
+**Special behavior / notes:** On rejection, a full duplicate `Task` row is created (new `task_code`, `parent_task_id` pointing at the original, `rejection_remarks` set to the approver's remarks) and re-assigned to the same employee with a fresh `pending` status — this is how "send back for rework" is modeled, not an in-place reopen. A rejected self task comes back as a self task. The decision is stored in `task_approvals.approved_by` (whoever decided). The others who could have decided get an info notification (`TaskNotificationService::notifyTaskDecided`): for a self task the employee's **other** reporting heads ("<head> approved <employee>'s self task …"); for a manager task decided by Admin / HR, that manager ("<admin> approved <employee>'s task …"). The web `POST /tasks/approval-status` follows the same rules (400 instead of 200 on refusal).
 
 ---
 
 ### GET /api/task/view-detail/{taskId}
 **Purpose:** Full task detail — assignment info, members (individual/group), status-update history, and approval record.
-**Auth:** JWT + Device-Token. **Permission:** caller must be assigned-to or assigned-by on the task, or hold an "elevated" role per `TaskPermissionService::isElevated()`.
+**Auth:** JWT + Device-Token. **Permission:** `TaskPermissionService::canAccessTask()` — caller is an assignee, an assigner, **any reporting head of an assignee** (added 2026-12-14, so an employee's second head can open the task), or an elevated role (admin / HR). Otherwise `200 {"success": false, "message": "You do not have access to this task."}`.
+
+**Added keys (2026-12-14):** `is_self_assigned` (bool — the employee created it for themselves; same as `self_assigned == 1`) and `can_approve` (bool — the task is `completed` and the caller may decide it: the assigner of a manager task, any reporting head of a self task, Admin / HR for any task, never one's own — admin excepted). Show Approve / Reject only when `can_approve` is `true`.
 
 **Success response — `200`:** A large object: core task fields (`id`, `task_code`, `title`, `description`, `priority`, `status`, `task_date`, `deadline_date`, `file`/`voice_file` as full asset URLs, `is_overdue`), `assigned_by`, `assigned_to` (string name, or `"Self Assigned"`, or `null` for group tasks), `project` (name/code/description or `null`), `approval` (legacy shape) and `approval_details` (fuller shape) if an approval exists, `updates[]` (full audit trail), plus group-task fields (`task_mode`, `self_assigned`, `group_completion_rule`, `completion_threshold`, `group_lead_id`, `original_deadline_date`, `extension_count`), `assigned_by_details`, `assigned_to_details` (individual tasks only), `members[]` (full roster with `individual_status`/`individual_remarks`/`started_at`/`completed_at` per member), `member_count`, `group_lead_details`.
 

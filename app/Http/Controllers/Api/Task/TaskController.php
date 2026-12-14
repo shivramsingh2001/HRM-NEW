@@ -7,7 +7,6 @@ use App\Models\Task;
 use App\Models\TaskAssign;
 use App\Models\TaskUpdate;
 use App\Models\TaskApproval;
-use App\Models\UserJobDetail;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\TaskNotificationService;
@@ -102,183 +101,13 @@ class TaskController extends Controller
     public function tasksAssignedByMe(Request $request)
     {
         try {
-            $authUser = Auth::user();
-
-            // if (!in_array($authUser->role, ['manager', 'admin', 'hr'])) {
-            //     return response()->json([
-            //         'success' => false,
-            //         'message' => 'Unauthorized access. Only managers or admins can view assigned tasks.'
-            //     ], 200);
-            // }
-
-            $query = Task::with(['project', 'assignments.assignedTo'])
-                ->whereHas('assignments', function ($q) use ($authUser, $request) {
-                    $q->where('assigned_by', $authUser->id);
-
-                    // ADDED: Filter by assigned_to
-                    if ($request->filled('assigned_to') && $request->assigned_to != 'all') {
-                        $q->where('assigned_to', $request->assigned_to);
-                    }
-                });
-
-            // ADDED: Filter by project_id
-            if ($request->filled('project_id') && $request->project_id != 'all') {
-                $query->where('project_id', $request->project_id);
-            }
-
-            // ADDED: Filter by date range
-            if ($request->filled('date_from')) {
-                $query->whereDate('deadline_date', '>=', $request->date_from);
-            }
-            if ($request->filled('date_to')) {
-                $query->whereDate('deadline_date', '<=', $request->date_to);
-            }
-
-            // Apply filters
-            if ($request->has('status') && $request->status != 'all') {
-                $query->where('status', $request->status);
-            }
-
-            if ($request->has('priority') && $request->priority != 'all') {
-                $query->where('priority', $request->priority);
-            }
-
-            // ADDED: Sorting options
-            $sortBy = $request->get('sort_by', 'priority_desc');
-            switch ($sortBy) {
-                case 'priority_asc':
-                    $query->orderByRaw("FIELD(priority, 'low', 'medium', 'high', 'critical')");
-                    break;
-                case 'deadline_asc':
-                    $query->orderBy('deadline_date', 'asc');
-                    break;
-                case 'deadline_desc':
-                    $query->orderBy('deadline_date', 'desc');
-                    break;
-                case 'created_desc':
-                    $query->orderBy('task_date', 'desc');
-                    break;
-                case 'created_asc':
-                    $query->orderBy('task_date', 'asc');
-                    break;
-                default:
-                    $query->orderByRaw("FIELD(priority, 'critical', 'high', 'medium', 'low')");
-            }
-
-            $tasks = $query->paginate($request->get('per_page', 15));
-
-            // ADDED: Get all members for tasks (instead of just first assignee)
-            $allMembers = DB::table('task_assigns')
-                ->leftJoin('users', 'task_assigns.assigned_to', '=', 'users.id')
-                ->leftJoin('user_basic_details', 'users.id', '=', 'user_basic_details.user_id')
-                ->whereIn('task_assigns.task_id', $tasks->pluck('id'))
-                ->select(
-                    'task_assigns.task_id',
-                    'task_assigns.assigned_by',
-                    'task_assigns.assigned_to',
-                    'task_assigns.member_role',
-                    'task_assigns.individual_status',
-                    'users.id as user_id',
-                    'users.name',
-                    'users.email',
-                    'users.employee_id',
-                    'user_basic_details.profile_image'
-                )
-                ->get()
-                ->groupBy('task_id');
-
-            // ADDED: Stats calculation
-            $statsQuery = Task::whereHas('assignments', function ($q) use ($authUser) {
-                $q->where('assigned_by', $authUser->id);
-            });
-
-            if ($request->filled('project_id') && $request->project_id != 'all') {
-                $statsQuery->where('project_id', $request->project_id);
-            }
-            if ($request->filled('date_from')) {
-                $statsQuery->whereDate('deadline_date', '>=', $request->date_from);
-            }
-            if ($request->filled('date_to')) {
-                $statsQuery->whereDate('deadline_date', '<=', $request->date_to);
-            }
-
-            // $totalTasks = (clone $statsQuery)->count();
-            // $pendingTasks = (clone $statsQuery)->where('status', 'pending')->count();
-            // $inProgressTasks = (clone $statsQuery)->where('status', 'in_progress')->count();
-            // $completedTasks = (clone $statsQuery)->where('status', 'completed')->count();
-            // $approvedTasks = (clone $statsQuery)->where('status', 'approved')->count();
-            // $rejectTasks = (clone $statsQuery)->where('status', 'rejected')->count();
-            // $cancelledTasks = (clone $statsQuery)->where('status', 'cancelled')->count();
-
-            $formattedTasks = $tasks->map(function ($task) use ($authUser, $allMembers) {
-                $assignee = $task->assignments->first()?->assignedTo;
-                $taskMembers = $allMembers->get($task->id, collect());
-                $firstMember = $taskMembers->first();
-
-                // Format members data (ADDED)
-                $membersData = $taskMembers->map(function ($member) {
-                    return [
-                        'user_id' => $member->user_id,
-                        'name' => $member->name,
-                        'email' => $member->email,
-                        'employee_id' => $member->employee_id,
-                        'profile_image' => $member->profile_image,
-                        'member_role' => $member->member_role,
-                        'individual_status' => $member->individual_status,
-                        'assigned_by' => $member->assigned_by,
-                    ];
-                });
-
-                return [
-                    // OLD KEYS (kept exactly as is)
-                    'id' => $task->id,
-                    'task_code' => $task->task_code,
-                    'title' => $task->title,
-                    'priority' => $task->priority,
-                    'status' => $task->status,
-                    'task_date' => $task->task_date,
-                    'deadline_date' => $task->deadline_date,
-                    'project_name' => $task->project->name ?? null,
-                    'project_code' => $task->project->project_code ?? null,
-                    'assigned_to' => $assignee->name ?? null,
-                    'assigned_by' => $authUser->name ?? "NA",
-
-                    // NEW KEYS ADDED (without removing any old keys)
-                    // 'description' => $task->description,
-                    // 'created_at' => $task->created_at,
-                    // 'file' => $task->file,
-                    // 'voice_file' => $task->voice_file,
-                    'task_mode' => $task->task_mode,
-                    // 'group_completion_rule' => $task->group_completion_rule,
-                    // 'group_lead_id' => $task->group_lead_id,
-                    // 'project_id' => $task->project_id,
-                    // 'days_remaining' => $task->deadline_date ? now()->diffInDays($task->deadline_date, false) : null,
-                    // 'member_count' => $taskMembers->count(),
-                    // 'members' => $membersData,
-                    // 'assigned_to_name' => $firstMember->name ?? null,
-                    // 'assigned_to_email' => $firstMember->email ?? null,
-                    // 'assigned_to_employee_id' => $firstMember->employee_id ?? null,
-                    // 'assigned_to_id' => $firstMember->user_id ?? null,
-                    // 'assigned_to_image' => $firstMember->profile_image ?? null,
-                    // 'assigned_by_name' => $authUser->name ?? null,
-                    // 'assigned_by_id' => $authUser->id ?? null,
-                ];
-            });
+            // Team tasks (2026-12-14): every reportee's task (any reporting head) + what I assigned.
+            [$formattedTasks, $tasks] = app(\App\Services\Task\TeamTaskListService::class)->list(Auth::user(), $request->query());
 
             return response()->json([
                 'success' => true,
                 'message' => 'Tasks assigned by you fetched successfully',
                 'data' => $formattedTasks,
-                // ADDED: Stats in response
-                // 'stats' => [
-                //     'total' => $totalTasks,
-                //     'pending' => $pendingTasks,
-                //     'in_progress' => $inProgressTasks,
-                //     'completed' => $completedTasks,
-                //     'approved' => $approvedTasks,
-                //     'rejected' => $rejectTasks,
-                //     'cancelled' => $cancelledTasks,
-                // ],
                 'pagination' => [
                     'current_page' => $tasks->currentPage(),
                     'last_page' => $tasks->lastPage(),
@@ -291,7 +120,7 @@ class TaskController extends Controller
                 ]
             ], 200);
         } catch (Exception $e) {
-            Log::error('tasksAssignedByMe API error: ' . $e->getMessage());
+            report($e);
 
             return response()->json([
                 'success' => false,
@@ -299,6 +128,7 @@ class TaskController extends Controller
             ], 500);
         }
     }
+
     public function tasksAssignedToMe(Request $request)
     {
         try {
@@ -328,6 +158,7 @@ class TaskController extends Controller
                     'project_code' => $task->project->project_code ?? null,
                     'assigned_by' => $assigner->name ?? null,
                     'assigned_to' => $authUser->name ?? "NA",
+                    'is_self_assigned' => $task->task_mode !== 'group' && (int) ($assigner->id ?? 0) === (int) $authUser->id,
                 ];
             });
 
@@ -420,14 +251,7 @@ class TaskController extends Controller
 
             $isGroup = $request->self_assigned == 2;
             $isSelf = $request->self_assigned == 1;
-            $assignedBy = $authUser->id;
-
-            if ($isSelf) {
-                $job = UserJobDetail::where('user_id', $authUser->id)->first();
-                if ($job && $job->reporting_head) {
-                    $assignedBy = $job->reporting_head;
-                }
-            }
+            $assignedBy = $authUser->id; // a self task is the employee's own; every reporting head is told (below)
 
             // Create task
             $task = Task::create([
@@ -483,6 +307,9 @@ class TaskController extends Controller
                 } catch (Exception $e) {
                     Log::error('Group notify failed for user ' . $uid . ': ' . $e->getMessage());
                 }
+            }
+            if ($isSelf && $this->notificationService) {
+                $this->notificationService->notifySelfTaskCreated($task, $authUser);
             }
             $message = $isGroup
                 ? 'Group task created and assigned to ' . count($memberIds) . ' members.'
@@ -712,27 +539,17 @@ class TaskController extends Controller
             DB::beginTransaction();
 
             $taskId = $request->id;
-            $task = Task::findOrFail($taskId);
+            $task = Task::lockForUpdate()->findOrFail($taskId); // two heads at once: the second waits, then sees the decision
+            $visibility = app(\App\Services\Task\TaskVisibilityService::class);
 
-            // Check if user is the assigner
-            $assign = TaskAssign::where('task_id', $taskId)
-                ->where('assigned_by', $authUser->id)
-                ->first();
+            // Assigner decides a manager task; any reporting head a self task; never your own.
+            if ($error = $visibility->decisionError($authUser, $task)) {
+                DB::rollBack();
 
-            if (!$assign) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Only the person who assigned this task can approve/reject it.'
-                ], 200);
+                return response()->json(['success' => false, 'message' => $error], 200);
             }
-
-            // Check if task is completed
-            if ($task->status != 'completed') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Only completed tasks can be approved or rejected.'
-                ], 200);
-            }
+            $assign = TaskAssign::where('task_id', $taskId)->where('assigned_by', $authUser->id)->first()
+                ?? TaskAssign::where('task_id', $taskId)->first();
 
             $oldStatus = $task->status;
 
@@ -802,7 +619,9 @@ class TaskController extends Controller
                     Log::error('Failed to send task approval notification: ' . $e->getMessage());
                 }
             }
-
+            if ($this->notificationService) { // the other heads (self task) or the assigner (Admin / HR decided)
+                $this->notificationService->notifyTaskDecided($task, $authUser, TaskAssign::where('task_id', $taskId)->get(), $request->status, $request->remarks);
+            }
 
             $message = $request->status === 'approved'
                 ? 'Task approved successfully'
@@ -828,15 +647,8 @@ class TaskController extends Controller
         try {
             $authUser = Auth::user();
 
-            // Check if user has access to this task (including admin/hr)
-            $hasAccess = TaskAssign::where('task_id', $taskId)
-                ->where(function ($query) use ($authUser) {
-                    $query->where('assigned_to', $authUser->id)
-                        ->orWhere('assigned_by', $authUser->id);
-                })
-                ->exists();
-
-            if (!$hasAccess && !app(TaskPermissionService::class)->isElevated($authUser)) {
+            // Assignee, assigner, any reporting head of an assignee (2026-12-14), or admin / HR.
+            if (!app(TaskPermissionService::class)->canAccessTask($authUser, (int) $taskId)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'You do not have access to this task.'
@@ -987,6 +799,8 @@ class TaskController extends Controller
                 // ========== NEW FIELDS ADDED ==========
                 'task_mode' => $task->task_mode,
                 'self_assigned' => $selfAssignedValue,
+                'is_self_assigned' => $selfAssignedValue === 1,
+                'can_approve' => app(\App\Services\Task\TaskVisibilityService::class)->canApprove($authUser, $task),
                 'group_completion_rule' => $task->group_completion_rule,
                 'completion_threshold' => $task->completion_threshold,
                 'group_lead_id' => $task->group_lead_id,

@@ -43,7 +43,8 @@ class TaskPermissionService
 
     /**
      * Whether the user may view/comment/attach on a specific task: elevated
-     * roles, or a member of the task (assignee or assigner).
+     * roles, a member of the task (assignee or assigner), or — since
+     * 2026-12-14 — any reporting head of an assignee (Task\TaskVisibilityService).
      */
     public function canAccessTask(User $user, int $taskId): bool
     {
@@ -51,10 +52,7 @@ class TaskPermissionService
             return true;
         }
 
-        return TaskAssign::where('task_id', $taskId)
-            ->where(function ($q) use ($user) {
-                $q->where('assigned_to', $user->id)->orWhere('assigned_by', $user->id);
-            })->exists();
+        return app(\App\Services\Task\TaskVisibilityService::class)->canView($user, $taskId);
     }
 
     /** Whether the user is the one who assigned this task (the only one who may edit/delete it). */

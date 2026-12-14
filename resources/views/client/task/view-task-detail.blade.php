@@ -606,7 +606,7 @@
     @php
         $closed = in_array($task->status, ['completed', 'approved', 'rejected', 'cancelled'], true);
         $canUpdate = $myAssignment && in_array($myAssignment->individual_status, ['pending', 'in_progress', 'blocked']) && !in_array($task->status, ['approved', 'rejected', 'cancelled']);
-        $canReview = $task->status === 'completed' && Auth::id() == $task->assigned_by_id && $approvals->isEmpty();
+        $canReview = ($canApprove ?? false) && $approvals->isEmpty();
         $avatar = fn ($img) => $img ? (file_url($img, 'profile_photo') ?: asset('assets/images/avatar/1.png')) : asset('assets/images/avatar/1.png');
         $initials = fn ($name) => collect(preg_split('/\s+/', trim((string) $name)))->filter()->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('') ?: 'NA';
         $label = fn ($s) => ucfirst(str_replace('_', ' ', (string) $s));

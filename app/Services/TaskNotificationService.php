@@ -58,6 +58,76 @@ class TaskNotificationService
     }
 
     /**
+     * An employee created a task for themselves: tell every reporting head
+     * (user_reporting_heads, not only the primary one) — any of them may
+     * approve it once completed. Returns how many heads were notified.
+     */
+    public function notifySelfTaskCreated(Task $task, User $employee): int
+    {
+        $headIds = app(\App\Services\Task\TaskVisibilityService::class)->reportingHeadIds((int) $employee->id);
+        $sent = 0;
+
+        foreach (User::whereIn('id', $headIds)->get() as $head) {
+            try {
+                $this->sendNotification($head, '📋 New Self Task', $employee->name . ' added a self task: ' . $task->title, [
+                    'task_id' => $task->id,
+                    'task_code' => $task->task_code,
+                    'title' => $task->title,
+                    'priority' => $task->priority,
+                    'deadline' => $task->deadline_date,
+                    'assigned_by' => $employee->name,
+                    'type' => 'task_self_created',
+                ]);
+                $head->notify(new \App\Notifications\TaskSelfCreatedNotification($task, $employee));
+                $sent++;
+            } catch (\Exception $e) {
+                Log::error('Failed to send self task notification', ['error' => $e->getMessage(), 'task_id' => $task->id, 'head_id' => $head->id]);
+            }
+        }
+
+        return $sent;
+    }
+
+    /**
+     * Someone decided a task: tell the others who could have decided it, info
+     * only, so nobody tries again — for a self task every reporting head of the
+     * employee; for a manager task its assigner(s) (when Admin / HR decided it
+     * for them). Never the decider; the assignees get the usual approved /
+     * rejected notification from the caller.
+     *
+     * @param  \Illuminate\Support\Collection<int, \App\Models\TaskAssign>  $assigns  the task's assignment rows
+     */
+    public function notifyTaskDecided(Task $task, User $decider, $assigns, string $newStatus, ?string $remarks = null): int
+    {
+        $visibility = app(\App\Services\Task\TaskVisibilityService::class);
+        $isSelf = $visibility->isSelfAssignedRows($assigns);
+        $employeeId = (int) ($assigns->first()->assigned_to ?? 0);
+        $ids = $isSelf ? $visibility->reportingHeadIds($employeeId) : $assigns->pluck('assigned_by')->map(fn ($id) => (int) $id)->all();
+        $ids = array_diff(array_unique($ids), [(int) $decider->id], $assigns->pluck('assigned_to')->map(fn ($id) => (int) $id)->all());
+        $employeeName = User::whereKey($employeeId)->value('name') ?? 'the employee';
+        $kind = $isSelf ? 'self task' : 'task';
+        $title = ($newStatus === 'approved' ? '✅ ' : '❌ ') . ucfirst($kind) . ' ' . ucfirst($newStatus);
+        $body = "{$decider->name} {$newStatus} {$employeeName}'s {$kind} \"{$task->title}\".";
+        $sent = 0;
+
+        foreach (User::whereIn('id', $ids)->get() as $user) {
+            try {
+                $this->sendNotification($user, $title, $body, [
+                    'task_id' => $task->id, 'task_code' => $task->task_code, 'title' => $task->title,
+                    'old_status' => 'completed', 'new_status' => $newStatus, 'remarks' => $remarks,
+                    'action_by' => $decider->name, 'type' => 'task_status_update',
+                ]);
+                $user->notify(new TaskStatusUpdateNotification($task, $decider, 'completed', $newStatus, $remarks, $title, $body));
+                $sent++;
+            } catch (\Exception $e) {
+                Log::error('Failed to send task decision notice', ['error' => $e->getMessage(), 'task_id' => $task->id, 'user_id' => $user->id]);
+            }
+        }
+
+        return $sent;
+    }
+
+    /**
      * Send notification when task status is updated (by assignee OR assigner).
      *
      * The wording always follows $newStatus — "approved"/"rejected" only ever
@@ -169,6 +239,11 @@ class TaskNotificationService
         } else {
             $own = $assigns->where('assigned_to', $actionBy->id);
             $ids = ($own->isNotEmpty() ? $own : $assigns)->pluck('assigned_by');
+            // A self task (assigned_by = assigned_to) reports to every reporting head instead.
+            $selfOwner = $assigns->first(fn ($a) => (int) $a->assigned_by === (int) $a->assigned_to);
+            if ($selfOwner && $assigns->count() === 1) {
+                $ids = collect(app(\App\Services\Task\TaskVisibilityService::class)->reportingHeadIds((int) $selfOwner->assigned_to));
+            }
         }
 
         return User::whereIn('id', $ids->filter()->unique()->all())->get();

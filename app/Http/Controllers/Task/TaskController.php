@@ -20,7 +20,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\TaskAssignedMail;
-use App\Models\UserJobDetail;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\FacadesLog;
@@ -72,7 +71,8 @@ class TaskController extends Controller
                         ->whereColumn('task_assigns.task_id', 'tasks.id');
 
                     if ($authUser->role == 'manager') {
-                        $q->where('task_assigns.assigned_by', $authUser->id);
+                        // Team tasks (2026-12-14): every reportee's task (any reporting head) + what I assigned.
+                        app(\App\Services\Task\TaskVisibilityService::class)->constrainTeamAssigns($q, (int) $authUser->id);
                     }
                     if ($request->filled('assigned_to') && $request->assigned_to != 'all') {
                         $q->where('task_assigns.assigned_to', $request->assigned_to);
@@ -131,37 +131,8 @@ class TaskController extends Controller
 
             $tasks = $query->paginate(config('app.per_page'))->appends($request->query());
 
-            // Attach members to each task in ONE query
-            $members = DB::table('task_assigns')
-                ->leftJoin('users', 'task_assigns.assigned_to', '=', 'users.id')
-                ->leftJoin('user_basic_details', 'users.id', '=', 'user_basic_details.user_id')
-                ->whereIn('task_assigns.task_id', $tasks->pluck('id'))
-                ->select(
-                    'task_assigns.task_id',
-                    'task_assigns.assigned_by',
-                    'task_assigns.assigned_to',
-                    'task_assigns.member_role',
-                    'task_assigns.individual_status',
-                    'users.id as user_id',
-                    'users.name',
-                    'users.email',
-                    'users.employee_id',
-                    'user_basic_details.profile_image'
-                )
-                ->get()
-                ->groupBy('task_id');
-
-            foreach ($tasks as $t) {
-                $t->members      = $members->get($t->id, collect());
-                $t->member_count = $t->members->count();
-                // For individual tasks: convenience fields the blade already expects
-                $first = $t->members->first();
-                $t->assigned_to_name        = $first->name ?? null;
-                $t->assigned_to_email       = $first->email ?? null;
-                $t->assigned_to_employee_id = $first->employee_id ?? null;
-                $t->assigned_to_id          = $first->user_id ?? null;
-                $t->assigned_to_image       = $first->profile_image ?? null;
-            }
+            // Members + approve / edit flags for each row, in one query (Task\TeamTaskListService).
+            app(\App\Services\Task\TeamTaskListService::class)->attachWebMembers($tasks, $authUser);
 
             // Dropdowns (same as before)
             $usersQuery = User::join('user_basic_details', 'users.id', '=', 'user_basic_details.user_id')
@@ -447,14 +418,7 @@ class TaskController extends Controller
             // Decide task_mode + who is assigner
             $isGroup    = $request->self_assigned == 2;
             $isSelf     = $request->self_assigned == 1;
-            $assignedBy = $authUser->id;
-
-            if ($isSelf) {
-                $job = UserJobDetail::where('user_id', $authUser->id)->first();
-                if ($job && $job->reporting_head) {
-                    $assignedBy = $job->reporting_head;
-                }
-            }
+            $assignedBy = $authUser->id; // a self task is the employee's own; every reporting head is told (below)
 
             // Create the parent task
             $task = Task::create([
@@ -517,6 +481,9 @@ class TaskController extends Controller
                 } catch (Exception $e) {
                     Log::error('Group notify/email failed for user ' . $uid . ': ' . $e->getMessage());
                 }
+            }
+            if ($isSelf && $this->notificationService) {
+                $this->notificationService->notifySelfTaskCreated($task, $authUser);
             }
 
             // Creator confirmation — sent once per task, not once per member
@@ -1141,31 +1108,27 @@ class TaskController extends Controller
 
         try {
             $authUser = Auth::user();
-            $task = Task::find($request->task_id);
+            DB::beginTransaction();
+            // Locked: when two heads decide a self task at once, the second sees the first decision.
+            $task = Task::lockForUpdate()->find($request->task_id);
 
             if (!$task) {
+                DB::rollBack();
+
                 return response()->json([
                     'success' => false,
                     'message' => 'Task not found.'
                 ], 400);
             }
 
-            // Any assigner row authorizes the action; the approval itself is
-            // recorded against every assignee below, not just this one row.
-            $isAssigner = $this->permissions->isTaskAssigner($authUser, $request->task_id);
+            // Any assigner row authorizes a manager task (recorded against every
+            // assignee below); a self task may be decided by any reporting head.
+            $visibility = app(\App\Services\Task\TaskVisibilityService::class);
+            $error = $visibility->decisionError($authUser, $task, 'Cannot update a ' . $request->status . ' task. Please contact admin if needed.');
+            if ($error) {
+                DB::rollBack();
 
-            if (!$isAssigner) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Only the person who assigned this task can approve/reject it.'
-                ], 400);
-            }
-
-            if ($task->status != 'completed') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Cannot update a ' . $request->status . ' task. Please contact admin if needed.'
-                ], 400);
+                return response()->json(['success' => false, 'message' => $error], 400);
             }
 
             // Full membership of the task — for a group task this is every
@@ -1180,7 +1143,6 @@ class TaskController extends Controller
             }
 
             $oldStatus = $task->status;
-            DB::beginTransaction();
 
             // One approval record per member who actually completed their
             // part, so a group task's approval history reflects who did the
@@ -1264,12 +1226,13 @@ class TaskController extends Controller
                     Log::error('Failed to send task notification: ' . $e->getMessage());
                 }
             }
+            if ($this->notificationService) { // the other heads (self task) or the assigner (Admin / HR decided)
+                $this->notificationService->notifyTaskDecided($task, $authUser, $allAssigns, $request->status, $request->remarks);
+            }
 
             $message = $request->status == 'approved'
                 ? 'Task approved successfully'
                 : 'Task rejected and new task created successfully. The employee has been reassigned the task.';
-
-
 
             return response()->json([
                 'success' => true,
@@ -1441,7 +1404,10 @@ class TaskController extends Controller
                 'comments',
                 'attachments',
                 'myAssignment'
-            ));
+            ) + [
+                // Assigner of a manager task, or any reporting head of a self task (2026-12-14).
+                'canApprove' => app(\App\Services\Task\TaskVisibilityService::class)->canApprove($authUser, Task::findOrFail($id)),
+            ]);
         } catch (Exception $e) {
             Log::error('Task detail error: ' . $e->getMessage());
             return redirect()->back()

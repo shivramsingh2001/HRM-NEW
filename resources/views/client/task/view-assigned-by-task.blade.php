@@ -996,6 +996,9 @@
                                                         <div class="employee-details">
                                                             <div class="employee-name">
                                                                 {{ $task->assigned_to_name }}
+                                                                @if ($task->is_self_assigned)
+                                                                    <span class="badge bg-light text-primary border ms-1">Self assigned</span>
+                                                                @endif
                                                                 <small
                                                                     class="text-muted">({{ $task->assigned_to_employee_id ?? 'N/A' }})</small>
                                                             </div>
@@ -1065,8 +1068,8 @@
                                             </td>
                                             <td class="text-center">
                                                 <div class="d-flex justify-content-center gap-2">
-                                                    @if (in_array($task->status, ['completed']))
-                                                        <button type="button" class="action-btn" title="Update Status"
+                                                    @if ($task->can_approve)
+                                                        <button type="button" class="action-btn" title="Approve / Reject"
                                                             onclick="event.stopPropagation(); showStatusUpdateModal({{ $task->id }})">
                                                             <i class="feather-edit"></i>
                                                         </button>
@@ -1075,13 +1078,13 @@
                                                         class="action-btn" title="View Details">
                                                         <i class="feather-eye"></i>
                                                     </a>
-                                                    @if (in_array($task->status, ['pending', 'in_progress', 'hold']))
+                                                    @if ($task->assigned_by_me && in_array($task->status, ['pending', 'in_progress', 'hold']))
                                                         <button type="button" class="action-btn" title="Edit Task"
                                                             onclick="event.stopPropagation(); openEditTaskDrawer({{ $task->id }})">
                                                             <i class="feather-edit-2"></i>
                                                         </button>
                                                     @endif
-                                                    @if (in_array($task->status, ['pending', 'in_progress']))
+                                                    @if ($task->assigned_by_me && in_array($task->status, ['pending', 'in_progress']))
                                                         <a href="#" class="action-btn delete" title="Delete"
                                                             onclick="event.stopPropagation(); confirmDelete({{ $task->id }})">
                                                             <i class="feather-trash-2"></i>
@@ -1141,7 +1144,7 @@
                             @endif
                         @endfeature
                     </select>
-                    <small class="form-hint">Self-assigned tasks go to your reporting head for approval.</small>
+                    <small class="form-hint">Self-assigned tasks go to your reporting heads — any one of them can approve.</small>
                     <small class="error-text self_assigned_error"></small>
                 </div>
 
