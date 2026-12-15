@@ -44,7 +44,7 @@ class DailySummaryEmailController extends Controller
         return redirect()->route('settings.daily-summary-email.index')->with('success', 'Daily summary email settings saved.');
     }
 
-    /** Send yesterday's email now to one address (logged as trigger "test"). */
+    /** Send today's email (month to date) now to one address (logged as trigger "test"). */
     public function test(SendTestDailySummaryEmailRequest $request, DailySummaryMailer $mailer)
     {
         $tenant = $this->tenant();
@@ -66,7 +66,7 @@ class DailySummaryEmailController extends Controller
         );
     }
 
-    /** GET ?date=Y-m-d — the email as it would be sent (default: yesterday). */
+    /** GET ?date=Y-m-d — the email as it would be sent (default: today, month to date). */
     public function preview(PreviewDailySummaryEmailRequest $request, DailySummaryEmail $builder): DailyAttendanceSummaryMail
     {
         $tenant = $this->tenant();

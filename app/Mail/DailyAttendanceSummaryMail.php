@@ -8,7 +8,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
 /**
- * Daily attendance summary (last 7 days + latest-day details) for one
+ * Attendance summary (current month to date, today included) for one
  * company. $data comes from App\Services\Attendance\DailySummaryEmail::build().
  *
  * Sent from the platform address (MAIL_FROM_ADDRESS) as
@@ -27,7 +27,7 @@ class DailyAttendanceSummaryMail extends Mailable
         return new Envelope(
             from: new Address((string) config('mail.from.address'), $company.' via '.config('mail.from.name')),
             replyTo: $replyTo && filter_var($replyTo, FILTER_VALIDATE_EMAIL) ? [new Address($replyTo, $company)] : [],
-            subject: 'Daily Attendance Summary – '.$this->data['period']['label'].' – '.$company,
+            subject: 'Attendance Summary – '.$this->data['period']['month'].' ('.$this->data['period']['label'].') – '.$company,
         );
     }
 

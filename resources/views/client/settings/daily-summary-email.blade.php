@@ -43,8 +43,8 @@
             <div class="policy-header">
                 <div>
                     <h5>Daily attendance summary</h5>
-                    <p>Every morning, an email with the last 7 days of attendance — total employees, present, half day,
-                        on leave, week off, holiday and absent for each day — plus yesterday's absent list and exceptions.</p>
+                    <p>Every morning, an email with this month's attendance up to today — total employees, present, half day,
+                        on leave, week off, holiday and absent for each day, with today's counts as cards on top.</p>
                 </div>
                 <a href="{{ route('settings.daily-summary-email.preview') }}" target="_blank" class="btn btn-sm btn-outline-primary text-nowrap">
                     <i class="feather-eye me-1"></i> Preview
@@ -113,7 +113,7 @@
                         <label for="dse-time" class="form-label">Send time</label>
                         <input type="time" class="form-control" style="max-width:180px" id="dse-time" name="send_time" step="900"
                                value="{{ old('send_time', $settings['send_time']) }}" required>
-                        <div class="form-text">Company time ({{ $tenant->timezone ?: config('app.timezone') }}). The email covers the 7 days ending yesterday and arrives within 15 minutes of this time.</div>
+                        <div class="form-text">Company time ({{ $tenant->timezone ?: config('app.timezone') }}). The email covers the 1st of the month up to today (today so far) and arrives within 15 minutes of this time.</div>
                     </div>
 
                     <div class="mb-3">
@@ -130,6 +130,7 @@
                     </div>
 
                     <label class="form-label mt-2">Include in the email</label>
+                    {{-- HIDDEN (2026-12-15): absent list + exceptions are not shown in the email any more.
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="dse-absent" name="include_absent_list" value="1"
                                @checked(old('include_absent_list', $settings['include_absent_list']))>
@@ -140,6 +141,7 @@
                                @checked(old('include_exceptions', $settings['include_exceptions']))>
                         <label class="form-check-label" for="dse-exc">Late arrivals, early leaving and missed clock-outs</label>
                     </div>
+                    END HIDDEN --}}
                     <div class="form-check mb-4">
                         <input class="form-check-input" type="checkbox" id="dse-branch" name="include_branches" value="1"
                                @checked(old('include_branches', $settings['include_branches']))>
@@ -156,7 +158,7 @@
             <div class="policy-header">
                 <div>
                     <h5>Send a test email</h5>
-                    <p>Sends yesterday's summary right now to one address, with your current settings. Does not affect the daily email.</p>
+                    <p>Sends this month's summary (up to now) right now to one address, with your current settings. Does not affect the daily email.</p>
                 </div>
             </div>
             <div class="policy-body">
@@ -197,7 +199,7 @@
                                     @php $covered = \Carbon\Carbon::parse($h->summary_date); @endphp
                                     <tr>
                                         <td class="ps-4 text-nowrap">{{ \Carbon\Carbon::parse($h->sent_at ?? $h->updated_at)->timezone($tenant->timezone ?: config('app.timezone'))->format('d M Y, h:i A') }}</td>
-                                        <td class="text-nowrap">{{ $covered->copy()->subDays(6)->format('d M') }} – {{ $covered->format('d M Y') }}</td>
+                                        <td class="text-nowrap">{{ $covered->copy()->startOfMonth()->format('d M') }} – {{ $covered->format('d M Y') }}</td>
                                         <td>{{ ucfirst($h->trigger === 'schedule' ? 'daily' : $h->trigger) }}</td>
                                         <td><span class="dse-badge dse-{{ $h->status }}">{{ ucfirst($h->status) }}</span></td>
                                         <td class="pe-4">

@@ -20,7 +20,6 @@ use Illuminate\Support\Facades\DB;
  */
 class DailySummaryEmail
 {
-    public const DAYS = 7;
     public const ABSENT_LIST_MAX = 50;
     public const EXCEPTION_LIST_MAX = 20;
 
@@ -60,35 +59,44 @@ class DailySummaryEmail
         $tenant->update(['settings' => $all]);
     }
 
-    /** Yesterday in the company's timezone — the newest day a normal send covers. */
+    /** Today in the company's timezone — the newest day a normal send covers (month to date). */
     public static function defaultLastDay(Tenant $tenant): Carbon
     {
         $tz = $tenant->timezone ?: config('app.timezone');
 
-        return Carbon::parse(Carbon::now($tz)->subDay()->toDateString());
+        return Carbon::parse(Carbon::now($tz)->toDateString());
     }
 
     /**
-     * Everything the email needs. $lastDay is the newest day in the table
-     * (normally yesterday in the company's timezone).
+     * Everything the email needs: the current month from the 1st up to and
+     * including $lastDay (normally today in the company's timezone). When
+     * $lastDay is today its row is attendance "so far" and is left out of the
+     * month average, which covers finished days only.
      */
     public function build(Tenant $tenant, Carbon $lastDay, ?array $settings = null): array
     {
         $settings ??= self::settings($tenant);
+        $tz = $tenant->timezone ?: config('app.timezone');
+        $now = Carbon::now($tz);
         $lastDay = $lastDay->copy()->startOfDay();
-        $firstDay = $lastDay->copy()->subDays(self::DAYS - 1);
+        $firstDay = $lastDay->copy()->startOfMonth();
+        $todayStr = $now->toDateString();
 
         $summary = app(DailyAttendanceSummary::class)->forRangeWithUsers($firstDay, $lastDay, $lastDay);
         $days = array_reverse($summary['days']); // newest first
         $latest = $days[0] ?? null;
 
-        $rows = array_map(function (array $d) {
+        $finished = array_values(array_filter($summary['days'], fn ($d) => $d['date'] !== $todayStr));
+        $average = DailyAttendanceSummary::averageOf($finished ?: $summary['days']);
+
+        $rows = array_map(function (array $d) use ($todayStr) {
             $c = Carbon::parse($d['date']);
             unset($d['users']);
 
             return $d + [
                 'label' => $c->format('d M Y'),
                 'weekday' => $c->format('D'),
+                'is_today' => $d['date'] === $todayStr,
                 // Mostly-off day (e.g. Sunday): greyed in the table.
                 'mostly_off' => $d['total'] > 0 && $d['week_off'] > $d['total'] / 2,
             ];
@@ -104,9 +112,13 @@ class DailySummaryEmail
                 'from' => $firstDay->toDateString(),
                 'to' => $lastDay->toDateString(),
                 'label' => $firstDay->format('d M').' – '.$lastDay->format('d M Y'),
+                'month' => $lastDay->format('F Y'),
+                'includes_today' => $lastDay->toDateString() === $todayStr,
+                'as_of' => $now->format('h:i A'),
+                'finished_days' => count($finished),
             ],
             'rows' => $rows,
-            'average' => $summary['average'],
+            'average' => $average,
             'latest' => $latest ? $this->latestDetails($latest, $settings) : null,
             'dashboard_url' => $this->dashboardUrl(),
             'settings' => $settings,

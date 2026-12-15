@@ -9,11 +9,11 @@ use Carbon\Carbon;
 use Illuminate\Console\Command;
 
 /**
- * Daily attendance summary email (last 7 days) to every active company.
+ * Attendance summary email (current month to date) to every active company.
  *
  * Scheduled every minute (test sends from the superadmin panel go first): each company is mailed once its send time
  * (tenants.settings daily_summary_email.send_time, default 09:00, company
- * timezone) has passed, for the 7 days ending yesterday — once per day
+ * timezone) has passed, for the 1st of the month up to today — once per day
  * (daily_summary_mail_logs), failed sends retried up to max_attempts.
  *
  *   php artisan attendance:daily-summary-mail                  normal scheduled run
@@ -25,11 +25,11 @@ class SendDailySummaryMail extends Command
 {
     protected $signature = 'attendance:daily-summary-mail
         {--tenant= : Only this company id}
-        {--date= : Newest day in the table (Y-m-d); default yesterday in each company\'s timezone}
+        {--date= : Newest day in the table (Y-m-d); default today in each company\'s timezone}
         {--dry-run : Print the summary and recipients, send and log nothing}
         {--force : Send even if already sent today and before the send time}';
 
-    protected $description = 'Email each active company its 7-day attendance summary';
+    protected $description = 'Email each active company its month-to-date attendance summary';
 
     public function handle(DailySummaryMailer $mailer): int
     {

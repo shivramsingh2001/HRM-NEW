@@ -141,6 +141,23 @@ class DailyAttendanceSummary
      */
     private function average(array $days, array $totals): array
     {
+        return self::averageOf($days, $totals);
+    }
+
+    /**
+     * average() for any list of day rows (e.g. only the finished days of a
+     * month); totals are summed from the rows when not given.
+     */
+    public static function averageOf(array $days, ?array $totals = null): array
+    {
+        if ($totals === null) {
+            $totals = array_fill_keys(array_merge(['total'], self::BUCKETS), 0);
+            foreach ($days as $d) {
+                foreach ($totals as $k => $v) {
+                    $totals[$k] += (int) ($d[$k] ?? 0);
+                }
+            }
+        }
         $n = count($days);
         $avg = [];
         foreach (array_merge(['total'], self::BUCKETS) as $k) {

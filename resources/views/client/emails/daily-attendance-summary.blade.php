@@ -3,8 +3,20 @@
     $rows = $data['rows'];
     $avg = $data['average'];
     $latest = $data['latest'];
-    $th = 'padding:8px 6px;font-size:11px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.3px;border-bottom:2px solid #e2e8f0;text-align:center;';
-    $td = 'padding:8px 6px;font-size:13px;border-bottom:1px solid #e2e8f0;text-align:center;';
+    $th = 'padding:10px 6px;font-size:10.5px;font-weight:700;color:#ffffff;background:#0D6EFD;text-transform:uppercase;letter-spacing:.4px;text-align:center;border-right:1px solid #3D8BFD;';
+    $td = 'padding:8px 6px;font-size:13px;border-bottom:1px solid #e2e8f0;border-right:1px solid #f1f5f9;text-align:center;';
+    $foot = 'padding:10px 6px;font-size:13px;font-weight:700;color:#0f172a;background:#EFF6FF;border-top:2px solid #0D6EFD;border-right:1px solid #DBEAFE;text-align:center;';
+    // Summary cards: the newest day in the table (today so far, on a normal send).
+    $today = $rows[0] ?? null;
+    $cards = [
+        ['Total employees', 'total', '#0f172a'],
+        ['Present', 'present', '#15803d'],
+        ['Half day', 'half_day', '#b45309'],
+        ['Absent', 'absent', '#dc2626'],
+        ['On leave', 'on_leave', '#7c3aed'],
+        ['Week off', 'week_off', '#64748b'],
+        ['Holiday', 'holiday', '#0D6EFD'],
+    ];
     $cols = [
         'present' => ['Present', '#15803d'],
         'half_day' => ['Half day', '#b45309'],
@@ -38,7 +50,7 @@
                     @endif
                     <td style="vertical-align:middle;color:#ffffff;">
                         <div style="font-size:12px;opacity:.85;">{{ $company['name'] }}</div>
-                        <div style="font-size:18px;font-weight:600;margin-top:2px;">Daily Attendance Summary</div>
+                        <div style="font-size:18px;font-weight:600;margin-top:2px;">Attendance Summary · {{ $data['period']['month'] }}</div>
                         <div style="font-size:12.5px;opacity:.9;margin-top:2px;">{{ $data['period']['label'] }}</div>
                     </td>
                 </tr>
@@ -46,11 +58,54 @@
         </td>
     </tr>
 
-    {{-- 7-day table --}}
+    {{-- Intro --}}
     <tr>
-        <td style="padding:20px 16px 8px;">
-            <div style="font-size:14px;font-weight:600;margin:0 8px 10px;">Last {{ count($rows) }} days</div>
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+        <td style="padding:20px 24px 4px;font-size:14px;line-height:1.6;color:#334155;">
+            <p style="margin:0 0 10px;">Dear {{ $company['name'] }} team,</p>
+            <p style="margin:0 0 10px;">
+                Here is your attendance summary for <strong>{{ $data['period']['month'] }}</strong>
+                ({{ $data['period']['label'] }}). Each row shows how many employees were present, on half day, on leave,
+                on a week off or holiday, and absent on that day.
+            </p>
+            @if ($data['period']['includes_today'])
+                <p style="margin:0 0 10px;">
+                    <strong>Today's</strong> row shows attendance so far (till {{ $data['period']['as_of'] }}) — employees who have not
+                    clocked in yet are counted as absent for now. The month average below covers the finished days only.
+                </p>
+            @endif
+            <p style="margin:0;">For details of any day, please log in to your HRM account.</p>
+        </td>
+    </tr>
+
+    {{-- Summary cards (newest day) --}}
+    @if ($today)
+        <tr>
+            <td style="padding:16px 18px 0;">
+                <div style="font-size:13px;font-weight:600;color:#0f172a;margin:0 6px 8px;">
+                    {{ $today['is_today'] ? 'Today' : $today['label'] }}
+                    <span style="font-weight:400;color:#64748b;">· {{ $today['label'] }}{{ $today['is_today'] ? ' · till '.$data['period']['as_of'] : '' }}</span>
+                </div>
+                @foreach ([array_slice($cards, 0, 4), array_slice($cards, 4)] as $cardRow)
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:6px 6px;">
+                        <tr>
+                            @foreach ($cardRow as [$label, $key, $color])
+                                <td width="{{ count($cardRow) === 4 ? '25%' : '33%' }}" style="background:#ffffff;border:1px solid #e2e8f0;border-top:3px solid {{ $color }};border-radius:6px;padding:10px 8px;text-align:center;">
+                                    <div style="font-size:22px;font-weight:700;color:{{ $color }};line-height:1.1;">{{ $today[$key] }}</div>
+                                    <div style="font-size:10.5px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-top:3px;">{{ $label }}</div>
+                                </td>
+                            @endforeach
+                        </tr>
+                    </table>
+                @endforeach
+            </td>
+        </tr>
+    @endif
+
+    {{-- Month-to-date table --}}
+    <tr>
+        <td style="padding:14px 24px 8px;">
+            <div style="font-size:13px;font-weight:600;color:#0f172a;margin:0 0 8px;">Day-wise attendance · {{ $data['period']['label'] }}</div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #e2e8f0;">
                 <tr>
                     <th style="{{ $th }}text-align:left;">Date</th>
                     <th style="{{ $th }}">Total employees</th>
@@ -60,12 +115,15 @@
                 </tr>
                 @foreach ($rows as $r)
                     @php
-                        $bg = $r['holiday_name'] ? '#EFF6FF' : ($r['mostly_off'] ? '#f8fafc' : '#ffffff');
+                        $bg = $r['is_today'] ? '#FFFBEB' : ($r['holiday_name'] ? '#EFF6FF' : ($r['mostly_off'] ? '#f8fafc' : '#ffffff'));
                         $muted = $r['mostly_off'] && ! $r['holiday_name'] ? 'color:#64748b;' : '';
                     @endphp
                     <tr style="background:{{ $bg }};">
                         <td style="{{ $td }}text-align:left;white-space:nowrap;{{ $muted }}">
                             <div style="font-weight:600;">{{ $r['label'] }} <span style="font-weight:400;color:#64748b;">({{ $r['weekday'] }})</span></div>
+                            @if ($r['is_today'])
+                                <div style="font-size:11.5px;color:#b45309;">Today · so far</div>
+                            @endif
                             @if ($r['holiday_name'])
                                 <div style="font-size:11.5px;color:#0D6EFD;">{{ $r['holiday_name'] }}</div>
                             @endif
@@ -77,11 +135,14 @@
                     </tr>
                 @endforeach
                 @if (count($rows) > 1)
-                    <tr style="background:#f1f5f9;">
-                        <td style="{{ $td }}text-align:left;font-weight:700;border-bottom:none;">{{ count($rows) }}-day average</td>
-                        <td style="{{ $td }}font-weight:700;border-bottom:none;">{{ $avg['total'] }}</td>
+                    <tr>
+                        <td style="{{ $foot }}text-align:left;white-space:nowrap;">
+                            Month average
+                            <div style="font-size:11px;font-weight:400;color:#64748b;">{{ $data['period']['finished_days'] ?: count($rows) }} day{{ ($data['period']['finished_days'] ?: count($rows)) === 1 ? '' : 's' }}</div>
+                        </td>
+                        <td style="{{ $foot }}">{{ $avg['total'] }}</td>
                         @foreach ($cols as $key => [$label, $color])
-                            <td style="{{ $td }}font-weight:700;border-bottom:none;">
+                            <td style="{{ $foot }}">
                                 {{ $avg[$key] }}@if ($key === 'present')<div style="font-size:11px;font-weight:600;color:#15803d;">{{ $avg['present_rate'] }}%</div>@endif
                             </td>
                         @endforeach
@@ -95,7 +156,11 @@
     </tr>
 
     @if ($latest)
-        {{-- Absent list (latest day) --}}
+        {{-- HIDDEN (2026-12-15): the "Absent on …" list and the "Exceptions on …" section are commented
+             out on request. To show them again, delete this comment's opening line and the closing
+             line marked END HIDDEN below.
+
+        Absent list (latest day)
         @if (isset($latest['absent']) && count($latest['absent']))
             <tr>
                 <td style="padding:18px 24px 4px;">
@@ -118,7 +183,7 @@
             </tr>
         @endif
 
-        {{-- Exceptions (latest day) --}}
+        Exceptions (latest day)
         @if (isset($latest['exceptions']))
             @php
                 $ex = $latest['exceptions'];
@@ -161,6 +226,7 @@
                 </td>
             </tr>
         @endif
+        END HIDDEN --}}
 
         {{-- Branch split (latest day, 2+ branches only) --}}
         @if (! empty($latest['branches']))
@@ -190,21 +256,34 @@
         @endif
     @endif
 
-    {{-- Button --}}
+    {{-- HIDDEN (2026-12-15): "Open Attendance Dashboard" button, commented out on request.
     <tr>
         <td style="padding:22px 24px;" align="center">
             <a href="{{ $data['dashboard_url'] }}" style="display:inline-block;background:#0D6EFD;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 22px;border-radius:6px;">Open Attendance Dashboard</a>
         </td>
     </tr>
+    END HIDDEN --}}
+    <tr><td style="height:16px;line-height:16px;font-size:0;">&nbsp;</td></tr>
+
+    {{-- Sign-off --}}
+    <tr>
+        <td style="padding:4px 24px 20px;font-size:14px;line-height:1.6;color:#334155;">
+            Regards,<br>
+            <strong>{{ config('mail.from.name') }} HRM</strong>
+        </td>
+    </tr>
 
     {{-- Footer --}}
     <tr>
-        <td style="padding:14px 24px;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;line-height:1.5;">
-            You receive this because daily summary emails are on for {{ $company['name'] }}.
-            To turn them off or change recipients: HRM → Basic Setup → Daily Summary Email.
+        <td style="background:#F8FAFC;padding:16px 24px;border-top:3px solid #0D6EFD;border-radius:0 0 10px 10px;font-size:11.5px;color:#64748b;line-height:1.6;">
+            <div style="font-weight:600;color:#0f172a;margin-bottom:4px;">{{ $company['name'] }}</div>
+            You receive this email because the daily attendance summary is switched on for your company.
+            To turn it off or change who receives it: <strong>HRM → Basic Setup → Daily Summary Email</strong>.<br>
             Replies to this email go to {{ $company['email'] ?: 'your company' }}.
+            <div style="margin-top:8px;color:#94a3b8;font-size:11px;">Sent automatically on {{ now()->format('d M Y, h:i A') }} · Please do not share this email outside your company.</div>
         </td>
     </tr>
 </table>
+<div style="max-width:720px;margin:10px auto 0;text-align:center;font-size:11px;color:#94a3b8;">Powered by {{ config('mail.from.name') }}</div>
 </body>
 </html>

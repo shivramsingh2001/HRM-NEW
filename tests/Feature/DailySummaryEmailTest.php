@@ -32,15 +32,18 @@ class DailySummaryEmailTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_build_gives_seven_days_newest_first(): void
+    public function test_build_gives_month_to_date_newest_first(): void
     {
         $last = Carbon::parse('2026-10-10');
         $data = app(DailySummaryEmail::class)->build($this->tenant, $last);
 
-        $this->assertCount(7, $data['rows']);
+        $this->assertCount(10, $data['rows']);
         $this->assertSame('2026-10-10', $data['rows'][0]['date']);
-        $this->assertSame('2026-10-04', $data['rows'][6]['date']);
-        $this->assertSame('04 Oct – 10 Oct 2026', $data['period']['label']);
+        $this->assertSame('2026-10-01', $data['rows'][9]['date']);
+        $this->assertSame('01 Oct – 10 Oct 2026', $data['period']['label']);
+        $this->assertSame('October 2026', $data['period']['month']);
+        $this->assertFalse($data['period']['includes_today']);
+        $this->assertSame(10, $data['period']['finished_days']);
         $this->assertArrayNotHasKey('users', $data['rows'][0]);
         $this->assertSame('2026-10-10', $data['latest']['date']);
         $this->assertArrayHasKey('absent', $data['latest']);
@@ -78,12 +81,29 @@ class DailySummaryEmailTest extends TestCase
         $this->assertSame(config('mail.from.address'), $env->from->address);
         $this->assertSame($this->tenant->company_name.' via '.config('mail.from.name'), $env->from->name);
         $this->assertSame('owner@company.test', $env->replyTo[0]->address);
-        $this->assertStringContainsString('Daily Attendance Summary – 04 Oct – 10 Oct 2026', $env->subject);
+        $this->assertStringContainsString('Attendance Summary – October 2026 (01 Oct – 10 Oct 2026)', $env->subject);
 
         $html = $mail->render();
-        foreach (['Date', 'Total employees', 'Present', 'Half day', 'On leave', 'Week off', 'Holiday', 'Absent', '10 Oct 2026', '04 Oct 2026', '7-day average'] as $text) {
+        foreach (['Date', 'Total employees', 'Present', 'Half day', 'On leave', 'Week off', 'Holiday', 'Absent', '10 Oct 2026', '01 Oct 2026', 'Month average', 'Day-wise attendance'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
+        foreach (['Open Attendance Dashboard', 'Last 7 days', 'Exceptions on'] as $hidden) {
+            $this->assertStringNotContainsString($hidden, $html);
+        }
+    }
+
+    public function test_today_row_is_marked_and_left_out_of_the_average(): void
+    {
+        $today = Carbon::now($this->tenant->timezone ?: config('app.timezone'))->startOfDay();
+        $data = app(DailySummaryEmail::class)->build($this->tenant, $today);
+
+        $this->assertTrue($data['rows'][0]['is_today']);
+        $this->assertTrue($data['period']['includes_today']);
+        $this->assertSame($today->day - 1, $data['period']['finished_days']);
+        $this->assertCount($today->day, $data['rows']);
+
+        $html = (new DailyAttendanceSummaryMail($data))->render();
+        $this->assertStringContainsString('Today · so far', $html);
     }
 
     public function test_no_reply_to_when_company_email_is_invalid(): void
@@ -98,7 +118,7 @@ class DailySummaryEmailTest extends TestCase
     {
         $this->actingAs($this->admin)->withSession(['tenant_id' => $this->admin->tenant_id])
             ->get(route('settings.daily-summary-email.preview', ['date' => '2026-10-10']))
-            ->assertOk()->assertSee('Daily Attendance Summary')->assertSee('7-day average');
+            ->assertOk()->assertSee('Attendance Summary')->assertSee('Month average');
 
         $this->actingAs($this->admin)->withSession(['tenant_id' => $this->admin->tenant_id])
             ->get(route('settings.daily-summary-email.preview', ['date' => Carbon::tomorrow()->toDateString()]))
