@@ -369,6 +369,9 @@
                                 <li class="nxl-item"><a class="nxl-link" href="{{ route('settings.audit-log.index') }}">
                                         Audit Log</a>
                                 </li>
+                                <li class="nxl-item"><a class="nxl-link" href="{{ route('settings.daily-summary-email.index') }}">
+                                        Daily Summary Email</a>
+                                </li>
                             </ul>
                         </li>
                     @endif
@@ -965,6 +968,9 @@
                             @endfeature
                             <li class="nxl-item"><a class="nxl-link" href="{{ route('settings.audit-log.index') }}">
                                     Audit Log</a>
+                            </li>
+                            <li class="nxl-item"><a class="nxl-link" href="{{ route('settings.daily-summary-email.index') }}">
+                                    Daily Summary Email</a>
                             </li>
                         </ul>
                     </li>

@@ -906,6 +906,15 @@ Route::group(['middleware' => ['tenant']], function () {
             Route::put('/', [\App\Http\Controllers\Settings\EmployeeIdSettingsController::class, 'update'])->name('update');
         });
 
+        // Settings → Daily Summary Email: the daily 7-day attendance email's on/off, time, recipients,
+        // sections, test send, preview and send history (tenants.settings['daily_summary_email']).
+        Route::middleware('role:admin,hr')->prefix('settings/daily-summary-email')->name('settings.daily-summary-email.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Settings\DailySummaryEmailController::class, 'index'])->name('index');
+            Route::put('/', [\App\Http\Controllers\Settings\DailySummaryEmailController::class, 'update'])->name('update');
+            Route::post('/test', [\App\Http\Controllers\Settings\DailySummaryEmailController::class, 'test'])->middleware('throttle:5,1')->name('test');
+            Route::get('/preview', [\App\Http\Controllers\Settings\DailySummaryEmailController::class, 'preview'])->name('preview');
+        });
+
         // Multiple-punches-per-day toggle (Company Policies) — tenants.allow_multiple_punches.
         Route::middleware('role:admin,hr')->prefix('multiple-punches-settings')->name('multiple-punches-settings.')->group(function () {
             Route::put('/', [\App\Http\Controllers\Settings\MultiplePunchesSettingsController::class, 'update'])->name('update');

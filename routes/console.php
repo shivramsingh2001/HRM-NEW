@@ -237,6 +237,16 @@ Schedule::command('reports:send-scheduled')
     ->runInBackground()
     ->appendOutputTo(storage_path('logs/reports-send-scheduled.log'));
 
+// Daily attendance summary email (2026-12-15) — each active company gets its 7-day summary once its
+// send time (default 09:00, company timezone) has passed; daily_summary_mail_logs stops double sends
+// and retries a failed send up to 3 times. Every minute so test sends asked for from the superadmin
+// panel go out within a minute (a run with nothing due is a handful of light queries).
+Schedule::command('attendance:daily-summary-mail')
+    ->everyMinute()
+    ->withoutOverlapping(30)
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/daily-summary-mail.log'));
+
 // Broadcast — flip sent broadcasts past their expires_at to expired, and refresh the list-page stat
 // snapshots (delivered/read/click counts) from the live broadcast_recipients rows.
 Schedule::command('broadcast:expire')

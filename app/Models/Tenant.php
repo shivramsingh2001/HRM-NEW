@@ -9,6 +9,9 @@ use Illuminate\Support\Str;
 /**
  * @property int $id
  * @property string|null $company_name
+ * @property string|null $email
+ * @property string|null $logo
+ * @property string|null $timezone
  * @property string $status active / trial / suspended / …
  */
 class Tenant extends Model

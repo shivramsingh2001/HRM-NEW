@@ -10,7 +10,7 @@ use App\Models\Leave;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\UserJobDetail;
-use App\Models\UserWeekoffs;
+use App\Services\Attendance\DailyAttendanceSummary;
 use App\Services\RbacService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -267,37 +267,15 @@ class AdminDashboard
     }
 
     /**
-     * Dashboard bucket for one clocked-in attendance row — the same reading as
-     * TeamController::persistedDayStatus(): a hand-marked row keeps its marked
-     * status, an automatic row its graded effective_status; a row still open
-     * (clocked in, no clock-out yet) is present.
-     */
-    private function dashboardDayBucket($a): string
-    {
-        if ($a->clock_in && ! $a->clock_out) {
-            return 'present';
-        }
-        $isManual = ($a->attendance_type === 'manual') || ! empty($a->marked_by);
-        $status = $isManual ? $a->attendance_status : ($a->effective_status ?: $a->attendance_status);
-
-        return match ($status) {
-            'half_day', 'first_half_leave', 'second_half_leave' => 'half_day',
-            'absent' => 'absent',
-            'on_leave' => 'on_leave',
-            'holiday' => 'holiday',
-            'weekoff' => 'week_off',
-            default => 'present',
-        };
-    }
-
-    /**
      * Attendance over a period, counted in employee-days. For every day up to
      * today and every active non-admin employee (from their joining date on),
      * exactly one bucket, in this order: present (clocked in) → approved leave
-     * → company holiday → their week-off → absent. So the buckets always add
-     * up to the employee-days counted, and week-offs / holidays are never
-     * shown as absent. Late / early come from the shift-aware minutes stored on
-     * the attendance row. Also returns the per-day series for the chart.
+     * → company holiday → their week-off → absent — counted by the shared
+     * DailyAttendanceSummary (also used by the daily summary email). So the
+     * buckets always add up to the employee-days counted, and week-offs /
+     * holidays are never shown as absent. Late / early come from the
+     * shift-aware minutes stored on the attendance row. Also returns the
+     * per-day series for the chart.
      */
     private function adminAttendanceBreakdown(Carbon $start, Carbon $end): array
     {
@@ -306,73 +284,23 @@ class AdminDashboard
         $from = $start->toDateString();
         $to = $lastDay->toDateString();
 
-        $employees = User::where('users.status', 1)->where('users.role', '!=', 'admin')
-            ->leftJoin('user_job_details as j', 'j.user_id', '=', 'users.id')
-            ->get(['users.id', 'j.joining_date as joined_on'])
-            ->mapWithKeys(fn ($u) => [(int) $u->id => $u->joined_on ? substr((string) $u->joined_on, 0, 10) : null]);
-        $employeeIds = $employees->keys();
+        $summary = app(DailyAttendanceSummary::class)->forRange($start, $lastDay, $today);
+        $employeeIds = $summary['employee_ids'];
 
-        $counts = ['present' => 0, 'half_day' => 0, 'on_leave' => 0, 'holiday' => 0, 'week_off' => 0, 'absent' => 0];
+        $counts = array_intersect_key($summary['totals'], array_flip(DailyAttendanceSummary::BUCKETS));
         $chart = ['present' => [], 'absent' => [], 'days' => [], 'average' => 0, 'totalPresent' => 0, 'totalAbsent' => 0];
         $holidayName = null;
 
         if ($start->lte($lastDay)) {
-            // The day's graded status — the same one the Team page, reports and
-            // payroll use (Day Classification, late / early allowance, hand
-            // marking), not just "clocked in".
-            $dayStatus = Attendance::whereIn('user_id', $employeeIds)->whereBetween('date', [$from, $to])->whereNotNull('clock_in')
-                ->get(['user_id', 'date', 'clock_in', 'clock_out', 'attendance_status', 'effective_status', 'attendance_type', 'marked_by'])
-                ->mapWithKeys(fn ($a) => [$a->user_id.'|'.substr((string) $a->date, 0, 10) => $this->dashboardDayBucket($a)]);
-
-            $leaves = Leave::where('status', 'approved')->whereIn('user_id', $employeeIds)
-                ->whereDate('start_date', '<=', $to)->whereDate('end_date', '>=', $from)
-                ->get(['user_id', 'start_date', 'end_date'])->groupBy('user_id');
-
-            $holidays = Holiday::where('status', 1)->whereDate('start_date', '<=', $to)->whereDate('end_date', '>=', $from)
-                ->get(['name', 'start_date', 'end_date']);
-
-            $weekoffs = UserWeekoffs::where('status', 1)->whereIn('user_id', $employeeIds)->get()->groupBy('user_id');
-
             $labelFormat = $start->diffInDays($lastDay) < 7 ? 'D' : 'd M';
-            foreach (\Carbon\CarbonPeriod::create($start, $lastDay) as $day) {
-                $d = $day->toDateString();
-                $holiday = $holidays->first(fn ($h) => substr((string) $h->start_date, 0, 10) <= $d && substr((string) $h->end_date, 0, 10) >= $d);
-                $dayPresent = $dayAbsent = 0;
-
-                foreach ($employees as $id => $joinedOn) {
-                    if ($joinedOn && $joinedOn > $d) {
-                        continue; // not employed yet that day
-                    }
-                    $bucket = $dayStatus[$id.'|'.$d] ?? null;
-                    if ($bucket === 'present' || $bucket === 'half_day') {
-                        $counts[$bucket]++;
-                        $dayPresent++;
-                    } elseif ($bucket === 'absent') {
-                        $counts['absent']++;
-                        $dayAbsent++;
-                    } elseif ($bucket === 'on_leave') {
-                        $counts['on_leave']++;
-                    } elseif ($bucket === 'holiday' || $bucket === 'week_off') {
-                        $counts[$bucket]++;
-                    } elseif (($l = $leaves->get($id)) && $l->contains(fn ($x) => substr((string) $x->start_date, 0, 10) <= $d && substr((string) $x->end_date, 0, 10) >= $d)) {
-                        $counts['on_leave']++;
-                    } elseif ($holiday) {
-                        $counts['holiday']++;
-                    } elseif (($w = $weekoffs->get($id)) && \App\Support\WeekOffPredicate::isWeekOff($w, $day)) {
-                        $counts['week_off']++;
-                    } else {
-                        $counts['absent']++;
-                        $dayAbsent++;
-                    }
-                }
-
-                $chart['days'][] = $day->format($labelFormat);
-                $chart['present'][] = $dayPresent;
-                $chart['absent'][] = $dayAbsent;
+            foreach ($summary['days'] as $row) {
+                $chart['days'][] = Carbon::parse($row['date'])->format($labelFormat);
+                $chart['present'][] = $row['present'] + $row['half_day'];
+                $chart['absent'][] = $row['absent'];
             }
 
-            if ($start->equalTo($lastDay) && $holidays->isNotEmpty()) {
-                $holidayName = $holidays->first()->name;
+            if ($start->equalTo($lastDay) && ($summary['days'][0]['holiday_name'] ?? null) !== null) {
+                $holidayName = $summary['days'][0]['holiday_name'];
             }
         }
 
