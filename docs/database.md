@@ -218,7 +218,9 @@ Both engines share `loans`/`loan_repayments` (below) as a deduction source.
 | `project_risks` | Risks and blockers (one table, `type` discriminator). | `type` enum(risk/blocker), `severity` enum(low/medium/high/critical), `status` enum(open/mitigated/resolved/closed) |
 | `tasks` | Supports both individual and group tasks with configurable completion rules. | `task_mode` enum(individual/group), `group_completion_rule` enum(all_must_complete/any_one/percentage/lead_decides), `completion_type` enum(individual/collaborative/any_member), `priority` enum(low/medium/high/critical), `status` enum(pending/in_progress/completed/approved/rejected/cancelled), `extension_count` |
 | `task_assigns` | Per-member assignment with **individual** progress tracking independent of the parent task. | `individual_status` enum(pending/in_progress/completed/blocked), `member_role` enum(lead/contributor/reviewer/observer) |
-| `task_updates` | Deadline-extension requests/log. | `deadline_extension`, `old_deadline`/`new_deadline` |
+| `task_updates` | Deadline-extension requests/log. | `deadline_extension`, `old_deadline`/`new_deadline`; `status` enum = same list as `tasks.status` |
+
+`tasks.status` / `task_updates.status` enum: `pending`, `in_progress`, `hold` (On Hold — added 2026-12-15, migration `2026_12_15_000001_add_hold_to_task_status`; the screens offered it before the DB allowed it), `completed`, `approved`, `rejected`, `cancelled`.
 | `task_approvals` | Completion approval workflow. | `status` enum(pending/approved/rejected/revision_requested) |
 | `task_comments` / `task_attachments` | Discussion thread + files. | soft-deletes on comments |
 | `daily_reports` | Daily work-log tied to a `requests` row (see WFH/Travel below), not to tasks directly. | `status` enum(DRAFT/SUBMITTED), unique `(request_id, report_date)` |
