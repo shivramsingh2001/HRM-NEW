@@ -158,6 +158,30 @@ class DailySummaryMailerTest extends TestCase
         DB::table('daily_summary_mail_logs')->where('tenant_id', $this->tenant->id)->where('summary_date', self::DAY)->where('trigger', 'test')->delete();
     }
 
+    public function test_requests_for_inactive_companies_are_never_sent(): void
+    {
+        $mailer = app(DailySummaryMailer::class);
+        $activeIds = $mailer->activeTenants()->pluck('id')->all();
+        $inactive = Tenant::query()->whereNotIn('id', $activeIds)->orderBy('id')->first();
+        if (! $inactive) {
+            $this->markTestSkipped('No inactive company on this DB.');
+        }
+        $this->assertFalse($mailer->isActiveClient($inactive));
+        $this->assertTrue($mailer->isActiveClient($this->tenant));
+
+        DB::table('daily_summary_mail_logs')->insert([
+            'tenant_id' => $inactive->id, 'summary_date' => self::DAY, 'trigger' => 'test', 'status' => 'requested',
+            'recipients' => json_encode(['sa-test@example.test']), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        try {
+            $this->assertSame([['tenant_id' => (int) $inactive->id, 'status' => 'skipped']], $mailer->processRequests());
+            Mail::assertNothingSent();
+            $this->assertSame('company is not active', $mailer->logFor($inactive->id, self::DAY, 'test')->error);
+        } finally {
+            DB::table('daily_summary_mail_logs')->where('tenant_id', $inactive->id)->where('summary_date', self::DAY)->delete();
+        }
+    }
+
     public function test_only_switch_skips_are_looked_at_again(): void
     {
         $mailer = app(DailySummaryMailer::class);

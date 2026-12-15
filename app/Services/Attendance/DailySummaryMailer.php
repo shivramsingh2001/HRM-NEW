@@ -49,6 +49,12 @@ class DailySummaryMailer
             ->get();
     }
 
+    /** Is this company an active client (the only ones that get the email)? */
+    public function isActiveClient(Tenant $tenant): bool
+    {
+        return $this->activeTenants((int) $tenant->id)->isNotEmpty();
+    }
+
     /** platform_settings key of the superadmin panel's global switch. */
     public const PLATFORM_KEY = 'daily_summary_email.enabled';
 
@@ -90,6 +96,14 @@ class DailySummaryMailer
             $tenant = Tenant::query()->find($row->tenant_id);
             if (! $tenant) {
                 DB::table(self::LOG_TABLE)->where('id', $row->id)->update(['status' => 'failed', 'error' => 'company not found', 'updated_at' => now()]);
+
+                continue;
+            }
+            // Emails go only to active companies — also for test sends.
+            if (! $this->isActiveClient($tenant)) {
+                DB::table(self::LOG_TABLE)->where('id', $row->id)
+                    ->update(['status' => 'skipped', 'error' => 'company is not active', 'updated_at' => now()]);
+                $done[] = ['tenant_id' => (int) $tenant->id, 'status' => 'skipped'];
 
                 continue;
             }

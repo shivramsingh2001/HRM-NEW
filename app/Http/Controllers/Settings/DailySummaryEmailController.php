@@ -48,6 +48,9 @@ class DailySummaryEmailController extends Controller
     public function test(SendTestDailySummaryEmailRequest $request, DailySummaryMailer $mailer)
     {
         $tenant = $this->tenant();
+        if (! $mailer->isActiveClient($tenant)) {
+            return back()->with('error', 'Test email not sent — your subscription is not active. The daily summary is sent only to active companies.');
+        }
         $reason = $mailer->disabledReason($tenant);
         if ($reason && $reason !== 'disabled by company') {
             return back()->with('error', "Test email not sent — the daily summary email is {$reason}.");
