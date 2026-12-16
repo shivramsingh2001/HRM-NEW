@@ -103,7 +103,10 @@ class AuthService
                     'created_at'    => $user->created_at,
                     'updated_at'    => $user->updated_at,
                     'face_register' => $user->jobDetails->face_register ?? 0,
-                    'role'          => $user->role,],
+                    'role'          => $user->role,
+                    // Which app home to open (HR → manager screens over every employee).
+                    ...app(AppAccessService::class)->appView($user),
+                ],
                 // Plan modules + role permissions, so the app shows only what the company bought.
                 'access' => app(AppAccessService::class)->forUser($user),
             ]

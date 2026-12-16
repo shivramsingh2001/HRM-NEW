@@ -16,8 +16,8 @@ class ProjectController extends Controller
         try {
             $authUser = Auth::user();
             
-            // If user is manager, show all projects
-            if ($authUser->role === 'manager') {
+            // Manager and HR (manager screens in the app): show all projects
+            if (in_array($authUser->role, ['manager', 'hr'], true)) {
                 $projects = DB::table('projects as p')
                     ->select([
                         'p.id',
@@ -31,9 +31,10 @@ class ProjectController extends Controller
                         DB::raw('(SELECT COUNT(*) FROM project_assigns WHERE project_id = p.id) as member_count')
                     ])
                     ->leftJoin('users as u', 'p.project_head', '=', 'u.id')
+                    ->where('p.tenant_id', $authUser->tenant_id) // raw query: no tenant global scope
                     ->orderBy('p.name')
                     ->get();
-            } 
+            }
             // For non-manager users, show only projects they're assigned to
             else {
                 $projects = DB::table('projects as p')

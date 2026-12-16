@@ -287,11 +287,8 @@ class ExpenseController extends Controller
                 ->leftJoin('expense_types', 'expenses.expense_type', '=', 'expense_types.id')
                 ->leftJoin('projects', 'expenses.project_id', '=', 'projects.id');
 
-            if ($scope === 'team') {
-                $expenseQuery->whereIn('users.id', function ($q) use ($authUser) {
-                    $q->select('user_id')->from('user_reporting_heads')->where('reporting_head_id', $authUser->id);
-                });
-            }
+            // team: reportees; company (HR / admin): every employee; never the caller's own (App\Services\ApproverScope).
+            app(\App\Services\ApproverScope::class)->constrain($expenseQuery, 'expenses.user_id', $authUser, 'expenses', 'view');
 
             // Summary numbers for the (previously empty) `statistics` block: one grouped query.
             $matrix = $this->stats->matrix($expenseQuery);
@@ -374,7 +371,7 @@ class ExpenseController extends Controller
         // Was two identical admin/hr/manager gates in a row (the second dead
         // code), so a manager could approve ANY tenant's expense.
         if (! $this->scopeCoversOwner($authUser, 'expenses', 'approve', (int) $expense->user_id)) {
-            return response()->json(['success' => false, 'message' => 'You are not authorized to update this expense.'], 200);
+            return response()->json(['success' => false, 'message' => \App\Support\SelfApproval::blocks($authUser, (int) $expense->user_id) ? \App\Support\SelfApproval::MESSAGE : 'You are not authorized to update this expense.'], 200);
         }
 
         try {

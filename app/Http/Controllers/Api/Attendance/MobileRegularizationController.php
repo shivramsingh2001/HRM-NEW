@@ -238,12 +238,9 @@ class MobileRegularizationController extends Controller
                 ], 200);
             }
 
-            $reporteeIds = DB::table('user_reporting_heads')
-                ->where('reporting_head_id', $authUser->id)
-                ->pluck('user_id')
-                ->toArray();
-
-            if (empty($reporteeIds)) {
+            // HR / admin: every employee's requests; a manager: their reportees' (App\Services\ApproverScope).
+            $approverScope = app(\App\Services\ApproverScope::class);
+            if ($approverScope->isEmpty($authUser, 'attendance')) {
                 return response()->json([
                     'success' => true,
                     'message' => 'No reportees found',
@@ -290,8 +287,8 @@ class MobileRegularizationController extends Controller
                 ->leftJoin('users as um', 'ar.approved_by', '=', 'um.id')
                 ->leftJoin('user_job_details as jd', 'u.id', '=', 'jd.user_id')
                 ->leftJoin('user_basic_details as bd', 'u.id', '=', 'bd.user_id')
-                ->leftJoin('designations as d', 'jd.designation', '=', 'd.id')
-                ->whereIn('ar.user_id', $reporteeIds);
+                ->leftJoin('designations as d', 'jd.designation', '=', 'd.id');
+            $approverScope->constrain($query, 'ar.user_id', $authUser, 'attendance');
 
             if ($request->has('status') && $request->status != 'all') {
                 $query->where('ar.status', $request->status);
@@ -330,14 +327,7 @@ class MobileRegularizationController extends Controller
 
             $formattedRequests = $regularizations->map(fn ($row) => $this->listRow($row));
 
-            $reportees = DB::table('users as u')
-                ->select('u.id', 'u.name', 'u.employee_id', 'jd.designation')
-                ->leftJoin('user_job_details as jd', 'u.id', '=', 'jd.user_id')
-                ->whereIn('u.id', function ($q) use ($authUser) {
-                    $q->select('user_id')->from('user_reporting_heads')->where('reporting_head_id', $authUser->id);
-                })
-                ->orderBy('u.name')
-                ->get();
+            $reportees = $approverScope->people($authUser, 'attendance');
 
             return response()->json([
                 'success' => true,

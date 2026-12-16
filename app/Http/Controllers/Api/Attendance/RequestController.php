@@ -430,14 +430,11 @@ class RequestController extends Controller
                 }
             ]);
     
-            // Apply scope-based filtering
+            // team: reportees; company (HR / admin): every employee; never the caller's own (App\Services\ApproverScope).
+            $approverScope = app(\App\Services\ApproverScope::class);
             if ($viewScope === 'team') {
-                $teamUserIds = User::managedBy($user->id)
-                    ->pluck('id')
-                    ->toArray();
-                
                 // If no team members, return empty result
-                if (empty($teamUserIds)) {
+                if ($approverScope->isEmpty($user, 'requests', 'view')) {
                     return response()->json([
                         'success' => true,
                         'message' => 'No team members found.',
@@ -454,9 +451,8 @@ class RequestController extends Controller
                         ]
                     ], 200);
                 }
-                
-                $query->whereIn('user_id', $teamUserIds);
             }
+            $approverScope->constrain($query, 'user_id', $user, 'requests', 'view');
     
             // Add search/filter functionality
             if ($request->has('search') && !empty($request->search)) {

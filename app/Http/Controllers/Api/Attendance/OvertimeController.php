@@ -447,12 +447,9 @@ class OvertimeController extends Controller
     public function pendingApprovals(Request $request)
     {
         try {
-            // Check if user is admin or manager
-            if (!in_array(auth()->user()->role, ['admin', 'manager'])) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Unauthorized access. Only admin and managers can view pending approvals.'
-                ], 403);
+            // Anyone holding overtime:approve — admin, HR (every employee), manager (reportees).
+            if (! app(\App\Services\RbacService::class)->can(auth()->user(), 'overtime', 'approve')) {
+                return response()->json(['success' => false, 'message' => 'Unauthorized access. Only admin, HR and managers can view pending approvals.'], 403);
             }
 
             $tenantId = auth()->user()->tenant_id ?? null;
@@ -494,12 +491,8 @@ class OvertimeController extends Controller
     public function approve(Request $request, $id)
     {
         try {
-            // Check if user is admin or manager
-            if (!in_array(auth()->user()->role, ['admin', 'manager'])) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Unauthorized to approve requests'
-                ], 403);
+            if (! app(\App\Services\RbacService::class)->can(auth()->user(), 'overtime', 'approve')) {
+                return response()->json(['success' => false, 'message' => 'Unauthorized to approve requests'], 403);
             }
 
             $validator = Validator::make($request->all(), [
@@ -579,12 +572,8 @@ class OvertimeController extends Controller
     public function reject(Request $request, $id)
     {
         try {
-            // Check if user is admin or manager
-            if (!in_array(auth()->user()->role, ['admin', 'manager'])) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Unauthorized to reject requests'
-                ], 200);
+            if (! app(\App\Services\RbacService::class)->can(auth()->user(), 'overtime', 'approve')) {
+                return response()->json(['success' => false, 'message' => 'Unauthorized to reject requests'], 200);
             }
 
             $validator = Validator::make($request->all(), [
@@ -605,17 +594,14 @@ class OvertimeController extends Controller
                 ->first();
 
             if (!$overtimeRequest) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Request not found'
-                ], 200);
+                return response()->json(['success' => false, 'message' => 'Request not found'], 200);
             }
-
+            $ownerId = (int) $overtimeRequest->user_id; // same rule as approve(): never your own, a manager only their team
+            if (! $this->scopeCoversOwner(auth()->user(), 'overtime', 'approve', $ownerId)) {
+                return response()->json(['success' => false, 'message' => \App\Support\SelfApproval::blocks(auth()->user(), $ownerId) ? \App\Support\SelfApproval::MESSAGE : 'You are not authorized to reject this request.'], 403);
+            }
             if ($overtimeRequest->status != 'pending') {
-                return response()->json([
-                    'success' => false,
-                    'message' => "Request is already {$overtimeRequest->status}"
-                ], 200);
+                return response()->json(['success' => false, 'message' => "Request is already {$overtimeRequest->status}"], 200);
             }
 
             $overtimeRequest->update([

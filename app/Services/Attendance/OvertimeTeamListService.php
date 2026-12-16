@@ -11,7 +11,8 @@ use Illuminate\Pagination\LengthAwarePaginator;
  * Mobile "Overtime approvals" list (GET /api/overtime/pending-approvals).
  *
  * Since 2026-12-03 it lists the requests of the people the caller is a reporting
- * head of (any head, user_reporting_heads), in every status — pending first, then
+ * head of (any head, user_reporting_heads) — since 2026-12-11 every employee's for
+ * HR / admin (App\Services\ApproverScope) — in every status — pending first, then
  * the newest dates. `status` (pending / approved / rejected) narrows it. The URL
  * keeps its old name because the app is in production.
  */
@@ -26,11 +27,9 @@ class OvertimeTeamListService
         $tenantId = (int) $me->tenant_id;
         $status = in_array($filters['status'] ?? null, ['pending', 'approved', 'rejected'], true) ? $filters['status'] : null;
 
-        $page = OvertimeRequest::with(['user', 'approver'])
-            ->where('tenant_id', $tenantId)
-            ->whereIn('user_id', fn ($q) => $q->select('user_id')->from('user_reporting_heads')
-                ->where('reporting_head_id', $me->id)
-                ->where('tenant_id', $tenantId))
+        $query = OvertimeRequest::with(['user', 'approver'])->where('tenant_id', $tenantId);
+        // HR / admin: every employee's requests; a manager: their reportees'. Never the caller's own.
+        $page = app(\App\Services\ApproverScope::class)->constrain($query, 'user_id', $me, 'overtime')
             ->when($status, fn ($q) => $q->where('status', $status))
             ->when($filters['from_date'] ?? null, fn ($q, $d) => $q->whereDate('date', '>=', $d))
             ->when($filters['to_date'] ?? null, fn ($q, $d) => $q->whereDate('date', '<=', $d))

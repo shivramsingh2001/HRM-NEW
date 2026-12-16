@@ -249,13 +249,9 @@ class LeaveController extends Controller
                 ->leftJoin('user_job_details', 'user_job_details.user_id', '=', 'users.id')
                 ->leftJoin('leave_types', 'leaves.leave_type', '=', 'leave_types.id');
 
-            // Scope-based filtering (any reporting head)
-            if ($leaveScope === 'team') {
-                $query->whereIn('users.id', function ($q) use ($authUser) {
-                    $q->select('user_id')->from('user_reporting_heads')->where('reporting_head_id', $authUser->id);
-                });
-            }
-            // company: no filtering - see all leaves
+            // team: the caller's reportees (any reporting head); company (HR / admin): every employee.
+            // Never the caller's own leaves — they go to their own reporting head (App\Services\ApproverScope).
+            app(\App\Services\ApproverScope::class)->constrain($query, 'leaves.user_id', $authUser, 'leave', 'view');
 
             $leaves = $query->select(
                 'leaves.id',

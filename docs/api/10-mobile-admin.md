@@ -13,6 +13,7 @@ response are unchanged. Use `data.access.role` from the login response:
 - `admin` / `hr` → show the admin screens (this document). An `admin` usually has no shift and does
   not punch — hide the employee self-service screens (clock in etc.) for `admin`. `hr` is normally an
   employee too and keeps the employee screens.
+- **Since 2026-12-11 pick the home screen by `app_view`, not `role`** (`docs/api/01-auth-and-account.md`): `admin` → `app_view = "admin"` (these screens); `hr` → `app_view = "manager"` — HR opens the Employee + Manager screens over every employee. `/api/admin/*` still answers HR (e.g. for reports), it is just not HR's home.
 - `employee` / `manager` → the app as before. These roles get **403** `{"success": false, "message": "Only Admin and HR can use this."}` on every `/api/admin/*` call.
 
 ## Common rules

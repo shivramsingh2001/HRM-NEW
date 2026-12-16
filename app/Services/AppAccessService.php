@@ -25,11 +25,40 @@ class AppAccessService
 
         return [
             'role' => $user->role,
+            ...$this->appView($user),
             'plan' => $tenantId ? $this->plan($tenantId) : null,
             'features' => $features,
             'enabled_features' => array_keys(array_filter($features)),
             'location_tracking' => $this->locationTracking($user, (bool) ($features['geo_tracking'] ?? false)),
             'permissions' => $this->rbac->effectiveMatrix($user),
+        ];
+    }
+
+    /**
+     * Which home the app opens and whose records the team screens hold:
+     *  - app_view:   admin → "admin" (the /api/admin screens; an admin does not mark attendance),
+     *                manager and hr → "manager" (Employee + Manager screens; HR is an employee too),
+     *                anyone else → "employee".
+     *  - team_scope: whose records the manager screens return, as the server applies it —
+     *                "company" (HR / admin: every employee), "team" (a manager: their reportees),
+     *                null (no team screens).
+     * `role` itself is never rewritten: HR stays "hr", so approvals and the audit log
+     * still record who acted.
+     *
+     * @return array{app_view: string, team_scope: ?string}
+     */
+    public function appView(User $user): array
+    {
+        $appView = match ($user->role) {
+            'admin' => 'admin',
+            'manager', 'hr' => 'manager',
+            default => 'employee',
+        };
+        $scope = $this->rbac->scopeFor($user, 'team', 'view');
+
+        return [
+            'app_view' => $appView,
+            'team_scope' => in_array($scope, ['team', 'company'], true) ? $scope : null,
         ];
     }
 

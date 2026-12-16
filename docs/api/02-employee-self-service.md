@@ -837,7 +837,14 @@ The `tasks` block is independent of attendance/tracks and is computed via a raw 
 | Authorization | Yes | `Bearer <jwt>` |
 | Device-Token | Yes | Must match `users.last_login_token` |
 
-**Request parameters / body:** None.
+**Request parameters (query, all optional — added 2026-12-12 for HR's whole-company list; a bad value is ignored, never an error):**
+
+| Param | Notes |
+|---|---|
+| `search` | Name, employee ID or email contains this text |
+| `department_id`, `designation_id` | Only members with this department / designation |
+| `status` | `present`, `half_day`, `absent`, `on_leave`, `holiday`, `weekoff` — only members in that `count` bucket (`count` itself stays for the whole searched list, so status tabs keep their numbers) |
+| `page`, `per_page` | Paging (`per_page` 1–100, default 20). Only when either is sent: `teams` holds that page and `data.pagination` = `{page, per_page, total, last_page}` is added (`total` after the `status` filter). Without them the whole list comes back as before. |
 
 **File uploads:** None.
 
@@ -896,9 +903,9 @@ Note: this endpoint's top-level success key is **`status`**, not `success` — d
 | 200 | Caller's `team,view` RBAC scope is `null` or `'own'` (not a manager/HR/admin) | `{"success": false, "message": "Unauthorized access. Only managers and Hr can view this page."}` (note: this specific error uses `success`, not `status`, unlike the success response) |
 | 500 | Any exception (also logged via `Log::error`) | `{"status": false, "message": "An error occurred. Please try again later."}` |
 
-**Pagination:** None — returns the full team roster in one array.
+**Pagination:** Optional — send `page` / `per_page` (see parameters). Without them the full roster comes back in one array, as older app builds expect. Order: user id (unchanged).
 
-**Filters:** None (query-parameterized); scope is entirely determined by the caller's RBAC grant.
+**Filters:** Optional `search`, `department_id`, `designation_id`, `status` (see parameters); scope itself is determined by the caller's RBAC grant (HR / admin every active non-admin employee, a manager their reportees). Built by `App\Services\Team\TeamTodayService` since 2026-12-12: today's week-offs, attendances and approved leaves are read for all members in one query each (was three queries per member).
 
 **Special behavior / notes:** Team membership depends on the resolved scope: `'company'` scope (admin/HR) returns every active, non-admin user in the tenant; `'team'` scope (manager) returns only users reporting to the caller via **any** of their reporting heads (`User::managedBy()`, supporting the multi-reporting-head model). Per-member `status` is derived with this precedence: Holiday > On Leave (approved leave covering today) > Present/Present (Not Checked Out) (from today's `Attendance` row) > Week Off (from `user_weekoffs`, supporting both `date_based` and `day_based` recurring week-offs) > Absent (default).
 
@@ -1227,7 +1234,7 @@ curl -X POST "https://hrms.shurttech.com/api/apply-leave" \
 
 ## GET /view-team-leave
 
-**Purpose:** Manager/HR/Admin view of leave applications across their team or the whole company.
+**Purpose:** Manager/HR/Admin view of leave applications across their team or the whole company. **Never lists the caller's own leaves** (since 2026-12-11, `App\Services\ApproverScope` — before, HR / admin saw their own leaves here too); they are in `GET /view-leave` and go to the caller's own reporting head.
 
 **Auth:** JWT bearer + singleLogin.
 

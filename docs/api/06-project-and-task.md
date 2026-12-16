@@ -31,7 +31,7 @@ Self tasks created **before** 2026-12-14 were stored under the primary head's na
 Controller: `app/Http/Controllers/Api/Project/ProjectController.php`
 
 ### GET /api/user/get-project
-**Purpose:** List projects visible to the current user — all tenant projects if the caller's `role` is `manager`, otherwise only projects they're assigned to.
+**Purpose:** List projects visible to the current user — all of the company's projects if the caller's `role` is `manager` or (since 2026-12-11, HR uses the manager screens) `hr`, otherwise only projects they're assigned to. The all-projects branch is a raw `DB::table` query: until 2026-12-11 it had no `tenant_id` filter and listed every company's projects.
 **Auth:** JWT + Device-Token. **Permission:** none (role-based branch, not RBAC-driven).
 
 **Success response — `200`:**
@@ -47,7 +47,7 @@ Controller: `app/Http/Controllers/Api/Project/ProjectController.php`
 
 ### GET /api/manager/get-project
 **Purpose:** List projects where the current user is either an active assignee or the project head — de-duplicated.
-**Auth:** JWT + Device-Token. **Permission:** none (despite the `manager/` URL prefix, no role/permission gate — any authenticated user can call this).
+**Auth:** JWT + Device-Token. **Permission:** none (despite the `manager/` URL prefix, no role/permission gate — any authenticated user can call this). Same list for every role.
 
 **Success response — `200`:** same item shape as `user/get-project`, but `member_count` only counts assignments with `status = 1`.
 

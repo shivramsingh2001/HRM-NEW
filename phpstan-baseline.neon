@@ -3,6 +3,36 @@ parameters:
 		-
 			message: '#^Relation ''basicDetails'' is not found in App\\Models\\User model\.$#'
 			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/Team/TeamTodayService.php
+
+		-
+			message: '#^Relation ''jobDetails'' is not found in App\\Models\\User model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Services/Team/TeamTodayService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$basicDetails\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Team/TeamTodayService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$jobDetails\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/Team/TeamTodayService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Attendance\:\:\$clock_in\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Team/TeamTodayService.php
+
+		-
+			message: '#^Relation ''basicDetails'' is not found in App\\Models\\User model\.$#'
+			identifier: larastan.relationExistence
 			count: 2
 			path: app/Http/Controllers/Concerns/TeamAttendanceStatus.php
 

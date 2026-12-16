@@ -96,6 +96,35 @@ class MobileFeatureAccessTest extends TestCase
 
         $this->assertSame(app(FeatureService::class)->allForTenant(7), $res->json('data.access.features'));
         $this->assertArrayHasKey('leave', $res->json('data.access.permissions'));
+        $this->assertSame('employee', $res->json('data.user.app_view'));
+        $this->assertNull($res->json('data.user.team_scope'));
+    }
+
+    /** HR opens the manager screens over every employee; role itself stays "hr". */
+    public function test_app_view_and_team_scope_per_role(): void
+    {
+        $expected = [
+            'employee' => ['employee', null],
+            'manager' => ['manager', 'team'],
+            'hr' => ['manager', 'company'],
+            'admin' => ['admin', 'company'],
+        ];
+        foreach ($expected as $role => [$view, $scope]) {
+            $u = $this->user(7, $role);
+
+            $data = $this->withHeaders($this->headers($u))->getJson('/api/user/features')->assertOk()->json('data');
+            $this->assertSame($role, $data['role'], $role);
+            $this->assertSame($view, $data['app_view'], $role);
+            $this->assertSame($scope, $data['team_scope'], $role);
+
+            $login = $this->withHeaders(['X-Tenant' => '7'])
+                ->postJson('/api/login', ['employee_id' => $u->employee_id, 'password' => 'x'])
+                ->assertOk()->assertJson(['success' => true]);
+            $this->assertSame($role, $login->json('data.user.role'), $role);
+            $this->assertSame($view, $login->json('data.user.app_view'), $role);
+            $this->assertSame($scope, $login->json('data.user.team_scope'), $role);
+            $this->assertSame($view, $login->json('data.access.app_view'), $role);
+        }
     }
 
     public function test_location_tracking_reports_company_and_employee_status_separately(): void

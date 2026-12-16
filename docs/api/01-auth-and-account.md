@@ -99,11 +99,39 @@ curl -X POST https://hrms.shurttech.com/api/login \
       "created_at": "2026-01-10T09:00:00.000000Z",
       "updated_at": "2026-09-28T10:00:00.000000Z",
       "face_register": 0,
-      "role": "employee"
-    }
+      "role": "employee",
+      "app_view": "employee",
+      "team_scope": null
+    },
+    "access": { "role": "employee", "app_view": "employee", "team_scope": null, "...": "same block as GET /api/user/features" }
   }
 }
 ```
+
+**`app_view` / `team_scope` (added 2026-12-11)** tell the app which home to open. `role` is never rewritten.
+
+| `role` | `app_view` | `team_scope` | App shows |
+|---|---|---|---|
+| `employee` | `employee` | `null` | Employee screens |
+| `manager` | `manager` | `team` | Employee + Manager screens, own reportees |
+| `hr` | `manager` | `company` | Employee + Manager screens over **every employee** (HR marks their own attendance like any employee) |
+| `admin` | `admin` | `company` | Mobile admin screens (`docs/api/10-mobile-admin.md`) |
+
+The same two keys are also in `data.access` and in `GET /api/user/features`. `team_scope` is what the server applies on the manager APIs; hiding a screen in the app is cosmetic.
+
+**HR on the manager screens — what the app gets (2026-12-11/12, no app change needed beyond picking the home by `app_view`):**
+
+| Manager screen / API | HR (`team_scope = company`) | Manager (`team`) |
+|---|---|---|
+| `GET /api/user/team-view` (+ optional `search`, `department_id`, `designation_id`, `status`, `page`, `per_page` — use paging for HR) | every active non-admin employee | reportees |
+| `GET /api/user/team-profile/{id}` | any employee | reportees (and below) |
+| `GET /api/view-team-leave`, `/api/view-team-expense`, `/api/manager/request/view` | every employee except HR | reportees |
+| `GET /api/manager/attendance/view-regularization` | every employee except HR | reportees |
+| `GET /api/overtime/pending-approvals`, `POST /api/overtime/approve/{id}`, `/reject/{id}` | every employee except HR (was 403) | reportees |
+| Day requests, shift requests, comp-off, floating week-off, site visits (`/api/manager/...`) | every employee except HR | reportees |
+| `GET /api/user/get-project` | all of the company's projects | all of the company's projects |
+
+Approving or rejecting **your own** request is refused for everyone except an admin (`"You can't approve your own request. It goes to your reporting head, HR or admin."`). HR still clocks in, applies for leave, etc. like any employee.
 
 **Error responses**
 
@@ -306,8 +334,9 @@ curl -X POST https://hrms.shurttech.com/api/login-otp \
       "email": "jane@acme.com", "contact": "9876543210", "status": 1,
       "email_verified_at": null, "last_login_token": "a1B2c3...",
       "created_at": "2026-01-10T09:00:00.000000Z", "updated_at": "2026-09-28T10:00:00.000000Z",
-      "face_register": 0, "role": "employee"
-    }
+      "face_register": 0, "role": "employee", "app_view": "employee", "team_scope": null
+    },
+    "access": { "...": "same as /api/login" }
   }
 }
 ```

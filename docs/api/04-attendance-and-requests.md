@@ -487,12 +487,12 @@ curl -X POST https://hrms.shurttech.com/api/user/attendance/regularization \
 ---
 
 ### GET /api/manager/attendance/view-regularization
-**Purpose:** List regularization requests submitted by the caller's direct reportees (manager/admin approval queue).
+**Purpose:** Regularization approval queue. A manager sees their direct reportees' requests; **since 2026-12-11 HR and admin see every employee's** (`App\Services\ApproverScope`, from `RbacService::scopeFor(user, 'attendance', 'approve')` = company). The caller's own requests are never listed.
 **Auth:** JWT + Device-Token. **Permission/role required:** `RbacService::can($user, 'attendance', 'approve')` — checked in code (no route-level `permission:` middleware here, gate is inline).
 
 **Query parameters (filters):** same as the employee endpoint (`status`, `request_type`, `search`, `start_date`, `end_date`) plus `user_id` to filter to one reportee. `per_page` default 15.
 
-**Success response — `200`:** same shape as `view-regularization` plus a `reportees` array (`id`, `name`, `employee_id`, `designation`) listing everyone reporting to the caller.
+**Success response — `200`:** same shape as `view-regularization` plus a `reportees` array (`id`, `name`, `employee_id`, `designation`) listing everyone reporting to the caller — for HR / admin every active non-admin employee except the caller (the key keeps its name for the app).
 
 **Error responses:**
 | Status | Condition | Body |
@@ -752,7 +752,7 @@ curl -X POST https://hrms.shurttech.com/api/request/store \
 ---
 
 ### GET /api/manager/request/view
-**Purpose:** List travel/WFH requests visible to the caller under RBAC scope (own team, or all-tenant for admin/HR).
+**Purpose:** List travel/WFH requests visible to the caller under RBAC scope (own team, or all-tenant for admin/HR). **Never lists the caller's own requests** (since 2026-12-11, `App\Services\ApproverScope`; HR / admin used to see theirs here).
 **Auth:** JWT + Device-Token. **Permission/role required:** route middleware `permission:requests,view`, plus an inline `RbacService::scopeFor($user,'requests','view')` check that must resolve to a scope wider than `own` (`team` or tenant-wide).
 
 **Query parameters (filters):**
@@ -973,8 +973,8 @@ Controller: `app/Http/Controllers/Api/Attendance/OvertimeController.php` (route 
 ---
 
 ### GET /api/overtime/pending-approvals
-**Purpose:** Admin/manager list of the overtime requests of **their reportees** — employees for whom the caller is a reporting head (any head, `user_reporting_heads`). **Since 2026-12-03** it lists every status (pending, approved, rejected), pending first, then newest date; before that it showed only pending requests of the whole company. Built by `App\Services\Attendance\OvertimeTeamListService`. URL and message kept for the production app.
-**Auth:** JWT + Device-Token. **Permission/role required:** inline check `in_array(auth()->user()->role, ['admin','manager'])` — the plain string `role` column, **not** `RbacService`/`permission:` middleware.
+**Purpose:** Overtime approval list. A manager sees **their reportees'** requests — employees for whom the caller is a reporting head (any head, `user_reporting_heads`); **since 2026-12-11 HR and admin see every employee's** (`App\Services\ApproverScope`, scope of `overtime:approve`). The caller's own requests are never listed. **Since 2026-12-03** it lists every status (pending, approved, rejected), pending first, then newest date; before that it showed only pending requests of the whole company. Built by `App\Services\Attendance\OvertimeTeamListService`. URL and message kept for the production app.
+**Auth:** JWT + Device-Token. **Permission/role required:** `RbacService::can($user, 'overtime', 'approve')` inline (admin, HR, manager; since 2026-12-11 — was a plain `role` check for admin/manager only, which locked HR out). An employee gets `403`.
 
 **Query parameters (filters):** `status` (`pending` / `approved` / `rejected`; anything else or left out = all, added 2026-12-03), `from_date`, `to_date`, `user_id`. **Pagination:** `per_page` (default 20).
 
@@ -1003,7 +1003,7 @@ Controller: `app/Http/Controllers/Api/Attendance/OvertimeController.php` (route 
 
 ### POST /api/overtime/approve/{id}
 **Purpose:** Approve a pending overtime request, optionally overriding the approved hour count.
-**Auth:** JWT + Device-Token. **Permission/role required:** plain `role` column, `admin`/`manager` only (same inline check as pending-approvals).
+**Auth:** JWT + Device-Token. **Permission/role required:** `RbacService::can($user, 'overtime', 'approve')` (admin, HR, manager — same check as pending-approvals), then the request must be in scope: HR / admin any employee, a manager only their team, never your own (`SelfApproval`, admin excepted) → `403`.
 
 **Request body:**
 | Field | Type | Required | Notes |
@@ -1027,7 +1027,7 @@ Controller: `app/Http/Controllers/Api/Attendance/OvertimeController.php` (route 
 
 ### POST /api/overtime/reject/{id}
 **Purpose:** Reject a pending overtime request.
-**Auth:** JWT + Device-Token. **Permission/role required:** plain `role` column, `admin`/`manager` only.
+**Auth:** JWT + Device-Token. **Permission/role required:** same as approve (since 2026-12-11 — before, reject had no owner check, so any manager could reject any employee's request). Out of scope or your own → `403` `{"success": false, "message": "You are not authorized to reject this request."}` (or the self-approval message).
 
 **Request body:**
 | Field | Type | Required | Notes |

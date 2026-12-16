@@ -617,7 +617,7 @@ class AuthController extends Controller
                         'created_at'    => $user->created_at,
                         'updated_at'    => $user->updated_at,
                         'face_register' => $user->jobDetails->face_register ?? 0,
-                        'role'          => $user->role,
+                        'role'          => $user->role, ...app(\App\Services\AppAccessService::class)->appView($user),
                     ],
                     'access' => app(\App\Services\AppAccessService::class)->forUser($user),
                 ]

@@ -134,7 +134,7 @@ curl -X POST https://hrms.shurttech.com/api/create-expense \
 ---
 
 ### GET /api/view-team-expense
-**Purpose:** List expense claims visible to the caller under RBAC scope, plus team balances.
+**Purpose:** List expense claims visible to the caller under RBAC scope, plus team balances. **Never lists the caller's own claims** (since 2026-12-11, `App\Services\ApproverScope`; HR / admin used to see theirs here). `POST /api/team/expense-update` on your own claim answers `200 {"success": false, "message": "You can't approve your own request. It goes to your reporting head, HR or admin."}`.
 **Auth:** JWT + Device-Token. **Permission/role required:** `RbacService::scopeFor($user,'expenses','view')` must be `team` or `company`.
 
 **Success response — `200`:**

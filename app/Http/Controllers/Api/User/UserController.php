@@ -198,147 +198,21 @@ class UserController extends Controller
     {
         try {
             $authUser = Auth::user();
-            $teamScope = app(RbacService::class)->scopeFor($authUser, 'team', 'view');
-            if ($teamScope === null || $teamScope === 'own') {
+            $teamService = app(\App\Services\Team\TeamTodayService::class);
+            $teamScope = $teamService->scope($authUser);
+            if ($teamScope === null) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Unauthorized access. Only managers and Hr can view this page.'
                 ], 200);
             }
-            $currentDate = date('Y-m-d');
-            $baseUrl = config('app.url');
 
-            // Get team members based on scope
-            if ($teamScope === 'company') {
-                // Admin/HR: Get all active users
-                $teamMembers = User::where('status', 1)
-                    ->whereNotIn('role', ['admin'])
-                    ->with([
-                        'basicDetails',
-                        'jobDetails.designationRel',
-                        'jobDetails.departmentRel'
-                    ])
-                    ->get();
-            } else {
-                // Manager: Get users reporting to current user (any reporting head)
-                $teamMembers = User::managedBy($authUser->id)
-                    ->where('status', 1)
-                    ->with([
-                        'basicDetails',
-                        'jobDetails.designationRel',
-                        'jobDetails.departmentRel'
-                    ])
-                    ->get();
-            }
-
-            $teamData = [];
-            $statusCount = [
-                'present' => 0,
-                'absent' => 0,
-                'on_leave' => 0,
-                'holiday' => 0,
-                'weekoff' => 0,
-                'total' => $teamMembers->count()
-            ];
-
-            // Check if it's a holiday
-            $isHoliday = Holiday::where('status', 1)->whereDate('start_date', '<=', $currentDate)
-                ->whereDate('start_date', '>=', $currentDate)
-                ->exists();
-
-            $dayName = date('l');
-
-            foreach ($teamMembers as $member) {
-                // Check if today is week off for this user from user_weekoffs table
-                $isWeekOff = DB::table('user_weekoffs')
-                    ->where('user_id', $member->id)
-                    ->where('status', 1)
-                    ->where(function ($query) use ($dayName, $currentDate) {
-                        $query->where(function ($q) use ($currentDate) {
-                            // Date based week off
-                            $q->where('off_type', 'date_based')
-                                ->whereDate('start_date', '<=', $currentDate)
-                                ->whereDate('end_date', '>=', $currentDate);
-                        })->orWhere(function ($q) use ($dayName, $currentDate) {
-                            // Day based week off — no dates = every week (fixed company shift)
-                            $q->where('off_type', 'day_based')
-                                ->where('day_name', $dayName)
-                                ->where(fn ($d) => $d->whereNull('start_date')->orWhereDate('start_date', '<=', $currentDate))
-                                ->where(fn ($d) => $d->whereNull('end_date')->orWhereDate('end_date', '>=', $currentDate));
-                        });
-                    })
-                    ->exists();
-
-                // Get today's attendance
-                $attendance = Attendance::where('user_id', $member->id)
-                    ->whereDate('date', $currentDate)
-                    ->first();
-
-                // Check if on leave
-                $onLeave = Leave::where('user_id', $member->id)
-                    ->where('status', 'approved')
-                    ->whereDate('start_date', '<=', $currentDate)
-                    ->whereRaw('COALESCE(end_date, start_date) >= ?', [$currentDate]) // every day of a multi-day leave
-                    ->exists();
-
-                // Determine status
-                $status = 'Absent';
-
-                if ($attendance && $attendance->clock_in) {
-                    // Clocked in = worked, even on a holiday or an approved leave day (attendance first, as the web calendars).
-                    if ($attendance->clock_out) {
-                        $status = \App\Support\AttendanceDayStatus::forRowOrHours($attendance); // company-policy grade (or policy hours), as /history
-                        $statusCount[$k = \App\Support\AttendanceDayStatus::summaryKey($status)] = ($statusCount[$k] ?? 0) + 1;
-                    } else {
-                        $status = 'Present (Not Checked Out)';
-                        $statusCount['present']++;
-                    }
-                } elseif ($isHoliday) {
-                    $status = 'Holiday';
-                    $statusCount['holiday']++;
-                } elseif ($onLeave) {
-                    $status = 'On Leave';
-                    $statusCount['on_leave']++;
-                } elseif ($isWeekOff) {
-                    $status = 'Week Off';
-                    $statusCount['weekoff']++;
-                } else {
-                    $statusCount['absent']++;
-                }
-
-                $teamData[] = [
-                    'id' => $member->id,
-                    'employee_id' => $member->employee_id,
-                    'name' => $member->name,
-                    'email' => $member->email,
-                    'role' => $member->role,
-                    'designation' => $member->jobDetails?->designationRel?->name,
-                    'department' => $member->jobDetails?->departmentRel?->name,
-                    'profile_image' => $member->basicDetails?->profile_image
-                        ? file_url($member->basicDetails->profile_image, 'profile_photo')
-                        : $baseUrl . '/profile2.jpg',
-                    'punch_in' => $attendance?->clock_in,
-                    'punch_out' => $attendance?->clock_out,
-                    'clock_in_lat' => $attendance?->clock_in_lat,
-                    'clock_in_long' => $attendance?->clock_in_long,
-                    'clock_in_address' => $attendance?->clock_in_address,
-                    'clock_out_lat' => $attendance?->clock_out_lat,
-                    'clock_out_long' => $attendance?->clock_out_long,
-                    'clock_out_address' => $attendance?->clock_out_address,
-                    'status' => $status,
-                    'is_week_off' => $isWeekOff // Optional: include this flag
-                ];
-            }
-
+            // HR / admin: every active employee; a manager: their reportees. Optional search,
+            // department_id, designation_id, status, page / per_page (App\Services\Team\TeamTodayService).
             return response()->json([
                 'status' => true,
                 'message' => 'Team status fetched successfully',
-                'data' => [
-                    'teams' => $teamData,
-                    'count' => $statusCount,
-                    'date' => $currentDate,
-                    'day' => $dayName
-                ]
+                'data' => $teamService->build($authUser, $teamScope, $request->query(), date('Y-m-d')),
             ], 200);
         } catch (\Exception $e) {
             \Log::error('Team attendance error: ' . $e->getMessage(), [
