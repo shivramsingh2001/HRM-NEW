@@ -444,6 +444,11 @@ Route::group(['middleware' => ['tenant']], function () {
             Route::post('/update-status/{id}', [ExpenseController::class, 'updateStatus'])->name('update-status')->whereNumber('id')->middleware('permission:expenses,approve');
             // Admin / HR records an expense for an employee — saved approved (see RaisesOnBehalf).
             Route::post('/on-behalf', [ExpenseController::class, 'storeOnBehalf'])->name('on-behalf')->middleware('role:admin,hr');
+            // A claim with several lines (GRP-…), each saved as its own expense — see ExpenseGroupService.
+            Route::post('/group', [\App\Http\Controllers\Expense\ExpenseGroupController::class, 'store'])->name('group.store');
+            Route::post('/group/on-behalf', [\App\Http\Controllers\Expense\ExpenseGroupController::class, 'storeOnBehalf'])->name('group.on-behalf')->middleware('role:admin,hr');
+            // Approve all / Reject all — the claim's still-pending lines (single lines keep update-status).
+            Route::post('/group/{id}/decide', [\App\Http\Controllers\Expense\ExpenseGroupController::class, 'decide'])->name('group.decide')->whereNumber('id')->middleware('permission:expenses,approve');
 
             Route::get('/payment/{expenseId}', [ExpenseController::class, 'getPayments'])->name('payments')->whereNumber('expenseId');
 
