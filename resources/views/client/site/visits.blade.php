@@ -127,7 +127,7 @@
                         <input type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}" min="{{ $filters['date_from'] ?? '' }}" max="{{ now()->toDateString() }}"
                             aria-label="Visit date to" onchange="this.form.submit()">
                     </div>
-                    <div class="filter-item reset"><a href="{{ $resetUrl }}" class="reset-btn"><i class="feather-refresh-cw"></i> Reset</a></div>
+                    <div class="filter-item reset"><a href="{{ $resetUrl }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a></div>
                 </div>
             </form>
         </x-ui.filter-card>

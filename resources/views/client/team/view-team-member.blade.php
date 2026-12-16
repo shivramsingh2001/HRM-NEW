@@ -390,32 +390,37 @@
 
         .employee-info-card {
             background: #fff;
-            border-radius: 10px;
-            border: 1px solid #e2e8f0;
-            border-left: 3px solid #0D6EFD;
+            border-radius: 12px;
+            border: 1px solid #DBEAFE;
             overflow: hidden;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
         }
 
         .employee-info-card .eic-top {
             display: flex;
             align-items: center;
-            gap: 8px;
-            padding: 6px 10px;
+            gap: 10px;
+            padding: 10px 12px;
+            background: #EFF6FF;
+            border-bottom: 1px solid #DBEAFE;
         }
 
         .employee-info-card .avatar-lg {
-            width: 32px;
-            height: 32px;
+            width: 40px;
+            height: 40px;
             border-radius: 50%;
-            background: #EFF6FF;
+            background: #0D6EFD;
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #0D6EFD;
+            color: #fff;
             font-weight: 700;
-            font-size: 11px;
+            font-size: 13px;
+            letter-spacing: .3px;
             text-transform: uppercase;
             flex-shrink: 0;
+            border: 2px solid #fff;
+            box-shadow: 0 0 0 1px #BFDBFE;
         }
 
         .employee-info-card .info {
@@ -424,10 +429,10 @@
         }
 
         .employee-info-card .info h6 {
-            margin-bottom: 1px;
-            font-weight: 600;
+            margin-bottom: 2px;
+            font-weight: 700;
             color: #0f172a;
-            font-size: 12px;
+            font-size: 13.5px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -435,64 +440,107 @@
 
         .employee-info-card .info p {
             margin-bottom: 0;
-            font-size: 10.5px;
+            font-size: 11px;
             color: #64748b;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .employee-info-card .info p > span:last-child {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .employee-info-card .eic-id {
-            background: #EFF6FF;
+            background: #fff;
             color: #0D6EFD;
+            border: 1px solid #BFDBFE;
             font-weight: 600;
-            font-size: 10px;
-            padding: 0 6px;
-            border-radius: 4px;
-            margin-right: 4px;
+            font-size: 10.5px;
+            padding: 0 7px;
+            border-radius: 5px;
+            flex-shrink: 0;
         }
 
         .employee-info-card .eic-date {
             flex-shrink: 0;
-            font-size: 10.5px;
+            font-size: 11px;
             font-weight: 600;
-            color: #334155;
-            background: #f1f5f9;
-            padding: 2px 7px;
-            border-radius: 6px;
+            color: #0D6EFD;
+            background: #fff;
+            border: 1px solid #BFDBFE;
+            padding: 3px 9px;
+            border-radius: 20px;
             white-space: nowrap;
         }
 
         .employee-info-card .eic-times {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            border-top: 1px solid #e2e8f0;
-            background: #f8fafc;
+            grid-template-columns: repeat(3, 1fr);
         }
 
         .employee-info-card .eic-times > div {
-            padding: 0px 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            min-width: 0;
         }
 
         .employee-info-card .eic-times > div + div {
-            border-left: 1px solid #e2e8f0;
+            border-left: 1px solid #eef2f7;
         }
+
+        .employee-info-card .eic-icon {
+            width: 26px;
+            height: 26px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            flex-shrink: 0;
+            background: #f1f5f9;
+            color: #94a3b8;
+        }
+
+        .employee-info-card .eic-icon.in { background: #DCFCE7; color: #16A34A; }
+        .employee-info-card .eic-icon.out { background: #FEE2E2; color: #DC2626; }
+        .employee-info-card .eic-icon.hrs { background: #EFF6FF; color: #0D6EFD; }
 
         .employee-info-card .eic-label {
             display: block;
-            font-size: 10.5px;
+            font-size: 10px;
             color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: .3px;
+            line-height: 1.3;
         }
 
         .employee-info-card .eic-value {
+            display: block;
             font-size: 12.5px;
-            font-weight: 600;
+            font-weight: 700;
             color: #0f172a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
+
+        .employee-info-card .eic-value.is-empty { color: #94a3b8; font-weight: 500; }
+        .employee-info-card .eic-value.is-open { color: #B45309; }
+        .employee-info-card .eic-times .min-w-0 { min-width: 0; }
+        .employee-info-card .eic-top:last-child { border-bottom: 0; }
 
         /* Shift Info Card */
         .shift-info-card {
-            background: #f0fdf4;
+            background: #EFF6FF;
             border-radius: 10px;
-            padding: 12px 16px;
-            border: 1px solid #bbf7d0;
+            padding: 8px 12px;
+            border: 1px solid #DBEAFE;
         }
 
         .shift-info-card .shift-label {
@@ -607,6 +655,32 @@
         .toast-info {
             background-color: var(--primary) !important;
         }
+
+        /* Mark Attendance drawer: titled sections, compact fields, worked-hours preview (2026-12-16) */
+        #markAttendanceDrawer .mad-section {
+            font-size: 10.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .4px;
+            margin: 14px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #eef2f7;
+        }
+        #markAttendanceDrawer .mad-section:first-child { margin-top: 2px; }
+        #markAttendanceDrawer .form-label { font-size: 11.5px; font-weight: 600; color: #334155; margin-bottom: 3px; }
+        /* field-label icons: small, in line with the label text */
+        #markAttendanceDrawer .form-label > i, #bulkMarkDrawer .form-label > i { font-size: 10.5px !important; line-height: 1; vertical-align: -1px; margin-right: 3px !important; opacity: .9; }
+        #markAttendanceDrawer .form-control { font-size: 12px; }
+        #markAttendanceDrawer .attendance-status-select { padding: 7px 12px; font-size: 12px; border-radius: 8px; }
+        #markAttendanceDrawer .row.g-3 { --bs-gutter-y: .6rem; --bs-gutter-x: .75rem; }
+        #markAttendanceDrawer .form-check-label { font-size: 12px !important; color: #334155; }
+        #markAttendanceDrawer .mad-marked-by {
+            background: var(--primary-light); border: 1px solid var(--border-focus); color: var(--primary);
+            padding: 6px 10px; font-size: 11.5px; border-radius: 8px; margin-top: 8px;
+        }
+        .mad-worked { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px;
+            padding: 6px 10px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; color: #334155; }
+        .mad-worked strong { color: #0f172a; font-size: 13px; }
+        .mad-worked .mad-tag { font-size: 10.5px; font-weight: 600; padding: 1px 8px; border-radius: 10px; }
+        .mad-worked .mad-tag.late, .mad-worked .mad-tag.early { background: #FEF3C7; color: #92400E; }
+        .mad-worked .mad-tag.ok { background: #DCFCE7; color: #166534; }
+        .mad-worked.is-error { background: #FEF2F2; border-color: #FECACA; color: #B91C1C; }
+        .mad-worked.is-warn { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
 
         /* Half Day Status Select Custom Styles */
         .attendance-status-select {
@@ -872,9 +946,7 @@
                     </div>
 
                     <div class="filter-item">
-                        <a href="{{ route('team.index') }}" class="reset-btn">
-                            <i class="feather-refresh-cw"></i> Reset
-                        </a>
+                        <a href="{{ route('team.index') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                     </div>
                 </div>
             </form>
@@ -1166,22 +1238,35 @@
                                 <h6 id="modalEmployeeName">Employee Name</h6>
                                 <p>
                                     <span class="eic-id" id="modalEmployeeId">ID</span>
-                                    <span id="modalEmployeeDesignation">Designation</span>
+                                    <span id="modalEmployeeDesignation" title="Designation">Designation</span>
                                 </p>
                             </div>
                             <span class="eic-date">
-                                <i class="feather-calendar me-1"></i>{{ \Carbon\Carbon::parse(request('date', date('Y-m-d')))->format('d M Y') }}
+                                <i class="feather-calendar me-1"></i><span id="modalMarkDateLabel">{{ \Carbon\Carbon::parse(request('date', date('Y-m-d')))->format('d M Y') }}</span>
                             </span>
                         </div>
-                        {{-- What is recorded for the day right now --}}
+                        {{-- What is recorded for the day right now (hours worked filled by updateRecordedCard()) --}}
                         <div class="eic-times">
                             <div>
-                                <span class="eic-label">Recorded clock in</span>
-                                <span class="eic-value" id="modalRecordedIn">—</span>
+                                <span class="eic-icon in"><i class="feather-log-in"></i></span>
+                                <span class="min-w-0">
+                                    <span class="eic-label">Clock in</span>
+                                    <span class="eic-value" id="modalRecordedIn">—</span>
+                                </span>
                             </div>
                             <div>
-                                <span class="eic-label">Recorded clock out</span>
-                                <span class="eic-value" id="modalRecordedOut">—</span>
+                                <span class="eic-icon out"><i class="feather-log-out"></i></span>
+                                <span class="min-w-0">
+                                    <span class="eic-label">Clock out</span>
+                                    <span class="eic-value" id="modalRecordedOut">—</span>
+                                </span>
+                            </div>
+                            <div>
+                                <span class="eic-icon hrs"><i class="feather-clock"></i></span>
+                                <span class="min-w-0">
+                                    <span class="eic-label">Worked</span>
+                                    <span class="eic-value" id="modalRecordedHours">—</span>
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -1220,12 +1305,11 @@
                         @csrf
                         <input type="hidden" name="user_id" id="markUserId">
                         <input type="hidden" name="user_shift_id" id="markUserShiftId">
-                        <input type="hidden" name="date" id="attendanceDate"
-                            value="{{ request('date', date('Y-m-d')) }}">
 
-                        <!-- Attendance Status + optional range end, side by side -->
-                        <div class="row g-3 mb-3">
-                        <div class="col-md-6">
+                        <div class="mad-section">Status &amp; dates</div>
+                        <!-- Attendance Status, then the day to mark + optional range end side by side -->
+                        <div class="row g-3 mb-1">
+                        <div class="col-12">
                             <label class="form-label">
                                 <i class="feather-check-circle me-1" style="color: var(--icon-color, #0D6EFD);"></i>
                                 Attendance Status <span class="required">*</span>
@@ -1243,6 +1327,17 @@
                             <div class="invalid-feedback"></div>
                         </div>
 
+                        <!-- The day being marked: any past day or today (loads that day's shift + recorded times) -->
+                        <div class="col-md-6">
+                            <label class="form-label" for="attendanceDate">
+                                <i class="feather-calendar me-1" style="color: var(--icon-color, #0D6EFD);"></i>
+                                Date <span class="required">*</span>
+                            </label>
+                            <input type="date" class="form-control" name="date" id="attendanceDate"
+                                value="{{ request('date', date('Y-m-d')) }}" max="{{ date('Y-m-d') }}" required>
+                            <div class="invalid-feedback"></div>
+                        </div>
+
                         <!-- Optional date range: apply the same status from `date` through `end_date` -->
                         <div class="col-md-6">
                             <label class="form-label">
@@ -1257,6 +1352,7 @@
                         </div>
 
                         <div class="row g-3" id="clockTimeFields">
+                            <div class="col-12"><div class="mad-section mb-0">Time</div></div>
                             <div class="col-md-6">
                                 <label class="form-label">
                                     <i class="feather-clock me-1" style="color: var(--icon-color, #0D6EFD);"></i>
@@ -1298,9 +1394,14 @@
                                     </label>
                                 </div>
                             </div>
+                            <!-- Live check of the times: worked hours, late / left early against the shift -->
+                            <div class="col-12">
+                                <div class="mad-worked" id="markWorkedPreview" style="display: none;" aria-live="polite"></div>
+                            </div>
                         </div>
 
-                        <div class="mt-3" id="leaveTypeField" style="display: none;">
+                        <div id="leaveTypeField" style="display: none;">
+                            <div class="mad-section">Leave</div>
                             <label class="form-label">
                                 <i class="feather-calendar me-1" style="color: var(--icon-color, #0D6EFD);"></i>
                                 Leave Type <span class="required">*</span>
@@ -1319,7 +1420,8 @@
                             </small>
                         </div>
 
-                        <div class="mt-3">
+                        <div>
+                            <div class="mad-section">Notes</div>
                             <label class="form-label">
                                 <i class="feather-message-square me-1" style="color: var(--icon-color, #0D6EFD);"></i>
                                 Remarks
@@ -1328,13 +1430,9 @@
                                 placeholder="e.g., Admin marked attendance for {{ \Carbon\Carbon::parse(request('date', date('Y-m-d')))->format('d M Y') }}"></textarea>
                         </div>
 
-                        <div class="mt-2">
-                            <div class="alert alert-info"
-                                style="background: var(--primary-light); border-color: var(--border-focus); color: var(--primary); padding: 8px 12px; font-size: 12px; border-radius: 8px;">
-                                <i class="feather-shield me-1"></i>
-                                Attendance will be marked by: <strong>{{ auth()->user()->name }}</strong>
-                                ({{ auth()->user()->role }})
-                            </div>
+                        <div class="mad-marked-by">
+                            <i class="feather-shield me-1"></i>
+                            Marked by <strong>{{ auth()->user()->name }}</strong> ({{ auth()->user()->role }})
                         </div>
                     </form>
 
@@ -1497,7 +1595,7 @@
     <script>
         $(document).ready(function() {
             // Auto-submit on date change
-            $('input[name="date"]').on('change', function() {
+            $('#filterForm input[name="date"]').on('change', function() {
                 $('#filterForm').submit();
             });
 
@@ -1578,45 +1676,44 @@
             apply(shifts[pick.value]);
         }
 
-        function openMarkAttendanceModal(userId, name, employeeId, designation, punchIn = '', punchOut = '') {
+        // 24h "HH:MM" → "h:mm AM/PM" for the recorded-times strip.
+        function madClock(time) {
+            if (!time) return '—';
+            const [h, m] = time.split(':').map(Number);
+            return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM');
+        }
+
+        // The day's recorded clock in / out → the employee card, the time inputs and the
+        // clock-in only / clock-out only defaults.
+        function applyMarkRecorded(punchIn, punchOut, isToday) {
             const clockInInput = document.getElementById('clockInTime');
             const clockOutInput = document.getElementById('clockOutTime');
-            const stillWorking = document.getElementById('stillWorking');
             const hasRecorded = punchIn !== '';
-
             clockInInput.value = punchIn;
             clockInInput.dataset.recorded = punchIn;
             clockOutInput.value = punchOut;
-
-            // 24h "HH:MM" → "h:mm AM/PM" for the recorded-times strip.
-            const asClock = time => {
-                if (!time) return '—';
-                const [h, m] = time.split(':').map(Number);
-                return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM');
-            };
-            document.getElementById('modalRecordedIn').textContent = asClock(punchIn);
+            document.getElementById('modalRecordedIn').textContent = madClock(punchIn);
             document.getElementById('modalRecordedOut').textContent =
-                punchOut ? asClock(punchOut) : (hasRecorded ? 'Still working' : '—');
+                punchOut ? madClock(punchOut) : (hasRecorded ? 'Still working' : '—');
             // Clocked in and not out yet: today the employee is probably still
             // working; on an earlier date they forgot to clock out.
             const isOpenDay = hasRecorded && punchOut === '';
-            const viewedDate = document.querySelector('input[name="date"]').value || '{{ date('Y-m-d') }}';
-            const isToday = viewedDate === '{{ date('Y-m-d') }}';
             const clockOutOnly = document.getElementById('clockOutOnly');
             clockOutOnly.dataset.available = isOpenDay ? '1' : '';
-            stillWorking.checked = isOpenDay && isToday;
+            document.getElementById('stillWorking').checked = isOpenDay && isToday;
             clockOutOnly.checked = isOpenDay && !isToday;
-            document.getElementById('attendanceStatus').value = 'present';
+            document.getElementById('clockOutNextDay').checked = false;
             onMarkStatusChange();
+            return hasRecorded;
+        }
 
-            // Set employee details
-            document.getElementById('modalEmployeeAvatar').textContent = name.substring(0, 2).toUpperCase();
-            document.getElementById('modalEmployeeName').textContent = name;
-            document.getElementById('modalEmployeeId').textContent = employeeId || 'N/A';
-            document.getElementById('modalEmployeeDesignation').textContent = designation || 'N/A';
-            document.getElementById('markUserId').value = userId;
+        // Shift (and, when the server sends it, the recorded times) for the drawer's date.
+        function loadMarkDay(userId, date, hasRecorded) {
+            const isToday = date === '{{ date('Y-m-d') }}';
+            const clockInInput = document.getElementById('clockInTime');
+            const clockOutInput = document.getElementById('clockOutTime');
+            const stillWorking = document.getElementById('stillWorking');
 
-            // Reset shift info to loading state
             document.getElementById('markUserShiftId').value = '';
             document.getElementById('modalShiftPickWrap').style.display = 'none';
             document.getElementById('modalShiftName').textContent = 'Loading...';
@@ -1625,9 +1722,17 @@
             const shiftType = document.getElementById('modalShiftType');
             shiftType.textContent = '⏳ Loading...';
             shiftType.className = 'shift-badge regular';
+            const drawer = document.getElementById('markAttendanceDrawer');
+            drawer.dataset.loadingDate = date;
 
-            // Fetch shift details
-            const date = document.querySelector('input[name="date"]').value || '{{ date('Y-m-d') }}';
+            const noShift = (label, badge) => {
+                document.getElementById('modalShiftName').textContent = label;
+                document.getElementById('modalShiftStart').textContent = '--:--';
+                document.getElementById('modalShiftEnd').textContent = '--:--';
+                shiftType.textContent = badge;
+                shiftType.className = 'shift-badge no-shift';
+                document.getElementById('shiftNote').style.display = 'none';
+            };
 
             fetch('{{ route('team.get-user-shift') }}', {
                     method: 'POST',
@@ -1636,20 +1741,20 @@
                         'Content-Type': 'application/json',
                         'Accept': 'application/json'
                     },
-                    body: JSON.stringify({
-                        user_id: userId,
-                        date: date
-                    })
+                    body: JSON.stringify({ user_id: userId, date: date })
                 })
                 .then(response => response.json())
                 .then(data => {
+                    if (drawer.dataset.loadingDate !== date) return; // a newer date was picked meanwhile
+                    // The day's own recorded times (any date the admin picks).
+                    if (data.recorded) {
+                        hasRecorded = applyMarkRecorded(data.recorded.clock_in || '', data.recorded.clock_out || '', isToday);
+                    }
                     if (data.success && data.shift) {
                         const shift = data.shift;
                         document.getElementById('modalShiftName').textContent = shift.shift_name || 'Not Assigned';
                         document.getElementById('modalShiftStart').textContent = shift.start_time || '--:--';
                         document.getElementById('modalShiftEnd').textContent = shift.end_time || '--:--';
-
-                        const shiftType = document.getElementById('modalShiftType');
                         if (shift.is_overnight) {
                             shiftType.textContent = '🌙 Overnight Shift';
                             shiftType.className = 'shift-badge overnight';
@@ -1661,7 +1766,6 @@
                             shiftType.className = 'shift-badge regular';
                             document.getElementById('shiftNote').style.display = 'none';
                         }
-
                         // Nothing recorded for the day: default clock in/out to the shift.
                         if (!hasRecorded && shift.start_time) {
                             clockInInput.value = String(shift.start_time).substring(0, 5);
@@ -1669,44 +1773,52 @@
                         if (!hasRecorded && shift.end_time && !stillWorking.checked) {
                             clockOutInput.value = String(shift.end_time).substring(0, 5);
                         }
-
                         // 2+ shifts that day: choose which one this marks.
                         if ((data.shifts || []).length > 1) {
-                            setupShiftPicker(data.shifts, asClock, isToday);
+                            setupShiftPicker(data.shifts, madClock, isToday);
                         }
                     } else {
-                        document.getElementById('modalShiftName').textContent = 'No Shift Assigned';
-                        document.getElementById('modalShiftStart').textContent = '--:--';
-                        document.getElementById('modalShiftEnd').textContent = '--:--';
-                        const shiftType = document.getElementById('modalShiftType');
-                        shiftType.textContent = '⚠️ No Shift';
-                        shiftType.className = 'shift-badge no-shift';
-                        document.getElementById('shiftNote').style.display = 'none';
+                        noShift('No Shift Assigned', '⚠️ No Shift');
                     }
+                    updateWorkedPreview();
                 })
                 .catch(error => {
                     console.error('Error fetching shift:', error);
-                    document.getElementById('modalShiftName').textContent = 'Error Loading Shift';
-                    document.getElementById('modalShiftStart').textContent = '--:--';
-                    document.getElementById('modalShiftEnd').textContent = '--:--';
-                    const shiftType = document.getElementById('modalShiftType');
-                    shiftType.textContent = '⚠️ Error';
-                    shiftType.className = 'shift-badge no-shift';
-                    document.getElementById('shiftNote').style.display = 'none';
+                    noShift('Error Loading Shift', '⚠️ Error');
                 });
+        }
 
-            // Set default remarks
-            const dateFormatted = '{{ \Carbon\Carbon::parse(request('date', date('Y-m-d')))->format('d M Y') }}';
-            const adminName = '{{ auth()->user()->name }}';
+        // The drawer's own date: card pill, default remarks, the range end's limits.
+        function setMarkDate(date) {
+            const d = new Date(date + 'T00:00:00');
+            const label = isNaN(d) ? date : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+            document.getElementById('modalMarkDateLabel').textContent = label;
             document.getElementById('attendanceRemarks').value =
-                `Admin (${adminName}) marked attendance for ${dateFormatted}`;
-
-            // Reset the optional range end to the selected day, and constrain its min.
+                `Admin ({{ auth()->user()->name }}) marked attendance for ${label}`;
             const rangeEnd = document.getElementById('attendanceEndDate');
             if (rangeEnd) {
-                rangeEnd.value = date;
                 rangeEnd.min = date;
+                rangeEnd.value = date;
             }
+        }
+
+        function openMarkAttendanceModal(userId, name, employeeId, designation, punchIn = '', punchOut = '') {
+            const pageDate = document.querySelector('#filterForm input[name="date"]')?.value || '{{ date('Y-m-d') }}';
+            const dateInput = document.getElementById('attendanceDate');
+            dateInput.value = pageDate;
+
+            document.getElementById('attendanceStatus').value = 'present';
+            const hasRecorded = applyMarkRecorded(punchIn, punchOut, pageDate === '{{ date('Y-m-d') }}');
+
+            // Set employee details
+            document.getElementById('modalEmployeeAvatar').textContent = name.substring(0, 2).toUpperCase();
+            document.getElementById('modalEmployeeName').textContent = name;
+            document.getElementById('modalEmployeeId').textContent = employeeId || 'N/A';
+            document.getElementById('modalEmployeeDesignation').textContent = designation || 'N/A';
+            document.getElementById('markUserId').value = userId;
+
+            setMarkDate(pageDate);
+            loadMarkDay(userId, pageDate, hasRecorded);
 
             // Reset the recent-changes panel (lazy-loaded on toggle).
             const logPanel = document.getElementById('attendanceLogPanel');
@@ -1718,6 +1830,19 @@
 
             bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('markAttendanceDrawer')).show();
         }
+
+        // Picking another day in the drawer: that day's shift + recorded times, the range starts there.
+        document.addEventListener('DOMContentLoaded', function () {
+            const dateInput = document.getElementById('attendanceDate');
+            if (!dateInput) return;
+            dateInput.addEventListener('change', function () {
+                const date = dateInput.value;
+                const userId = document.getElementById('markUserId').value;
+                if (!date || !userId) return;
+                setMarkDate(date);
+                loadMarkDay(userId, date, false);
+            });
+        });
 
         /**
          * Toggle + lazy-load the read-only attendance change log for the employee.
@@ -1834,6 +1959,100 @@
             }
             onStillWorkingChange();
         }
+
+        /* Worked-hours preview under Clock In / Clock Out (display only — the server still decides
+           late / early / status). Compares with the shift shown in the drawer when it has times. */
+        function madMinutes(text) {
+            const m = String(text || '').match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
+            if (!m) return null;
+            let h = parseInt(m[1], 10);
+            const min = parseInt(m[2], 10);
+            if (m[3]) { const pm = m[3].toUpperCase() === 'PM'; if (h === 12) h = pm ? 12 : 0; else if (pm) h += 12; }
+            return h * 60 + min;
+        }
+        function madDuration(mins) {
+            const h = Math.floor(mins / 60), m = mins % 60;
+            return h + 'h ' + String(m).padStart(2, '0') + 'm';
+        }
+        function updateWorkedPreview() {
+            const box = document.getElementById('markWorkedPreview');
+            if (!box) return;
+            const status = document.getElementById('attendanceStatus').value;
+            const inV = madMinutes(document.getElementById('clockInTime').value);
+            const outV = madMinutes(document.getElementById('clockOutTime').value);
+            const nextDay = document.getElementById('clockOutNextDay').checked;
+            const sStart = madMinutes(document.getElementById('modalShiftStart').textContent);
+            const sEnd = madMinutes(document.getElementById('modalShiftEnd').textContent);
+            box.className = 'mad-worked';
+            if (!CLOCK_STATUSES.includes(status) || inV === null) { box.style.display = 'none'; return; }
+
+            const tags = [];
+            if (sStart !== null && inV > sStart) tags.push('<span class="mad-tag late">' + madDuration(inV - sStart) + ' late</span>');
+
+            if (isClockInOnly() || outV === null) {
+                box.innerHTML = '<i class="feather-clock"></i> Clock in only — the day stays open until they clock out. ' + tags.join(' ');
+                box.style.display = '';
+                return;
+            }
+            const worked = outV + (nextDay ? 1440 : 0) - inV;
+            if (worked <= 0) {
+                box.classList.add('is-error');
+                box.innerHTML = '<i class="feather-alert-triangle"></i> Clock out is before clock in — tick "Clock-out is on the next day" if they left after midnight.';
+                box.style.display = '';
+                return;
+            }
+            if (sStart !== null && sEnd !== null) {
+                const shiftEnd = sEnd + (sEnd <= sStart ? 1440 : 0);   // overnight shift ends the next day
+                const out = outV + (nextDay ? 1440 : 0);
+                if (out < shiftEnd) tags.push('<span class="mad-tag early">left ' + madDuration(shiftEnd - out) + ' early</span>');
+                if (!tags.length) tags.push('<span class="mad-tag ok">on time</span>');
+            }
+            if (worked > 16 * 60) {
+                box.classList.add('is-warn');
+                tags.push('<span>Over 16 hours — please check the times.</span>');
+            }
+            box.innerHTML = '<i class="feather-clock"></i> <strong>' + madDuration(worked) + '</strong> worked ' + tags.join(' ');
+            box.style.display = '';
+        }
+        /* Employee card: grey "—" when nothing is recorded, amber "Still working", and the hours
+           between the recorded clock in / out (+24h when the clock-out is earlier = next day). */
+        function updateRecordedCard() {
+            const inEl = document.getElementById('modalRecordedIn');
+            const outEl = document.getElementById('modalRecordedOut');
+            const hrsEl = document.getElementById('modalRecordedHours');
+            if (!inEl || !outEl || !hrsEl) return;
+            [inEl, outEl].forEach(function (el) {
+                const t = el.textContent.trim();
+                el.classList.toggle('is-empty', t === '—' || t === '');
+                el.classList.toggle('is-open', /still working/i.test(t));
+            });
+            const a = madMinutes(inEl.textContent), b = madMinutes(outEl.textContent);
+            let txt = '—';
+            if (a !== null && b !== null) {
+                const d = b - a + (b < a ? 1440 : 0);
+                txt = madDuration(d);
+            } else if (a !== null && /still working/i.test(outEl.textContent)) {
+                txt = 'In progress';
+            }
+            if (hrsEl.textContent !== txt) hrsEl.textContent = txt;
+            hrsEl.classList.toggle('is-empty', txt === '—');
+            hrsEl.classList.toggle('is-open', txt === 'In progress');
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            ['clockInTime', 'clockOutTime', 'clockOutNextDay', 'stillWorking', 'clockOutOnly', 'attendanceStatus'].forEach(function (id) {
+                const el = document.getElementById(id);
+                if (el) { el.addEventListener('input', updateWorkedPreview); el.addEventListener('change', updateWorkedPreview); }
+            });
+            // the drawer fills times and the shift from code (no input events): refresh when they change
+            const drawer = document.getElementById('markAttendanceDrawer');
+            if (drawer) drawer.addEventListener('shown.bs.offcanvas', updateWorkedPreview);
+            const obs = new MutationObserver(function () { setTimeout(function () { updateRecordedCard(); updateWorkedPreview(); }, 0); });
+            updateRecordedCard();
+            ['modalShiftStart', 'modalShiftEnd', 'modalRecordedIn', 'modalRecordedOut'].forEach(function (id) {
+                const el = document.getElementById(id);
+                if (el) obs.observe(el, { childList: true, characterData: true, subtree: true });
+            });
+        });
 
         function isClockInOnly() {
             return document.getElementById('attendanceStatus').value === 'present'
@@ -1965,8 +2184,8 @@
             submitBtn.innerHTML = '<i class="feather-loader me-1"></i> Saving...';
             submitBtn.disabled = true;
 
-            // Get the selected date from the filter
-            const selectedDate = document.querySelector('input[name="date"]').value || '{{ date('Y-m-d') }}';
+            // The day picked in the drawer (defaults to the page's date)
+            const selectedDate = document.getElementById('attendanceDate').value || '{{ date('Y-m-d') }}';
             formData.set('date', selectedDate);
             // A chosen shift applies to a single day only; a range marks whole days.
             if (formData.get('end_date') && formData.get('end_date') !== selectedDate) {

@@ -117,9 +117,7 @@
                         </select>
                     </div>
                     <div class="filter-item">
-                        <a href="{{ route('my-assets.index') }}" class="reset-btn">
-                            <i class="feather-refresh-cw"></i> Reset
-                        </a>
+                        <a href="{{ route('my-assets.index') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                     </div>
                 </div>
             </form>

@@ -226,6 +226,7 @@ class TeamController extends Controller
                         ],
                         // 2+ shifts that day: Mark Attendance lets the admin pick one.
                         'shifts' => app(\App\Services\Attendance\TenantShiftResolver::class)->markableShifts((int) $userId, (int) $tenantId, $date),
+                        'recorded' => app(\App\Services\Attendance\TenantShiftResolver::class)->recordedTimes((int) $userId, (int) $tenantId, $date),
                     ]);
                 }
             }
@@ -243,5 +244,4 @@ class TeamController extends Controller
         }
     }
 
-  
 }

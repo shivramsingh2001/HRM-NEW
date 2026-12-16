@@ -801,10 +801,7 @@
                 </div>
 
                 <div class="filter-item" style="min-width: auto;">
-                    <a href="{{ route('attendance-regularization.manage') }}" class="reset-btn">
-                        <i class="feather-refresh-cw"></i>
-                        Reset
-                    </a>
+                    <a href="{{ route('attendance-regularization.manage') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                 </div>
             </div>
         </form>

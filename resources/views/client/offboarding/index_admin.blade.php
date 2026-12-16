@@ -426,7 +426,8 @@
                 @endif
             </div>
 
-            <form action="{{ route('offboarding.index') }}" method="GET" id="filterForm">
+            {{-- Filters apply on their own (data-auto-filter: dropdowns at once, search after typing stops) — no Search button, like the other pages --}}
+            <form action="{{ route('offboarding.index') }}" method="GET" id="filterForm" data-auto-filter data-auto-filter-delay="600">
                 <div class="filter-row">
                     <div class="filter-item">
                         <select name="status" class="filter-select" id="statusFilter">
@@ -485,17 +486,15 @@
                             </ul>
                         </div>
                     </div>
-                    <div class="filter-item">
-                        <input type="text" name="search" class="filter-input" placeholder="Search name / ID / email"
-                            value="{{ request('search') }}">
+                    <div class="filter-item search">
+                        <div class="search-wrapper">
+                            <i class="feather-search"></i>
+                            <input type="text" name="search" class="filter-input" placeholder="Search name / ID / email"
+                                value="{{ request('search') }}">
+                        </div>
                     </div>
                     <div class="filter-item" style="min-width: auto; flex: 0 0 auto;">
-                        <button type="submit" class="filter-submit-btn"><i class="feather-search"></i> Search</button>
-                    </div>
-                    <div class="filter-item" style="min-width: auto; flex: 0 0 auto;">
-                        <a href="{{ route('offboarding.index') }}" class="reset-btn">
-                            <i class="feather-refresh-cw"></i> Reset
-                        </a>
+                        <a href="{{ route('offboarding.index') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                     </div>
                 </div>
             </form>
@@ -692,12 +691,10 @@
 @endsection
 
 @section('script-area')
+    <script src="{{ asset('assets/js/auto-filter.js') }}"></script>
     <script>
         $(document).ready(function() {
-            // Auto-submit on filter change
-            $('.filter-select').on('change', function() {
-                $('#filterForm').submit();
-            });
+            // Filter changes are submitted by auto-filter.js (data-auto-filter on #filterForm).
 
             // Stats card click filter
             $('.stats-card').on('click', function() {

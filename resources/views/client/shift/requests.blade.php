@@ -189,7 +189,7 @@
                     <div class="filter-item date-picker"><input type="date" id="f_from" title="Shift dates from" aria-label="From"></div>
                     <div class="filter-item date-picker"><input type="date" id="f_to" title="Shift dates to" aria-label="To"></div>
                     <div class="filter-item">
-                        <a href="#" class="reset-btn" id="f_reset"><i class="feather-refresh-cw"></i> Reset</a>
+                        <a href="#" class="reset-btn filter-reset-icon" id="f_reset" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                     </div>
                 </form>
             </x-ui.filter-card>

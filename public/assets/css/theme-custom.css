@@ -1740,6 +1740,23 @@ html.app-skin-dark .content-area-header {
 .reset-btn:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
 .reset-btn i { font-size: 12px; }
 .filter-header .reset-btn { height: auto; padding: 4px 12px; font-size: 12px; }
+/* Filter Reset = icon only on every page (2026-12-16): a 34px square with the refresh icon and a
+   "Reset filters" tooltip. .filter-reset-icon is on every filter reset link/button, whatever its
+   older class (reset-btn, btn-reset, btn-sm-custom-outline, btn btn-light …). */
+.filter-reset-icon,
+.filter-wrapper .filter-reset-icon,
+.filter-section .filter-reset-icon {
+    width: 34px !important; min-width: 34px !important; height: 34px !important;
+    padding: 0 !important; gap: 0 !important;
+    display: inline-flex !important; align-items: center; justify-content: center;
+    background: #fff !important; color: #64748b !important;
+    border: 1.5px solid #e2e8f0 !important; border-radius: 8px !important;
+    text-decoration: none; cursor: pointer; flex: none;
+}
+.filter-reset-icon:hover,
+.filter-wrapper .filter-reset-icon:hover,
+.filter-section .filter-reset-icon:hover { background: var(--primary-light) !important; border-color: var(--primary) !important; color: var(--primary) !important; }
+.filter-reset-icon i { font-size: 13px !important; margin: 0 !important; }
 
 @media (max-width: 768px) {
     .filter-wrapper, .filter-section { padding: 12px 14px; }
@@ -1766,6 +1783,42 @@ html.app-skin-dark .content-area-header {
 .filter-section .filter-item.grow { flex: 1 1 220px; }
 .filter-wrapper .filter-item.narrow,
 .filter-section .filter-item.narrow { min-width: 120px; }
+
+/* ONE ROW on desktop (2026-12-16) — every filter bar (lists and reports) keeps all its filters on a
+   single line from 1200px: the filters share the width instead of wrapping at 160px each. Search
+   gets a bit more room, date boxes stay readable, buttons / reset keep their natural size. Below
+   1200px they wrap as before; phones stack them (the 768px rule above). min-width uses !important
+   to beat the inline min-widths some report pages set on a filter. */
+@media (min-width: 1200px) {
+    .filter-wrapper .filter-row,
+    .filter-section .filter-row { flex-wrap: nowrap; gap: 8px; }
+    .filter-wrapper .filter-item,
+    .filter-section .filter-item { flex: 1 1 0; min-width: 0 !important; }
+    .filter-wrapper .filter-item.search,
+    .filter-section .filter-item.search,
+    .filter-wrapper .filter-item.search-filter,
+    .filter-section .filter-item.search-filter,
+    .filter-wrapper .filter-item.grow,
+    .filter-section .filter-item.grow { flex: 1.5 1 0; }
+    .filter-wrapper .filter-item.narrow,
+    .filter-section .filter-item.narrow { flex: .7 1 0; }
+    .filter-wrapper .filter-item:has(input[type="date"], input[type="month"], input[type="week"]),
+    .filter-section .filter-item:has(input[type="date"], input[type="month"], input[type="week"]),
+    .filter-wrapper .filter-item.date-picker,
+    .filter-section .filter-item.date-picker { min-width: 118px !important; }
+    /* reset / buttons / checkboxes: their own width */
+    .filter-wrapper .filter-item:not(:has(select, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), .dropdown, .custom-employee-dropdown)),
+    .filter-section .filter-item:not(:has(select, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), .dropdown, .custom-employee-dropdown)) { flex: 0 0 auto; }
+    /* long option / button text is cut with "…" instead of widening the filter */
+    .filter-wrapper .filter-item > *,
+    .filter-section .filter-item > * { max-width: 100%; }
+    .filter-wrapper .filter-item select,
+    .filter-section .filter-item select { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+    .filter-wrapper .filter-item .btn,
+    .filter-section .filter-item .btn { min-width: 0; }
+    .filter-wrapper .filter-item .select2-container,
+    .filter-section .filter-item .select2-container { width: 100% !important; }
+}
 
 /* ============================================
    PAGINATION — the active page is the primary blue on every page

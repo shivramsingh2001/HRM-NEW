@@ -159,7 +159,7 @@
                     <div class="filter-item">
                         <input type="text" name="search" class="form-control-sm-custom" style="width: 200px;" placeholder="Search title…" value="{{ $filters['search'] ?? '' }}">
                     </div>
-                    <div class="filter-item"><a href="{{ route('broadcast.index') }}" class="btn-sm-custom-outline"><i class="feather-refresh-cw"></i> Reset</a></div>
+                    <div class="filter-item"><a href="{{ route('broadcast.index') }}" class="btn-sm-custom-outline filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a></div>
                 </div>
             </form>
         </x-ui.filter-card>

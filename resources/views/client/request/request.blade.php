@@ -453,10 +453,7 @@
 
                     <!-- Action Buttons -->
                     <div class="filter-item" style="min-width: auto;">
-                        <a href="{{ route('requests.index') }}" class="reset-btn">
-                            <i class="feather-refresh-cw"></i>
-                            Reset
-                        </a>
+                        <a href="{{ route('requests.index') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                     </div>
                 </div>
             </form>

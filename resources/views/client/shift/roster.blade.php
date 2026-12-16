@@ -247,7 +247,7 @@
                                     <i class="feather-search"></i>
                                     <input type="text" name="search" id="rosterSearch" class="form-control form-control-sm" style="width:170px" placeholder="Search name / ID" value="{{ request('search') }}">
                                 </div>
-                                <a href="{{ route('shift.roster', ['view' => $view]) }}" class="btn-reset">Reset</a>
+                                <a href="{{ route('shift.roster', ['view' => $view]) }}" class="btn-reset filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                             </form>
 
                             {{-- <div class="legend">
@@ -402,7 +402,7 @@
                                         <option value="rotating">Rotating</option>
                                     </select>
                                 </div>
-                                <a href="#" class="btn-reset" id="listReset">Reset</a>
+                                <a href="#" class="btn-reset filter-reset-icon" id="listReset" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                                 <div class="quick-range ms-auto" role="group">
                                     <button type="button" class="btn" data-range="today">Today</button>
                                     <button type="button" class="btn" data-range="this-week">Week</button>

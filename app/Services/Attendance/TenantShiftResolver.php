@@ -209,6 +209,22 @@ class TenantShiftResolver
         })->values()->all();
     }
 
+    /**
+     * The day's recorded clock in / out ("H:i", '' when none) — Team → Mark Attendance shows it
+     * when the admin picks a date other than the one the page is showing.
+     *
+     * @return array{clock_in: string, clock_out: string}
+     */
+    public function recordedTimes(int $userId, int $tenantId, string $date): array
+    {
+        $row = DB::table('attendances')
+            ->where('tenant_id', $tenantId)->where('user_id', $userId)->whereDate('date', $date)
+            ->orderBy('id')->first(['clock_in', 'clock_out']);
+        $hm = fn ($at) => $at ? Carbon::parse($at)->format('H:i') : '';
+
+        return ['clock_in' => $hm($row->clock_in ?? null), 'clock_out' => $hm($row->clock_out ?? null)];
+    }
+
     /** The day's primary user_shifts row (id, shift_id), or null. */
     public function primaryRow(int $userId, int $tenantId, string $date): ?object
     {

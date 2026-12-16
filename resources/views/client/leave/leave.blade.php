@@ -327,10 +327,7 @@
                         <input type="date" class="form-control" name="to_date" value="{{ request('to_date') }}">
                     </div>
                     <div class="filter-item narrow">
-                        <a href="{{ route('leave.view') }}" class="reset-btn">
-                            <i class="feather-refresh-cw"></i>
-                            Reset
-                        </a>
+                        <a href="{{ route('leave.view') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                     </div>
                 </div>
             </form>

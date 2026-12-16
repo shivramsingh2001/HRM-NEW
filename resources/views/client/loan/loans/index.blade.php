@@ -408,10 +408,7 @@
                             value="{{ request('search') }}">
                     </div>
                     <div class="filter-item narrow">
-                        <a href="{{ route('loan.requests.index') }}" class="reset-btn">
-                            <i class="feather-refresh-cw"></i>
-                            Reset
-                        </a>
+                        <a href="{{ route('loan.requests.index') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                     </div>
                 </div>
             </form>

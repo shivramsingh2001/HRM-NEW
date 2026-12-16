@@ -270,10 +270,7 @@
                     </div>
 
                     <div class="filter-item" style="min-width: auto;">
-                        <a href="{{ route('my-payroll.my-salary-slips') }}" class="reset-btn">
-                            <i class="feather-refresh-cw"></i>
-                            Reset
-                        </a>
+                        <a href="{{ route('my-payroll.my-salary-slips') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                     </div>
                 </div>
             </form>

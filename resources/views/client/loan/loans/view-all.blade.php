@@ -417,8 +417,7 @@
                         <button type="submit" class="apply-btn"><i class="feather-search"></i> Search</button>
                     </div> --}}
                     <div class="filter-item" style="min-width: auto;">
-                        <a href="{{ route('loan.approvals.pending') }}" class="reset-btn"><i
-                                class="feather-refresh-cw"></i> Reset</a>
+                        <a href="{{ route('loan.approvals.pending') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                     </div>
                 </div>
             </form>

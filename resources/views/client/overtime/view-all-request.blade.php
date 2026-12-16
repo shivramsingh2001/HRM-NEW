@@ -457,14 +457,14 @@
                     Filter Requests
                     @php
                         $activeFilterCount = collect(
-                            request()->only(['status', 'employee', 'from_date', 'to_date'])
+                            request()->only(['search', 'status', 'employee', 'from_date', 'to_date'])
                         )->filter()->count();
                     @endphp
                     @if ($activeFilterCount > 0)
                         <span>{{ $activeFilterCount }} active</span>
                     @endif
                 </div>
-                @if (request()->hasAny(['status', 'employee', 'from_date', 'to_date']))
+                @if (request()->hasAny(['search', 'status', 'employee', 'from_date', 'to_date']))
                     <a href="{{ route('overtime.view-all') }}" class="clear-all-link">
                         <i class="feather-x"></i>
                         Clear All
@@ -474,10 +474,18 @@
 
             <form action="{{ route('overtime.view-all') }}" method="GET" id="filterForm">
                 <div class="filter-row">
+                    <!-- Search: employee name / ID / email or the reason (server: OvertimeController::viewAll) -->
+                    <div class="filter-item search">
+                        <div class="search-wrapper">
+                            <i class="feather-search"></i>
+                            <input type="text" name="search" id="overtimeSearch" placeholder="Search name, ID, email, reason…"
+                                aria-label="Search overtime requests" value="{{ request('search') }}" autocomplete="off">
+                        </div>
+                    </div>
+
                     <!-- Status Filter -->
                     <div class="filter-item">
-                        <label class="form-label">Status</label>
-                        <select name="status" class="filter-select" id="statusFilter">
+                        <select name="status" class="filter-select" id="statusFilter" aria-label="Status">
                             <option value="">All Status</option>
                             <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
                             <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>Approved</option>
@@ -488,7 +496,6 @@
                     @if (in_array($userRole, ['admin', 'manager', 'hr']))
                         <!-- Employee Filter -->
                         <div class="filter-item" style="min-width: 220px;">
-                            <label class="form-label">Employee</label>
                             <div class="custom-employee-dropdown">
                                 <button class="btn btn-light w-100 d-flex align-items-center justify-content-between"
                                     type="button" id="employeeDropdown" data-bs-toggle="dropdown" aria-expanded="false">
@@ -536,30 +543,36 @@
 
                     <!-- Date From Filter -->
                     <div class="filter-item date-range">
-                        <label class="form-label">From Date</label>
-                        <input type="date" name="from_date" class="filter-date" value="{{ request('from_date') }}">
+                        <input type="date" name="from_date" class="filter-date" title="From date" aria-label="From date" value="{{ request('from_date') }}">
                     </div>
 
                     <!-- Date To Filter -->
                     <div class="filter-item date-range">
-                        <label class="form-label">To Date</label>
-                        <input type="date" name="to_date" class="filter-date" value="{{ request('to_date') }}">
+                        <input type="date" name="to_date" class="filter-date" title="To date" aria-label="To date" value="{{ request('to_date') }}">
                     </div>
 
                     <!-- Reset Button -->
                     <div class="filter-item" style="min-width: auto; flex: 0 0 auto;">
-                        <a href="{{ route('overtime.view-all') }}" class="reset-btn">
-                            <i class="feather-refresh-cw"></i>
-                            Reset
-                        </a>
+                        <a href="{{ route('overtime.view-all') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                     </div>
                 </div>
             </form>
 
             <!-- Active Filter Tags -->
-            @if (request()->hasAny(['status', 'employee', 'from_date', 'to_date']))
+            @if (request()->hasAny(['search', 'status', 'employee', 'from_date', 'to_date']))
                 <div class="active-filters">
                     <span class="active-filters-label">Active Filters:</span>
+
+                    @if (request('search'))
+                        <span class="filter-tag">
+                            <i class="feather-search"></i>
+                            Search: {{ \Illuminate\Support\Str::limit(request('search'), 30) }}
+                            <a href="{{ route('overtime.view-all', array_merge(request()->except(['search', 'page']))) }}"
+                                class="remove-tag">
+                                <i class="feather-x"></i>
+                            </a>
+                        </span>
+                    @endif
 
                     @if (request('status'))
                         <span class="filter-tag">
@@ -821,6 +834,15 @@
             $('.filter-select, .filter-date').on('change', function() {
                 $('#filterForm').submit();
             });
+
+            // Search applies after typing stops (and on Enter); keeps the cursor at the end after reload
+            let overtimeSearchTimer = null;
+            $('#overtimeSearch').on('input', function() {
+                clearTimeout(overtimeSearchTimer);
+                overtimeSearchTimer = setTimeout(() => $('#filterForm').submit(), 600);
+            });
+            const ots = document.getElementById('overtimeSearch');
+            if (ots && ots.value) { ots.focus(); ots.setSelectionRange(ots.value.length, ots.value.length); }
 
             // Stats card click filter (same pattern as Tasks "Assigned By Me")
             $('.stats-card').on('click', function() {

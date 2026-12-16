@@ -244,7 +244,7 @@
                         </select>
                         <button class="btn btn-sm btn-primary" type="submit"><i class="feather-search"></i></button>
                         @if (request('search') || request('status') !== null)
-                            <a href="{{ route('shift.index') }}" class="btn btn-sm btn-light">Reset</a>
+                            <a href="{{ route('shift.index') }}" class="btn btn-sm btn-light filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                         @endif
                     </form>
                 </div>

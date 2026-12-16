@@ -16,10 +16,10 @@
         .ui-drawer .form-hint { font-size: 10px; color: #6b7385; margin-top: 3px; display: block; }
         .ui-drawer .error-text { font-size: 10px; color: #dc3545; display: block; margin-top: 2px; }
         .ui-drawer #recordButton { font-size: 11px; padding: 5px 12px; }
-        /* At 480px, col-md-6 pairs (Bootstrap's md breakpoint is viewport-,
-           not container-width, so they don't auto-stack in a narrow drawer)
-           need to stack to one column to stay usable. */
-        #addTaskDrawer .row > [class*="col-"] { flex: 0 0 100%; max-width: 100%; }
+        /* Create Task drawer: Project + Priority and Task Date + Task Deadline sit side by side
+           (2026-12-16, on request — they used to be forced onto one column here). col-md-6 still
+           stacks them on screens under 768px. */
+        #addTaskDrawer .row { --bs-gutter-x: 10px; }
 
         /* ==================== EMPLOYEE AVATAR ==================== */
         .employee-avatar {
@@ -788,10 +788,7 @@
 
                     <!-- Reset Button -->
                     <div class="filter-item" style="min-width: auto;">
-                        <a href="{{ route('task.assigned-by-me') }}" class="reset-btn">
-                            <i class="feather-refresh-cw"></i>
-                            Reset
-                        </a>
+                        <a href="{{ route('task.assigned-by-me') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                     </div>
                 </div>
             </form>

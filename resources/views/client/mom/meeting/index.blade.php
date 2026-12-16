@@ -431,10 +431,7 @@
                         <input type="date" name="date_to" class="filter-date" value="{{ request('date_to') }}">
                     </div>
                     <div class="filter-item" style="min-width: auto;">
-                        <a href="{{ route('meetings.index') }}" class="reset-btn">
-                            <i class="feather-refresh-cw"></i>
-                            Reset
-                        </a>
+                        <a href="{{ route('meetings.index') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
                     </div>
                 </div>
 
