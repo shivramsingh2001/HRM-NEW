@@ -170,7 +170,8 @@ class EmployeeProfileController extends Controller
                 ->orderByRaw("sa.status = 'active' desc")->orderByDesc('sa.start_date')->limit(15)
                 ->get(['sa.*', 's.name as shift_name', 's.start_time', 's.end_time', 's.is_overnight']),
             'weekoffs' => DB::table('user_weekoffs')->where('tenant_id', $tenantId)->where('user_id', $user->id)
-                ->where('status', 1)->orderBy('off_type')->orderBy('start_date')->get(),
+                ->where('status', 1)->where(fn ($q) => $q->where('off_type', 'date_based')->orWhereNull('end_date')->orWhere('end_date', '>=', now()->toDateString())) // hide ended weekly offs
+                ->orderBy('off_type')->orderBy('start_date')->get(),
             // Swap / change requests this employee raised or is the colleague in.
             'shiftRequests' => \App\Models\ShiftRequest::where('tenant_id', $tenantId)
                 ->where(fn ($q) => $q->where('requester_id', $user->id)->orWhere('counterpart_id', $user->id))

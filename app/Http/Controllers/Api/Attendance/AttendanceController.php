@@ -45,7 +45,7 @@ class AttendanceController extends Controller
             // Only $startDate/$endDate are inlined and both are guaranteed to match
             // ^\d{4}-\d{2}-\d{2}$ (see safeDate). Everything else is bound.
             $holidayTenantClause = $tenantId ? ' AND h.tenant_id = ? ' : '';
-
+            $weeksSql = \App\Support\WeekOffRule::sqlCoversDateExpr('wo.weeks_of_month', 'd.date'); // no bindings
             $sql = "
             WITH RECURSIVE dates AS (
                 SELECT DATE('{$startDate}') AS date
@@ -164,10 +164,10 @@ class AttendanceController extends Controller
             LEFT JOIN user_weekoffs wo
                 ON wo.user_id = u.id
                 AND wo.status = 1
-                -- Weekly offs saved without dates apply every week (as WeekOffPredicate).
+                -- Weekly offs saved without dates apply every week, only in their weeks of the month (as WeekOffPredicate).
                 AND ((wo.off_type = 'date_based' AND d.date BETWEEN wo.start_date AND wo.end_date)
                     OR (wo.off_type = 'day_based' AND wo.day_name = DAYNAME(d.date)
-                        AND d.date BETWEEN COALESCE(wo.start_date, d.date) AND COALESCE(wo.end_date, d.date)))
+                        AND d.date BETWEEN COALESCE(wo.start_date, d.date) AND COALESCE(wo.end_date, d.date) AND {$weeksSql}))
             WHERE u.status = 1
             AND u.id = ?
             ORDER BY d.date DESC
@@ -272,9 +272,10 @@ class AttendanceController extends Controller
                         $q->where('off_type', 'date_based')
                             ->whereDate('start_date', '<=', $today)
                             ->whereDate('end_date', '>=', $today);
-                    })->orWhere(function ($q) use ($dayName) {
+                    })->orWhere(function ($q) use ($dayName, $today) {
                         $q->where('off_type', 'day_based')
                             ->where('day_name', $dayName);
+                        \App\Support\WeekOffRule::whereCoversDate($q, \Carbon\Carbon::parse($today));
                     });
                 })
                 ->exists();

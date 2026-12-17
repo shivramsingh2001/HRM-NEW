@@ -42,6 +42,10 @@ class WeekOffPredicate
                 if ($weekoff->end_date && $dateString > Carbon::parse($weekoff->end_date)->format('Y-m-d')) {
                     continue;
                 }
+                // e.g. Saturday only in the 2nd & 4th week; NULL = every week.
+                if (! WeekOffRule::coversWeek($weekoff->weeks_of_month ?? null, $date)) {
+                    continue;
+                }
                 return $weekoff;
             }
 

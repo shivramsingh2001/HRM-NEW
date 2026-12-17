@@ -177,6 +177,9 @@ class AttendanceController extends Controller
      */
     private function getAttendanceData($tenantId, $startDate, $endDate, $userFilterSql, array $userFilterBindings)
     {
+        // e.g. Saturday only in the 2nd & 4th week (no bindings: built from column names only)
+        $weeksSql = \App\Support\WeekOffRule::sqlCoversDateExpr('wo.weeks_of_month', 'd.date');
+
         $query = "
         WITH RECURSIVE dates AS (
             SELECT DATE('{$startDate}') as date
@@ -202,7 +205,8 @@ class AttendanceController extends Controller
             (SELECT wo.id FROM user_weekoffs wo
                 WHERE wo.user_id = u.id AND wo.tenant_id = ? AND wo.status = 1
                   AND ((wo.off_type = 'date_based' AND d.date BETWEEN wo.start_date AND wo.end_date)
-                    OR (wo.off_type = 'day_based' AND wo.day_name = DAYNAME(d.date)))
+                    OR (wo.off_type = 'day_based' AND wo.day_name = DAYNAME(d.date)
+                        AND {$weeksSql}))
                 LIMIT 1) as weekoff_id,
             (SELECT l.id FROM leaves l
                 WHERE l.user_id = u.id AND l.tenant_id = ? AND l.status = 'approved'

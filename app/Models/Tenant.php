@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
  * @property string|null $logo
  * @property string|null $timezone
  * @property string $status active / trial / suspended / …
+ * @property array<int, string>|null $default_weekoff_days
+ * @property array<string, list<int|string>>|null $default_weekoff_weeks day => weeks of the month (CompanyWeekOffService)
  */
 class Tenant extends Model
 {
@@ -56,6 +58,7 @@ class Tenant extends Model
         'allow_multiple_punches',
         'default_shift_id',
         'default_weekoff_days',
+        'default_weekoff_weeks', // {"Saturday":[2,4]} (2026-12-17) — see CompanyWeekOffService
         'field_tracking_enabled',
         'field_tracking_seats',
         'field_tracking_ping_seconds',
@@ -74,6 +77,7 @@ class Tenant extends Model
         'custom_shifts_enabled' => 'boolean',
         'allow_multiple_punches' => 'boolean',
         'default_weekoff_days' => 'array',
+        'default_weekoff_weeks' => 'array',
         'field_tracking_enabled' => 'boolean',
         'leave_carry_forward_enabled' => 'boolean',
         'leave_carry_forward_enabled_at' => 'datetime',

@@ -344,6 +344,23 @@
             box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
         }
 
+        /* ============ WEEKS OF THE MONTH ============ */
+        .wo-weeks { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+        .wo-weeks__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 8px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; }
+        .wo-weeks__row[hidden] { display: none; }
+        .wo-weeks__day { font-size: 11px; font-weight: 600; color: #334155; min-width: 70px; }
+        .wo-weeks__presets, .wo-weeks__boxes { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+        .wo-preset { font-size: 10px; padding: 2px 8px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #475569; cursor: pointer; }
+        .wo-preset:hover { border-color: #0D6EFD; color: #0D6EFD; }
+        .wo-week { position: relative; margin: 0; }
+        .wo-week input { position: absolute; opacity: 0; pointer-events: none; }
+        .wo-week span { display: inline-block; padding: 2px 8px; font-size: 10px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; color: #475569; cursor: pointer; user-select: none; }
+        .wo-week input:checked + span { background: #0D6EFD; border-color: #0D6EFD; color: #fff; }
+        .wo-week input:focus-visible + span { box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15); }
+        .wo-preview { margin-top: 8px; font-size: 10.5px; color: #475569; background: #EFF6FF; border-radius: 8px; padding: 6px 10px; }
+        .wo-preview:empty { display: none; }
+        .wo-preview strong { color: #0B5ED7; }
+
         /* ============ INFO NOTE ============ */
         .info-bar {
             display: flex;
@@ -730,14 +747,16 @@
                                     <label class="field-label">
                                         <i class="feather-calendar"></i> Weekly offs
                                     </label>
-                                    <div class="field-hint mb-1">Applied to every active employee.</div>
+                                    <div class="field-hint mb-1">Applied to every active employee (new employees too). Changes apply from tomorrow.</div>
                                     <div class="day-pills">
                                         @php
-                                            $selectedDays = old('weekoff_days', $tenant->default_weekoff_days ?? []);
+                                            $selectedDays = old('weekoff_days', array_keys($weekoffConfig));
+                                            $selectedWeeks = old('weekoff_weeks', $weekoffConfig);
+                                            $weekOptions = ['1' => '1st', '2' => '2nd', '3' => '3rd', '4' => '4th', '5' => '5th', 'last' => 'Last'];
                                         @endphp
                                         @foreach ($weekdays as $day)
                                             <label class="day-pill">
-                                                <input type="checkbox"
+                                                <input type="checkbox" class="js-wo-day"
                                                     name="weekoff_days[]" value="{{ $day }}"
                                                     id="weekoff_{{ $day }}"
                                                     {{ in_array($day, (array) $selectedDays, true) ? 'checked' : '' }}>
@@ -745,6 +764,35 @@
                                             </label>
                                         @endforeach
                                     </div>
+
+                                    {{-- Which weeks of the month each ticked day is off (none ticked = every week) --}}
+                                    <div class="wo-weeks" id="woWeeks">
+                                        @foreach ($weekdays as $day)
+                                            @php $dayWeeks = array_map('strval', (array) ($selectedWeeks[$day] ?? [])); @endphp
+                                            <div class="wo-weeks__row" data-day="{{ $day }}" @unless (in_array($day, (array) $selectedDays, true)) hidden @endunless>
+                                                <span class="wo-weeks__day">{{ $day }}</span>
+                                                <span class="wo-weeks__presets">
+                                                    <button type="button" class="wo-preset" data-weeks="">Every week</button>
+                                                    <button type="button" class="wo-preset" data-weeks="2,4">2nd &amp; 4th</button>
+                                                    <button type="button" class="wo-preset" data-weeks="1,3">1st &amp; 3rd</button>
+                                                    <button type="button" class="wo-preset" data-weeks="1,3,5">1st, 3rd &amp; 5th</button>
+                                                </span>
+                                                <span class="wo-weeks__boxes">
+                                                    @foreach ($weekOptions as $value => $text)
+                                                        <label class="wo-week">
+                                                            <input type="checkbox" name="weekoff_weeks[{{ $day }}][]" value="{{ $value }}"
+                                                                {{ in_array((string) $value, $dayWeeks, true) ? 'checked' : '' }}>
+                                                            <span>{{ $text }}</span>
+                                                        </label>
+                                                    @endforeach
+                                                </span>
+                                            </div>
+                                        @endforeach
+                                        <div class="field-hint">Tick no week for <em>every week</em>. "Last" = the last one of the month.</div>
+                                    </div>
+                                    @error('weekoff_weeks')<div class="text-danger small">{{ $message }}</div>@enderror
+
+                                    <div class="wo-preview" id="woPreview" aria-live="polite"></div>
                                 </div>
                             </div>
 
@@ -837,5 +885,63 @@
                 if (start && end && box) box.checked = end <= start;
             });
         });
+    </script>
+    <script>
+        // Weekly offs: show a "Which weeks" row per ticked day + preview of the next 3 months' off dates.
+        (function () {
+            'use strict';
+            var box = document.getElementById('woWeeks');
+            var preview = document.getElementById('woPreview');
+            if (!box || !preview) { return; }
+            var dayIndex = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
+            var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+            function rowFor(day) { return box.querySelector('.wo-weeks__row[data-day="' + day + '"]'); }
+            function weeksOf(row) {
+                return Array.prototype.map.call(row.querySelectorAll('input:checked'), function (i) { return i.value; });
+            }
+            // Same rule as App\Support\WeekOffRule: week n = dates 7n-6..7n; "last" = within the final 7 days.
+            function covers(weeks, d) {
+                if (!weeks.length) { return true; }
+                var n = Math.floor((d.getDate() - 1) / 7) + 1;
+                var dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+                return weeks.indexOf(String(n)) !== -1 || (weeks.indexOf('last') !== -1 && d.getDate() + 7 > dim);
+            }
+            function render() {
+                var days = Array.prototype.map.call(document.querySelectorAll('.js-wo-day:checked'), function (c) { return c.value; });
+                Array.prototype.forEach.call(box.querySelectorAll('.wo-weeks__row'), function (row) {
+                    row.hidden = days.indexOf(row.dataset.day) === -1;
+                });
+                if (!days.length) { preview.textContent = ''; return; }
+                var now = new Date(), parts = [];
+                for (var m = 0; m < 3; m++) {
+                    var first = new Date(now.getFullYear(), now.getMonth() + m, 1);
+                    var dim = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+                    var dates = [];
+                    for (var dd = 1; dd <= dim; dd++) {
+                        var d = new Date(first.getFullYear(), first.getMonth(), dd);
+                        days.forEach(function (day) {
+                            if (d.getDay() === dayIndex[day] && covers(weeksOf(rowFor(day)), d)) {
+                                dates.push(dd + ' (' + day.slice(0, 3) + ')');
+                            }
+                        });
+                    }
+                    parts.push('<strong>' + months[first.getMonth()] + ':</strong> ' + (dates.length ? dates.join(', ') : 'none'));
+                }
+                preview.innerHTML = 'Off days &mdash; ' + parts.join(' &middot; ');
+            }
+            document.querySelectorAll('.js-wo-day').forEach(function (c) { c.addEventListener('change', render); });
+            box.addEventListener('change', render);
+            box.addEventListener('click', function (e) {
+                var btn = e.target.closest('.wo-preset');
+                if (!btn) { return; }
+                var wanted = btn.dataset.weeks ? btn.dataset.weeks.split(',') : [];
+                btn.closest('.wo-weeks__row').querySelectorAll('input[type="checkbox"]').forEach(function (i) {
+                    i.checked = wanted.indexOf(i.value) !== -1;
+                });
+                render();
+            });
+            render();
+        })();
     </script>
 @endsection

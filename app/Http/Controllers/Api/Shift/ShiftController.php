@@ -207,12 +207,11 @@ class ShiftController extends Controller
 
             $dayOffNames = UserWeekoffs::where('user_id', $userId)
                 ->where('off_type', 'day_based')
-                ->pluck('day_name')
-                ->all();
+                ->get(); // rows, not names: weeks_of_month / dates apply (WeekOffPredicate)
 
             $shifts = collect();
             for ($d = $startDate->copy(); $d->lte($endDate); $d->addDay()) {
-                if (in_array($d->format('l'), $dayOffNames, true)) {
+                if (\App\Support\WeekOffPredicate::isWeekOff($dayOffNames, $d)) {
                     continue;
                 }
                 $ds = $d->toDateString();
@@ -291,8 +290,7 @@ class ShiftController extends Controller
         // Get day-based week off patterns
         $dayPatterns = UserWeekoffs::where('user_id', $userId)
             ->where('off_type', 'day_based')
-            ->pluck('day_name')
-            ->toArray();
+            ->get(); // rows, not names: weeks_of_month / dates apply (WeekOffPredicate)
 
         return [
             'shifts' => $shifts,
@@ -334,7 +332,7 @@ class ShiftController extends Controller
                 $allShifts->push($dateWeekOffs[$dateString]);
             }
             // Priority 3: Day-based week off pattern
-            elseif (!empty($dayPatterns) && in_array($currentDate->format('l'), $dayPatterns)) {
+            elseif (\App\Support\WeekOffPredicate::isWeekOff(collect($dayPatterns), $currentDate)) {
                 $allShifts->push([
                     'date' => $dateString,
                     'shift_id' => null,

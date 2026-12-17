@@ -8,6 +8,8 @@ use App\Models\Leave;
 use App\Models\User;
 use App\Services\RbacService;
 use App\Support\AttendanceDayStatus;
+use App\Support\WeekOffRule;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -201,7 +203,8 @@ class TeamTodayService
                     ->whereDate('start_date', '<=', $date)->whereDate('end_date', '>=', $date))
                     ->orWhere(fn ($q) => $q->where('off_type', 'day_based')->where('day_name', $dayName)
                         ->where(fn ($d) => $d->whereNull('start_date')->orWhereDate('start_date', '<=', $date))
-                        ->where(fn ($d) => $d->whereNull('end_date')->orWhereDate('end_date', '>=', $date)));
+                        ->where(fn ($d) => $d->whereNull('end_date')->orWhereDate('end_date', '>=', $date))
+                        ->where(fn ($w) => WeekOffRule::whereCoversDate($w, Carbon::parse($date))));
             })
             ->distinct()
             ->pluck('user_id')

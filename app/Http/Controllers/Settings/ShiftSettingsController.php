@@ -7,16 +7,15 @@ use App\Http\Requests\UpdateShiftSettingsRequest;
 use App\Models\Shift;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Models\UserWeekoffs;
 use App\Services\FeatureService;
+use App\Services\Shift\CompanyWeekOffService;
 use App\Support\ShiftWindow;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class ShiftSettingsController extends Controller
 {
-    public function __construct(private FeatureService $features)
+    public function __construct(private FeatureService $features, private CompanyWeekOffService $weekOffs)
     {
     }
 
@@ -43,6 +42,7 @@ class ShiftSettingsController extends Controller
             'tenant' => $tenant,
             'defaultShift' => $defaultShift,
             'weekdays' => UpdateShiftSettingsRequest::WEEKDAYS,
+            'weekoffConfig' => CompanyWeekOffService::forTenant($tenant),
             'activeShiftsCount' => $activeShiftsCount,
             'employeeCount' => $employeeCount,
             'assignedThisMonth' => $assignedThisMonth,
@@ -72,9 +72,11 @@ class ShiftSettingsController extends Controller
                 $shift = $this->upsertDefaultShift($request, $tenant);
                 $tenant->default_shift_id = $shift->id;
 
-                $weekoffDays = array_values($request->input('weekoff_days', []));
-                $tenant->default_weekoff_days = $weekoffDays;
-                $this->regenerateWeeklyOffs($tenant->id, $weekoffDays);
+                // e.g. every Sunday + Saturday in the 2nd & 4th week; changes apply from tomorrow.
+                $config = CompanyWeekOffService::config(array_values($request->input('weekoff_days', [])), (array) $request->input('weekoff_weeks', []));
+                $tenant->default_weekoff_days = array_keys($config);
+                $tenant->default_weekoff_weeks = CompanyWeekOffService::weeksForStorage($config);
+                $this->weekOffs->applyToCompany($tenant->id, $config, (int) Auth::id());
             }
 
             $tenant->custom_shifts_enabled = $enabled;
@@ -85,7 +87,7 @@ class ShiftSettingsController extends Controller
             'success',
             $enabled
                 ? 'Custom shifts enabled. Manage shifts and assignments from the Shifts screen.'
-                : 'Shift settings saved. The whole company now runs on the fixed shift.'
+                : 'Shift settings saved. The whole company now runs on the fixed shift; week-off changes apply from tomorrow.'
         );
     }
 
@@ -124,48 +126,5 @@ class ShiftSettingsController extends Controller
         }
 
         return Shift::create($attrs + ['created_by' => Auth::id(), 'tenant_id' => $tenant->id]);
-    }
-
-    /**
-     * Rebuild the company-wide day_based week-offs for every active employee.
-     */
-    private function regenerateWeeklyOffs(int $tenantId, array $weekoffDays): void
-    {
-        UserWeekoffs::withoutGlobalScopes()
-            ->where('tenant_id', $tenantId)
-            ->where('off_type', 'day_based')
-            ->delete();
-
-        if (empty($weekoffDays)) {
-            return;
-        }
-
-        $userIds = User::withoutGlobalScopes()
-            ->where('tenant_id', $tenantId)
-            ->where('status', 1)
-            ->pluck('id');
-
-        $now = now();
-        $rows = [];
-        foreach ($userIds as $userId) {
-            foreach ($weekoffDays as $day) {
-                $rows[] = [
-                    'tenant_id' => $tenantId,
-                    'user_id' => $userId,
-                    'off_type' => 'day_based',
-                    'day_name' => $day,
-                    'start_date' => null,
-                    'end_date' => null,
-                    'status' => 1,
-                    'created_by' => Auth::id(),
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
-            }
-        }
-
-        foreach (array_chunk($rows, 500) as $chunk) {
-            DB::table('user_weekoffs')->insert($chunk);
-        }
     }
 }

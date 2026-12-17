@@ -223,8 +223,9 @@ class PerformanceDailyScorer
                 $q->where(function ($qq) use ($date) {
                     $qq->where('off_type', 'date_based')
                         ->where('start_date', '<=', $date)->where('end_date', '>=', $date);
-                })->orWhere(function ($qq) use ($dayName) {
+                })->orWhere(function ($qq) use ($dayName, $date) {
                     $qq->where('off_type', 'day_based')->where('day_name', $dayName);
+                    \App\Support\WeekOffRule::whereCoversDate($qq, Carbon::parse($date));
                 });
             })
             ->exists();

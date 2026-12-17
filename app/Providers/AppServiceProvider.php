@@ -52,6 +52,9 @@ class AppServiceProvider extends ServiceProvider
         // RBAC transition (Phase 5.4): keep users.role_id in step with the varchar role.
         User::observe(UserRoleObserver::class);
 
+        // New / re-activated employees of a fixed-shift company get the company week-offs.
+        User::observe(\App\Observers\CompanyWeekOffObserver::class);
+
         // Keep projects.progress_percentage in sync as tasks change.
         Task::observe(TaskProgressObserver::class);
 

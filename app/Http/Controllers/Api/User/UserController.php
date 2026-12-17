@@ -301,10 +301,10 @@ class UserController extends Controller
                                 $q->where('off_type', 'date_based')
                                     ->whereDate('start_date', '<=', $currentDate)
                                     ->whereDate('end_date', '>=', $currentDate);
-                            })->orWhere(function ($q) use ($dayName) {
-                                // Day based week off
-                                $q->where('off_type', 'day_based')
-                                    ->where('day_name', $dayName);
+                            })->orWhere(function ($q) use ($dayName, $currentDate) {
+                                // Day based week off (only its weeks of the month)
+                                $q->where('off_type', 'day_based')->where('day_name', $dayName);
+                                \App\Support\WeekOffRule::whereCoversDate($q, \Carbon\Carbon::parse($currentDate));
                             });
                         })
                         ->exists();

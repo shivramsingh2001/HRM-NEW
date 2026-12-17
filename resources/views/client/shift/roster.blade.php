@@ -147,6 +147,15 @@
         .badge-theme.additional { background: #fef3c7; color: #92400e; }
         .error-text { display: block; font-size: 11px; }
         .wk-date-row { display: flex; gap: 6px; margin-bottom: 6px; }
+        /* Weekly offs: day pills + "which weeks" rows */
+        .seg.seg-sm span { padding: 3px 10px; font-size: 10.5px; }
+        .wo-weeks { margin-top: 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+        .wo-weeks[hidden], .wo-weeks__row[hidden] { display: none; }
+        .wo-weeks__title { font-size: 11px; font-weight: 600; color: #334155; display: flex; align-items: center; gap: 5px; }
+        .wo-weeks__title i { color: #0D6EFD; font-size: 12px; }
+        .wo-weeks__row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; background: #fff; border: 1px solid #edf2f7; border-radius: 8px; padding: 5px 8px; }
+        .wo-weeks__day { min-width: 78px; font-size: 11px; font-weight: 600; color: #0B5ED7; background: #EFF6FF; border-radius: 6px; padding: 3px 8px; text-align: center; }
+        .wo-weeks__hint { font-size: 10.5px; color: #94a3b8; }
         .shift-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
         #assignList table { font-size: 12px; }
         #assignList th, #assignList td { padding: 5px 8px; }
@@ -550,13 +559,31 @@
                                 <label><input type="radio" name="week_off_type" value="date_based"><span>Dates</span></label>
                             </div>
                             <div id="dayBasedSection" style="display:none">
-                                <div class="d-flex flex-wrap gap-2">
+                                <div class="seg wo-days">
                                     @foreach ($weekdays as $day)
-                                        <div class="form-check">
-                                            <input type="checkbox" class="form-check-input" name="week_off_days[]" value="{{ $day }}" id="wd_{{ $day }}">
-                                            <label class="form-check-label" for="wd_{{ $day }}" style="font-size:12px">{{ \Illuminate\Support\Str::substr($day, 0, 3) }}</label>
+                                        <label for="wd_{{ $day }}">
+                                            <input type="checkbox" name="week_off_days[]" value="{{ $day }}" id="wd_{{ $day }}">
+                                            <span>{{ \Illuminate\Support\Str::substr($day, 0, 3) }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                                {{-- Which weeks of the month each ticked day is off (default every week) --}}
+                                <div class="wo-weeks" id="woWeekSelects" hidden>
+                                    <div class="wo-weeks__title"><i class="feather-calendar"></i> Which weeks of the month?</div>
+                                    @foreach ($weekdays as $day)
+                                        <div class="wo-weeks__row" data-wo-day="{{ $day }}" hidden>
+                                            <span class="wo-weeks__day">{{ $day }}</span>
+                                            <div class="seg seg-sm">
+                                                @foreach (['' => 'Every week', '2,4' => '2nd & 4th', '1,3' => '1st & 3rd', '1,3,5' => '1st, 3rd & 5th', 'last' => 'Last'] as $value => $text)
+                                                    <label>
+                                                        <input type="radio" name="week_off_weeks[{{ $day }}]" value="{{ $value }}" @checked($value === '')>
+                                                        <span>{{ $text }}</span>
+                                                    </label>
+                                                @endforeach
+                                            </div>
                                         </div>
                                     @endforeach
+                                    <div class="wo-weeks__hint">e.g. Saturday → 2nd &amp; 4th: only the 2nd and 4th Saturday are off; other Saturdays are working days.</div>
                                 </div>
                             </div>
                             <div id="dateBasedSection" style="display:none">
@@ -849,6 +876,17 @@
                 $('#dayBasedSection').toggle(t === 'day_based'); $('#dateBasedSection').toggle(t === 'date_based'); updatePreview();
             }
             $('input[name="week_off_type"]').on('change', syncWeekOff);
+            // Show the "which weeks" select only for ticked weekly-off days.
+            function syncWeekRows() {
+                let any = false;
+                $('input[name="week_off_days[]"]').each(function () {
+                    $('#woWeekSelects [data-wo-day="' + this.value + '"]').prop('hidden', !this.checked);
+                    any = any || this.checked;
+                });
+                $('#woWeekSelects').prop('hidden', !any);
+            }
+            $(document).on('change', 'input[name="week_off_days[]"], #woWeekSelects input', function () { syncWeekRows(); updatePreview(); });
+            syncWeekRows();
             $(document).on('click', '.add-date', function () {
                 $('#dateBasedContainer').append('<div class="wk-date-row"><input type="date" name="week_off_dates[]" class="form-control">' +
                     '<button type="button" class="btn btn-outline-danger btn-sm remove-date"><i class="feather-x"></i></button></div>');
@@ -867,7 +905,7 @@
                         : t === 'department' ? ($('#department_id option:selected').text() || 'department') + ' dept' : 'everyone';
                 const start = $('#start_date').val() || '—';
                 let offTxt = ''; const wt = $('input[name="week_off_type"]:checked').val();
-                if (wt === 'day_based') { const d = $('input[name="week_off_days[]"]:checked').map((i, el) => el.value).get(); if (d.length) offTxt = ', skipping ' + d.join(', '); }
+                if (wt === 'day_based') { const d = $('input[name="week_off_days[]"]:checked').map((i, el) => { const w = $('input[name="week_off_weeks[' + el.value + ']"]:checked').next('span').text(); return el.value + (w && w !== 'Every week' ? ' (' + w + ')' : ''); }).get(); if (d.length) offTxt = ', skipping ' + d.join(', '); }
                 else if (wt === 'date_based') { const n = $('input[name="week_off_dates[]"]').filter((i, el) => el.value).length; if (n) offTxt = ', skipping ' + n + ' date(s)'; }
 
                 const extra = $('#is_additional').is(':checked');

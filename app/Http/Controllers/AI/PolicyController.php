@@ -117,7 +117,7 @@ class PolicyController extends Controller
             $weekoffs = DB::table('user_weekoffs')->where('tenant_id', $tenantId)->where('user_id', $userId)->where('status', 1)
                 ->where(fn ($q) => $q->where('off_type', 'day_based')->orWhere('end_date', '>=', $today)->orWhere('start_date', '>=', $today))
                 ->orderBy('off_type')->orderBy('start_date')
-                ->get(['off_type', 'day_name', 'start_date', 'end_date', 'description']);
+                ->get(['off_type', 'day_name', 'weeks_of_month', 'start_date', 'end_date', 'description']);
             $shifts = DB::table('shifts')->where('tenant_id', $tenantId)->where('status', 1)->orderBy('start_time')
                 ->get(['id', 'name', 'start_time', 'end_time', 'is_overnight', 'total_hours', 'grace_minutes', 'break_time'])
                 ->map(fn ($s) => [

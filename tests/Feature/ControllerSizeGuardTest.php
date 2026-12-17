@@ -42,7 +42,7 @@ class ControllerSizeGuardTest extends TestCase
         'app/Http/Controllers/AI/ProjectController.php' => [253, 184],
         'app/Http/Controllers/AI/RecruitmentController.php' => [183, 158],
         'app/Http/Controllers/AI/RequestController.php' => [242, 225],
-        'app/Http/Controllers/AI/ShiftController.php' => [470, 114],
+        'app/Http/Controllers/AI/ShiftController.php' => [468, 112],
         'app/Http/Controllers/AI/TaskController.php' => [395, 121],
         'app/Http/Controllers/AI/TeamController.php' => [234, 217],
         'app/Http/Controllers/Api/Attendance/AttendanceController.php' => [491, 186],
@@ -57,7 +57,7 @@ class ControllerSizeGuardTest extends TestCase
         'app/Http/Controllers/Api/Mom/MeetingController.php' => [856, 157],
         'app/Http/Controllers/Api/Offboarding/offboardingController.php' => [555, 83],
         'app/Http/Controllers/Api/Payroll/PayrollController.php' => [448, 97],
-        'app/Http/Controllers/Api/Shift/ShiftController.php' => [389, 114],
+        'app/Http/Controllers/Api/Shift/ShiftController.php' => [387, 112],
         'app/Http/Controllers/Api/Task/TaskController.php' => [886, 240],
         'app/Http/Controllers/Api/User/UserController.php' => [1234, 460],
         'app/Http/Controllers/Attendance/AttendanceContoller.php' => [769, 258],
@@ -97,7 +97,7 @@ class ControllerSizeGuardTest extends TestCase
         'app/Http/Controllers/Team/TeamController.php' => [248, 55],
         'app/Http/Controllers/Team/TeamMemberController.php' => [507, 151],
         'app/Http/Controllers/User/EmployeeEditController.php' => [621, 170],
-        'app/Http/Controllers/User/EmployeeProfileActionController.php' => [597, 88],
+        'app/Http/Controllers/User/EmployeeProfileActionController.php' => [587, 88],
         'app/Http/Controllers/User/UserController.php' => [306, 196],
     ];
 

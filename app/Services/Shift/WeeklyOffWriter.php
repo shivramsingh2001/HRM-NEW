@@ -3,6 +3,7 @@
 namespace App\Services\Shift;
 
 use App\Models\UserWeekoffs;
+use App\Support\WeekOffRule;
 
 /**
  * Saves a recurring (day_based) week-off from the Assign Shift form.
@@ -16,8 +17,11 @@ use App\Models\UserWeekoffs;
 class WeeklyOffWriter
 {
     /** @return 'created'|'updated'|'unchanged' */
-    public function save(int $userId, int $tenantId, string $day, ?string $startDate, ?string $endDate, int $createdBy): string
+    public function save(int $userId, int $tenantId, string $day, ?string $startDate, ?string $endDate, int $createdBy, mixed $weeks = null): string
     {
+        // Which weeks of the month (e.g. 2nd & 4th Saturday); null = every week.
+        $weeks = WeekOffRule::forStorage($weeks);
+
         $existing = UserWeekoffs::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
             ->where('user_id', $userId)
@@ -32,6 +36,7 @@ class WeeklyOffWriter
                 'user_id' => $userId,
                 'off_type' => 'day_based',
                 'day_name' => $day,
+                'weeks_of_month' => $weeks,
                 'start_date' => $startDate,
                 'end_date' => $endDate,
                 'status' => 1,
@@ -42,11 +47,12 @@ class WeeklyOffWriter
         }
 
         $endNow = $existing->getAttribute('end_date') ? substr((string) $existing->getAttribute('end_date'), 0, 10) : null;
-        if ($endNow === $endDate && (int) $existing->getAttribute('status') === 1) {
+        $sameWeeks = WeekOffRule::normalize($existing->getAttribute('weeks_of_month')) === WeekOffRule::normalize($weeks);
+        if ($endNow === $endDate && $sameWeeks && (int) $existing->getAttribute('status') === 1) {
             return 'unchanged';
         }
 
-        $existing->update(['end_date' => $endDate, 'status' => 1]);
+        $existing->update(['end_date' => $endDate, 'weeks_of_month' => $weeks, 'status' => 1]);
 
         return 'updated';
     }

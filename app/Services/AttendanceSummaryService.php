@@ -598,7 +598,8 @@ class AttendanceSummaryService
             if ($wo->end_date && $d->gt(Carbon::parse($wo->end_date))) {
                 return false;
             }
-            return true;
+            // e.g. Saturday only in the 2nd & 4th week (NULL = every week)
+            return \App\Support\WeekOffRule::coversWeek($wo->weeks_of_month ?? null, $d);
         }
 
         return false;

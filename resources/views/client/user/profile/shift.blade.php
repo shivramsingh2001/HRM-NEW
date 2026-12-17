@@ -83,7 +83,14 @@
     @foreach ($weekoffs as $w)
         <span class="p360-chip">
             @if ($w->off_type === 'day_based')
-                Every {{ $w->day_name }}
+                {{-- e.g. "Saturday (2nd & 4th)"; dated rows show when they start / ended --}}
+                {{ \App\Support\WeekOffRule::everyWeek($w->weeks_of_month ?? null) ? 'Every ' . $w->day_name : \App\Support\WeekOffRule::label($w->day_name, $w->weeks_of_month) }}
+                @if ($w->start_date && $w->start_date > now()->toDateString())
+                    <span class="text-muted">· from {{ \Carbon\Carbon::parse($w->start_date)->format('d M Y') }}</span>
+                @endif
+                @if ($w->end_date)
+                    <span class="text-muted">· until {{ \Carbon\Carbon::parse($w->end_date)->format('d M Y') }}</span>
+                @endif
             @else
                 {{ \Carbon\Carbon::parse($w->start_date)->format('d M Y') }}{{ $w->end_date && $w->end_date != $w->start_date ? ' – ' . \Carbon\Carbon::parse($w->end_date)->format('d M Y') : '' }}
             @endif

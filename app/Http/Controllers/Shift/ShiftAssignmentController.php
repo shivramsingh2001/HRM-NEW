@@ -517,7 +517,7 @@ class ShiftAssignmentController extends Controller
                 // Same employee + day + start date = the same row (DB key unique_weekoff): a different
                 // end date updates it instead of a second insert the database refuses (1062).
                 $result = app(\App\Services\Shift\WeeklyOffWriter::class)->save((int) $userId, (int) Auth::user()->tenant_id, (string) $day,
-                    $startDate?->toDateString(), $endDate?->toDateString(), (int) Auth::id());
+                    $startDate?->toDateString(), $endDate?->toDateString(), (int) Auth::id(), $request->input("week_off_weeks.{$day}"));
                 $count += $result === 'unchanged' ? 0 : 1;
             }
         }

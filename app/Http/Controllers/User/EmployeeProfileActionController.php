@@ -22,6 +22,7 @@ use App\Services\AuditLogger;
 use App\Services\EmployeePolicyService;
 use App\Services\LeaveNotificationService;
 use App\Services\LeaveService;
+use App\Services\Shift\CompanyWeekOffService;
 use App\Services\Shift\ShiftMaterializer;
 use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
@@ -235,8 +236,7 @@ class EmployeeProfileActionController extends EmployeeProfileController
 
         return [
             'weekdays' => self::WEEKDAYS,
-            'selected' => DB::table('user_weekoffs')->where('tenant_id', $tenantId)->where('user_id', $user->id)
-                ->where('off_type', 'day_based')->where('status', 1)->pluck('day_name')->unique()->values()->all(),
+            'current' => app(CompanyWeekOffService::class)->currentConfig($tenantId, (int) $user->id), // day => weeks
         ];
     }
 
@@ -555,37 +555,27 @@ class EmployeeProfileActionController extends EmployeeProfileController
         $data = $request->validate([
             'days' => 'nullable|array',
             'days.*' => ['distinct', Rule::in(self::WEEKDAYS)],
+            // Which weeks of the month each day is off (none = every week), e.g. Saturday 2 + 4.
+            'weeks' => 'nullable|array',
+            'weeks.*' => 'nullable|array',
+            'weeks.*.*' => [Rule::in(['1', '2', '3', '4', '5', 'last'])],
         ]);
-        $days = array_values($data['days'] ?? []);
+        $weekOffs = app(CompanyWeekOffService::class);
+        $config = CompanyWeekOffService::config(array_values($data['days'] ?? []), (array) ($data['weeks'] ?? []));
+        $before = $weekOffs->currentConfig($tenantId, $user->id);
 
-        $base = DB::table('user_weekoffs')->where('tenant_id', $tenantId)->where('user_id', $user->id)->where('off_type', 'day_based');
-        $before = (clone $base)->where('status', 1)->pluck('day_name')->unique()->values()->all();
-
-        DB::transaction(function () use ($base, $days, $tenantId, $user) {
-            (clone $base)->delete();
-
-            $now = now();
-            DB::table('user_weekoffs')->insert(array_map(fn ($day) => [
-                'tenant_id' => $tenantId,
-                'user_id' => $user->id,
-                'off_type' => 'day_based',
-                'day_name' => $day,
-                'start_date' => null,
-                'end_date' => null,
-                'status' => 1,
-                'created_by' => Auth::id(),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ], $days));
-
+        // From tomorrow: past days keep their week-offs; single week-off dates are not touched.
+        DB::transaction(function () use ($weekOffs, $config, $tenantId, $user) {
+            $weekOffs->applyToEmployees($tenantId, [(int) $user->id], $config, (int) Auth::id());
             app(ShiftMaterializer::class)->regenerateFrom($tenantId, $user->id, Carbon::tomorrow());
         });
 
-        app(AuditLogger::class)->record('tenant_user', Auth::id(), $tenantId, 'employee.weekoffs_updated', 'users', $user->id, ['days' => $before], ['days' => $days]);
+        app(AuditLogger::class)->record('tenant_user', Auth::id(), $tenantId, 'employee.weekoffs_updated', 'users', $user->id,
+            ['days' => CompanyWeekOffService::describe($before)], ['days' => CompanyWeekOffService::describe($config)]);
 
         return response()->json([
             'success' => true,
-            'message' => $days ? 'Weekly off set to ' . implode(', ', $days) . '.' : 'Weekly offs removed.',
+            'message' => $config ? 'Weekly off set to ' . CompanyWeekOffService::describe($config) . ' from tomorrow.' : 'Weekly offs removed from tomorrow.',
         ]);
     }
 

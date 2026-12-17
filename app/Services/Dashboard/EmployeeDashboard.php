@@ -178,8 +178,8 @@ class EmployeeDashboard
                         break;
                     }
                 } elseif ($weekoff->off_type == 'day_based') {
-                    // Day-based weekoff
-                    if ($weekoff->day_name == $dayName) {
+                    // Day-based weekoff (only its weeks of the month, e.g. 2nd & 4th Saturday)
+                    if ($weekoff->day_name == $dayName && \App\Support\WeekOffRule::coversWeek($weekoff->weeks_of_month ?? null, $currentDate)) {
                         $isWeekoff = true;
                         break;
                     }
@@ -291,7 +291,8 @@ class EmployeeDashboard
             }
             foreach ($isOffDay ? [] : $weekoffs as $weekoff) {
                 if (($weekoff->off_type == 'date_based' && $attentionDate->between($weekoff->start_date, $weekoff->end_date))
-                    || ($weekoff->off_type == 'day_based' && $weekoff->day_name == $dayName)) {
+                    || ($weekoff->off_type == 'day_based' && $weekoff->day_name == $dayName
+                        && \App\Support\WeekOffRule::coversWeek($weekoff->weeks_of_month ?? null, $attentionDate))) {
                     $isOffDay = true;
                     break;
                 }
@@ -741,14 +742,15 @@ class EmployeeDashboard
 
         return UserWeekoffs::where('user_id', $userId)
             ->where('status', 1)
-            ->where(function ($query) use ($date, $dayName) {
+            ->where(function ($query) use ($date, $dayName, $dateObj) {
                 $query->where(function ($q) use ($date) {
                     $q->where('off_type', 'date_based')
                         ->where('start_date', '<=', $date)
                         ->where('end_date', '>=', $date);
-                })->orWhere(function ($q) use ($dayName) {
+                })->orWhere(function ($q) use ($dayName, $dateObj) {
                     $q->where('off_type', 'day_based')
                         ->where('day_name', $dayName);
+                    \App\Support\WeekOffRule::whereCoversDate($q, $dateObj);
                 });
             })
             ->exists();
@@ -777,7 +779,7 @@ class EmployeeDashboard
                         break;
                     }
                 } elseif ($weekoff->off_type == 'day_based') {
-                    if ($weekoff->day_name == $dayName) {
+                    if ($weekoff->day_name == $dayName && \App\Support\WeekOffRule::coversWeek($weekoff->weeks_of_month ?? null, $date)) {
                         $isWeekoff = true;
                         break;
                     }
