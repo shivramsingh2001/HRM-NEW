@@ -240,10 +240,17 @@ class LeaveService
 
     /**
      * Total deductible days for a leave application: walks every calendar
-     * day from $start to $end inclusive, skipping weekends and any tenant
-     * holiday, and applying half-day session counting on the first/last day.
-     * The Leave row itself still stores the full requested start/end date —
-     * only the deducted/reported day count excludes non-working days.
+     * day from $start to $end inclusive, skipping the employee's own days off
+     * and any tenant holiday, and applying half-day session counting on the
+     * first/last day. The Leave row itself still stores the full requested
+     * start/end date — only the deducted/reported day count excludes days off.
+     *
+     * Days off = that employee's week-offs on each date (user_weekoffs via
+     * WeekOffPredicate: Shift Settings / shift assignment / Employee 360, incl.
+     * "2nd & 4th Saturday"), the same rule attendance and payroll use. A
+     * Saturday or Sunday the employee works therefore counts (it used to be
+     * skipped for everyone, so e.g. a Sun–Mon "Week off" leave deducted 1 day).
+     * Without $userId (old callers) the legacy Saturday + Sunday rule is kept.
      */
     public function computeLeaveDays(
         // Any Carbon date: the web controllers pass Illuminate\Support\Carbon,
@@ -252,7 +259,8 @@ class LeaveService
         \Carbon\CarbonInterface $end,
         string $startSession,
         string $endSession,
-        ?int $tenantId = null
+        ?int $tenantId = null,
+        ?int $userId = null
     ): float {
         // Work on mutable copies (the day loop below advances $current in place).
         $start = Carbon::instance($start);
@@ -262,8 +270,10 @@ class LeaveService
             ? Holiday::where('tenant_id', $tenantId)->where('status', 1)->get(['start_date', 'end_date'])
             : collect();
 
-        $isNonWorkingDay = function (Carbon $date) use ($holidays) {
-            if ($date->isSaturday() || $date->isSunday()) {
+        $weekoffs = $userId ? $this->weekoffsFor($userId, $tenantId) : null;
+
+        $isNonWorkingDay = function (Carbon $date) use ($holidays, $weekoffs) {
+            if ($weekoffs === null ? ($date->isSaturday() || $date->isSunday()) : \App\Support\WeekOffPredicate::isWeekOff($weekoffs, $date)) {
                 return true;
             }
 
@@ -292,6 +302,20 @@ class LeaveService
         }
 
         return $total;
+    }
+
+    /**
+     * The employee's week-off rows (company, shift-assignment and Employee 360
+     * ones, ended rows included so past dates keep their own rule).
+     *
+     * @return \Illuminate\Support\Collection<int, \stdClass>
+     */
+    private function weekoffsFor(int $userId, ?int $tenantId): \Illuminate\Support\Collection
+    {
+        return \Illuminate\Support\Facades\DB::table('user_weekoffs')
+            ->where('user_id', $userId)
+            ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
+            ->get(['off_type', 'day_name', 'weeks_of_month', 'start_date', 'end_date', 'status']);
     }
 
     /**
@@ -387,9 +411,9 @@ class LeaveService
             throw new \DomainException($refusal);
         }
 
-        // One request, one row: total_days excludes weekends/holidays,
+        // One request, one row: total_days excludes the employee's week-offs and holidays,
         // but start_date/end_date still store the full requested range.
-        $days = $this->computeLeaveDays($start, $end, $startSession, $endSession, $tenantId);
+        $days = $this->computeLeaveDays($start, $end, $startSession, $endSession, $tenantId, $userId);
         if ($days <= 0) {
             throw new \DomainException('The selected date range has no working days to apply leave for.');
         }
@@ -461,7 +485,7 @@ class LeaveService
             throw new \DomainException($refusal);
         }
 
-        $days = $this->computeLeaveDays($start->copy(), $end->copy(), $startSession, $endSession, $tenantId);
+        $days = $this->computeLeaveDays($start->copy(), $end->copy(), $startSession, $endSession, $tenantId, (int) $employee->id);
         if ($days <= 0) {
             throw new \DomainException('The selected date range has no working days to apply leave for.');
         }

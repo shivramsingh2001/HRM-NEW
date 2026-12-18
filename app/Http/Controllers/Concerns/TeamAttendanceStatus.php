@@ -301,7 +301,9 @@ trait TeamAttendanceStatus
     private function shiftsByUser($userIds, string $date, int $tenantId)
     {
         $label = fn ($shift, bool $extra = false, ?int $id = null) => (object) ['id' => $id, 'name' => $shift->name, 'color' => $shift->color_code ?: '#4f46e5', 'extra' => $extra,
-            'time' => Carbon::parse($shift->start_time)->format('h:i A') . '–' . Carbon::parse($shift->end_time)->format('h:i A')];
+            'time' => Carbon::parse($shift->start_time)->format('h:i A') . '–' . Carbon::parse($shift->end_time)->format('h:i A'),
+            // raw times: the day's shift end (break service "on break now")
+            'start_time' => $shift->start_time, 'end_time' => $shift->end_time, 'is_overnight' => (bool) ($shift->is_overnight ?? false)];
         $resolver = app(\App\Services\Attendance\TenantShiftResolver::class);
         if (! $resolver->isCustomShifts($tenantId)) {
             $default = $resolver->defaultShift($tenantId);

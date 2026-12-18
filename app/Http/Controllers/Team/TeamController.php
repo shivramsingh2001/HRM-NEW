@@ -60,6 +60,7 @@ class TeamController extends Controller
                 'allDepartments' => $options['departments'],
                 'allDesignations' => $options['designations'],
                 'teamData' => $teamDataPaginated,
+                'breaksEnabled' => $list['breaks_enabled'], // Break column (biometric + multiple punches)
                 'statusCount' => $list['counts'],
                 'currentDate' => $currentDate,
                 'dayName' => $dayName,

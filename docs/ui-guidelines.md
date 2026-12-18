@@ -197,3 +197,7 @@ The "Assign Dynamic Payroll Structure" form is one set of partials — use them 
 ## Filter Reset = icon only (2026-12-16)
 
 Every filter bar's Reset is an icon-only 34px square (`feather-refresh-cw`, `title`/`aria-label="Reset filters"`). The links/buttons carry the shared `.filter-reset-icon` class (theme-custom.css, after `.reset-btn`) whatever their older class; report pages already used icon-only `btn-sm-custom-outline` / `reset-button`. New filter bars: `<a href="…" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>` — no "Reset" text.
+
+## Team → Break column (2026-12-17)
+
+`client/team/view-team-member.blade.php`, only when `$breaksEnabled` (biometric + "Allow multiple punches", `BreakTimeService::enabledFor`): a **Break** column after Total Hours. Cell = `.brk-total` light-blue pill with a coffee icon and the total ("40 min" / "1h 05m"), native `title` tooltip listing each break ("01:05 PM – 01:45 PM · 40 min"), `.brk-count` grey line ("2 breaks"); `.brk-badge--now` solid blue pill "On break · since 01:05 PM"; `.brk-badge--warn` amber pill "Check punches" linking to the member page; `—` when none. Total Hours gets a grey `.brk-span` line "In office 9h 08m" (first In → last Out) when there were breaks. CSS lives in that view's `<style>` block.

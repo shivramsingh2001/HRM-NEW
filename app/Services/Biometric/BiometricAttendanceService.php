@@ -169,7 +169,7 @@ class BiometricAttendanceService
         $punchLocal = Carbon::parse($punch->punched_at);
         $punchUtc = $this->calc->toUtc($punchLocal->format('Y-m-d H:i:s'), $tz);
         $this->adoptSinglePunchDay($user->id, $tenantId, $punchLocal, $tz, $device);
-        $direction = $this->resolveDirectionForPunchPipeline($punch, $device, $tenantId, $user->id);
+        $direction = $this->resolveDirectionForPunchPipeline($punch, $device, $tenantId, $user->id, $punchLocal);
         $label = $device?->name ?: $punch->serial_number;
 
         try {
@@ -298,7 +298,7 @@ class BiometricAttendanceService
     }
 
     /** Same priority order as resolveDirection(), but 'auto' reads open-session state from attendance_punches. */
-    private function resolveDirectionForPunchPipeline(BiometricPunch $punch, ?BiometricDevice $device, int $tenantId, int $userId): string
+    private function resolveDirectionForPunchPipeline(BiometricPunch $punch, ?BiometricDevice $device, int $tenantId, int $userId, Carbon $punchLocal): string
     {
         foreach (config('biometric.direction_priority', ['payload', 'device_mode', 'verify_mode', 'auto']) as $src) {
             $d = match ($src) {
@@ -310,7 +310,7 @@ class BiometricAttendanceService
                     default => null,
                 },
                 'verify_mode' => $this->fromVerifyMode($punch->raw_verify_mode),
-                'auto' => $this->fromPunchState($tenantId, $userId),
+                'auto' => $this->fromPunchState($tenantId, $userId, $punchLocal),
                 default => null,
             };
             if ($d) {
@@ -321,16 +321,77 @@ class BiometricAttendanceService
         return 'in';
     }
 
-    private function fromPunchState(int $tenantId, int $userId): string
+    /**
+     * Alternating punches ("auto"): the opposite of the employee's last punch —
+     * but only within the same attendance day. An In left open on an EARLIER
+     * day (forgot the last Out, and the 15 h auto clock-out has not run yet,
+     * e.g. In 19:00 → next punch 09:00) used to turn today's first punch into
+     * an Out and shift every pair after it. Now that stale session is closed
+     * (at its shift end, else in + the company's auto clock-out hours, never
+     * after this punch) and this punch starts today as an In. A night shift's
+     * after-midnight punch still belongs to the day it started (same date rule
+     * as AttendancePunchService), so it stays an Out.
+     */
+    private function fromPunchState(int $tenantId, int $userId, ?Carbon $punchLocal = null): string
     {
         $open = AttendancePunch::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
             ->where('user_id', $userId)
             ->where('status', 'active')
             ->orderByDesc('punched_at')
+            ->orderByDesc('id')
             ->first();
 
-        return ($open && $open->direction === 'in') ? 'out' : 'in';
+        if (! $open || $open->direction !== 'in') {
+            return 'in';
+        }
+        if (! $punchLocal) {
+            return 'out';
+        }
+
+        $resolver = app(TenantShiftResolver::class);
+        $punchDate = $this->calc->resolveAttendanceDate($punchLocal, $resolver->forUserDate($userId, $tenantId, $punchLocal->toDateString()));
+        $openDate = Carbon::parse($open->date)->toDateString();
+        if ($openDate >= $punchDate) {
+            return 'out';
+        }
+
+        $openAt = Carbon::parse($open->punched_at);
+        $shift = $resolver->forUserDate($userId, $tenantId, $openDate);
+        $shiftEnd = $shift ? ShiftWindow::window($openDate, $shift)[1] : null;
+        if ($shiftEnd && $punchLocal->lessThanOrEqualTo($shiftEnd)) {
+            return 'out'; // still inside that day's shift (e.g. a long shift past midnight): a real Out
+        }
+
+        // Same close time attendance:auto-clockout would use (shift end, else
+        // in + the company's hours), never at or after this punch.
+        $hours = max(1, (int) (DB::table('tenants')->where('id', $tenantId)->value('auto_clockout_hours') ?: 15));
+        $cap = $openAt->copy()->addHours($hours);
+        $closeAt = ($shiftEnd && $shiftEnd->greaterThan($openAt) && $shiftEnd->lessThan($cap)) ? $shiftEnd : $cap;
+        $latest = $punchLocal->copy()->subMinute();
+        if ($closeAt->greaterThan($latest)) {
+            $closeAt = $latest->greaterThan($openAt) ? $latest : $openAt->copy();
+        }
+
+        $this->closeStaleSession($open, $tenantId, $userId, $closeAt);
+
+        return 'in';
+    }
+
+    /** Record the missing Out for a forgotten session (same funnel as every punch, audited). */
+    private function closeStaleSession(AttendancePunch $open, int $tenantId, int $userId, Carbon $closeAt): void
+    {
+        app(AttendancePunchService::class)->capture(new PunchInput(
+            userId: $userId,
+            tenantId: $tenantId,
+            direction: 'out',
+            punchedAt: $closeAt,
+            source: 'system',            // same marks as attendance:auto-clockout
+            method: 'auto_clockout',
+            address: 'Auto clock-out',
+            audit: new AuditContext(source: 'auto_clockout', reason: 'Forgotten Out closed by the next day\'s first biometric punch'),
+            metadata: ['auto_clockout' => true, 'closed_by' => 'next_biometric_punch'],
+        ));
     }
 
     private function resolveDirection(BiometricPunch $punch, ?BiometricDevice $device, int $tenantId, int $userId, string $date): string

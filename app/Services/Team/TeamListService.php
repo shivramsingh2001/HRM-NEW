@@ -3,6 +3,8 @@
 namespace App\Services\Team;
 
 use App\Models\User;
+use App\Services\Attendance\BreakTimeService;
+use App\Support\ShiftWindow;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -19,7 +21,7 @@ class TeamListService
 
     /**
      * @param  array{date?: ?string, status?: ?string, search?: ?string, branch_id?: mixed, department_id?: mixed, designation_id?: mixed}  $filters
-     * @return array{members: Collection<int, object>, counts: array<string, int>}
+     * @return array{members: Collection<int, object>, counts: array<string, int>, breaks_enabled: bool}
      */
     public function list(User $viewer, string $date, array $filters = []): array
     {
@@ -31,7 +33,35 @@ class TeamListService
             $members = $members->filter(fn ($member) => $this->matches(strtolower($member->status ?? 'absent'), $status))->values();
         }
 
-        return ['members' => $members, 'counts' => $this->counts($members)];
+        $breaksEnabled = $this->attachBreaks((int) $viewer->tenant_id, $date, $members);
+
+        return ['members' => $members, 'counts' => $this->counts($members), 'breaks_enabled' => $breaksEnabled];
+    }
+
+    /**
+     * Break time from alternating punches (biometric + "Allow multiple punches"
+     * companies only): sets $member->break on every member, one query for all.
+     */
+    private function attachBreaks(int $tenantId, string $date, Collection $members): bool
+    {
+        $breaks = app(BreakTimeService::class);
+        if ($members->isEmpty() || ! $breaks->enabledFor($tenantId)) {
+            return false;
+        }
+
+        $shiftEnds = [];
+        foreach ($members as $member) {
+            $ends = collect($member->shifts ?? [])->filter(fn ($s) => ! empty($s->end_time))
+                ->map(fn ($s) => ShiftWindow::window($date, ['start_time' => $s->start_time, 'end_time' => $s->end_time, 'is_overnight' => $s->is_overnight])[1]);
+            $shiftEnds[(int) $member->id] = $ends->isEmpty() ? null : $ends->max();
+        }
+
+        $byUser = $breaks->forUsersOnDate($tenantId, $members->pluck('id')->map(fn ($id) => (int) $id)->all(), $date, $shiftEnds);
+        foreach ($members as $member) {
+            $member->break = $byUser[(int) $member->id] ?? null;
+        }
+
+        return true;
     }
 
     /** Dropdown options for the Team filters and the mark-attendance form. */

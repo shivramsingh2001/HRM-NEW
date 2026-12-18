@@ -794,6 +794,14 @@
                 font-size: 9px;
             }
         }
+        /* Break column (alternating punches: Out → next In) */
+        .brk-total { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: 12px; color: #0B5ED7; background: #EFF6FF; border-radius: 6px; padding: 2px 8px; cursor: help; white-space: nowrap; }
+        .brk-total i { font-size: 11px; }
+        .brk-count, .brk-span { font-size: 10.5px; color: #94a3b8; margin-top: 2px; white-space: nowrap; }
+        .brk-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; border-radius: 999px; padding: 2px 8px; margin-top: 3px; white-space: nowrap; text-decoration: none; }
+        .brk-badge--now { background: #0D6EFD; color: #fff; }
+        .brk-badge--warn { background: #fef3c7; color: #92400e; }
+        .brk-badge--warn:hover { background: #fde68a; color: #78350f; }
     </style>
 @endsection
 
@@ -991,6 +999,9 @@
                                         <th>Punch In</th>
                                         <th>Punch Out</th>
                                         <th>Total Hours</th>
+                                        @if ($breaksEnabled ?? false)
+                                            <th title="Time between an Out punch and the next In punch">Break</th>
+                                        @endif
                                         <th width="120">Action</th>
                                     </tr>
                                 </thead>
@@ -1178,10 +1189,41 @@
                                                     <span style="font-weight: 600; color: var(--primary);">
                                                         {{ $member->total_hours }} hrs
                                                     </span>
+                                                    @if (($breaksEnabled ?? false) && ($member->break['break_count'] ?? 0) > 0 && $member->break['span_minutes'])
+                                                        <div class="brk-span">In office {{ intdiv($member->break['span_minutes'], 60) }}h {{ str_pad($member->break['span_minutes'] % 60, 2, '0', STR_PAD_LEFT) }}m</div>
+                                                    @endif
                                                 @else
                                                     <span class="text-muted">—</span>
                                                 @endif
                                             </td>
+                                            @if ($breaksEnabled ?? false)
+                                                @php
+                                                    $brk = $member->break ?? null;
+                                                    $fmtMin = fn ($m) => $m >= 60 ? intdiv($m, 60) . 'h ' . str_pad($m % 60, 2, '0', STR_PAD_LEFT) . 'm' : $m . ' min';
+                                                    $brkTip = $brk ? collect($brk['breaks'])->map(fn ($b) => \Carbon\Carbon::parse($b['start'])->format('h:i A') . ' – ' . \Carbon\Carbon::parse($b['end'])->format('h:i A') . ' · ' . $fmtMin($b['minutes']))->implode("\n") : '';
+                                                @endphp
+                                                <td>
+                                                    @if ($brk && $brk['break_count'] > 0)
+                                                        <span class="brk-total" title="{{ $brkTip }}">
+                                                            <i class="feather-coffee"></i> {{ $fmtMin($brk['break_minutes']) }}
+                                                        </span>
+                                                        <div class="brk-count">{{ $brk['break_count'] }} {{ \Illuminate\Support\Str::plural('break', $brk['break_count']) }}</div>
+                                                    @elseif (! ($brk['on_break_since'] ?? null))
+                                                        <span class="text-muted">—</span>
+                                                    @endif
+                                                    @if ($brk['on_break_since'] ?? null)
+                                                        <span class="brk-badge brk-badge--now" title="Last punch was an Out">
+                                                            On break · since {{ \Carbon\Carbon::parse($brk['on_break_since'])->format('h:i A') }}
+                                                        </span>
+                                                    @endif
+                                                    @if ($brk['needs_review'] ?? false)
+                                                        <a href="{{ route('team.member-detail', ['id' => encrypt($member->id)]) }}" class="brk-badge brk-badge--warn"
+                                                            title="A punch is missing (e.g. Out, Out). Breaks may be wrong until the punches are fixed.">
+                                                            <i class="feather-alert-triangle"></i> Check punches
+                                                        </a>
+                                                    @endif
+                                                </td>
+                                            @endif
                                             <td>
                                                 <div class="d-flex gap-1">
                                                     <!-- View Button -->
@@ -1203,7 +1245,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="{{ $canBulkMark ? 12 : 11 }}" class="text-center py-5">
+                                            <td colspan="{{ ($canBulkMark ? 12 : 11) + (($breaksEnabled ?? false) ? 1 : 0) }}" class="text-center py-5">
                                                 <div class="empty-state">
                                                     <i class="feather-users"></i>
                                                     <h4>No Team Members Found</h4>
