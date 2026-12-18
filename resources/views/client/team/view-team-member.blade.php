@@ -799,7 +799,6 @@
         .brk-total i { font-size: 11px; }
         .brk-count, .brk-span { font-size: 10.5px; color: #94a3b8; margin-top: 2px; white-space: nowrap; }
         .brk-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; border-radius: 999px; padding: 2px 8px; margin-top: 3px; white-space: nowrap; text-decoration: none; }
-        .brk-badge--now { background: #0D6EFD; color: #fff; }
         .brk-badge--warn { background: #fef3c7; color: #92400e; }
         .brk-badge--warn:hover { background: #fde68a; color: #78350f; }
     </style>
@@ -1199,7 +1198,8 @@
                                             @if ($breaksEnabled ?? false)
                                                 @php
                                                     $brk = $member->break ?? null;
-                                                    $fmtMin = fn ($m) => $m >= 60 ? intdiv($m, 60) . 'h ' . str_pad($m % 60, 2, '0', STR_PAD_LEFT) . 'm' : $m . ' min';
+                                                    // Under an hour "40 min"; an hour or more "01:30 hours".
+                                                    $fmtMin = fn ($m) => $m >= 60 ? sprintf('%02d:%02d hours', intdiv($m, 60), $m % 60) : $m . ' min';
                                                     $brkTip = $brk ? collect($brk['breaks'])->map(fn ($b) => \Carbon\Carbon::parse($b['start'])->format('h:i A') . ' – ' . \Carbon\Carbon::parse($b['end'])->format('h:i A') . ' · ' . $fmtMin($b['minutes']))->implode("\n") : '';
                                                 @endphp
                                                 <td>
@@ -1208,13 +1208,9 @@
                                                             <i class="feather-coffee"></i> {{ $fmtMin($brk['break_minutes']) }}
                                                         </span>
                                                         <div class="brk-count">{{ $brk['break_count'] }} {{ \Illuminate\Support\Str::plural('break', $brk['break_count']) }}</div>
-                                                    @elseif (! ($brk['on_break_since'] ?? null))
+                                                    @else
+                                                        {{-- An Out with no In after it is not a break yet: it shows once the employee punches In again. --}}
                                                         <span class="text-muted">—</span>
-                                                    @endif
-                                                    @if ($brk['on_break_since'] ?? null)
-                                                        <span class="brk-badge brk-badge--now" title="Last punch was an Out">
-                                                            On break · since {{ \Carbon\Carbon::parse($brk['on_break_since'])->format('h:i A') }}
-                                                        </span>
                                                     @endif
                                                     @if ($brk['needs_review'] ?? false)
                                                         <a href="{{ route('team.member-detail', ['id' => encrypt($member->id)]) }}" class="brk-badge brk-badge--warn"

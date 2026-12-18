@@ -96,4 +96,23 @@ class TeamMembersBreakColumnTest extends TestCase
 
         $this->page()->assertSee('Check punches');
     }
+
+    public function test_an_hour_or_more_shows_as_hours(): void
+    {
+        // Out 13:05 → In 14:35 = 90 minutes.
+        DB::table('attendance_punches')->where('user_id', $this->employee->id)->where('punched_at', "{$this->date} 13:45:00")
+            ->update(['punched_at' => "{$this->date} 14:35:00", 'punched_at_utc' => "{$this->date} 14:35:00"]);
+        $this->gate(true);
+
+        $this->page()->assertSee('01:30 hours')->assertSee('01:05 PM – 02:35 PM · 01:30 hours')->assertDontSee('90 min');
+    }
+
+    public function test_an_out_without_a_next_in_is_not_a_break_yet(): void
+    {
+        // In 10:02, Out 13:05 and nothing after it: no break, no "On break" badge.
+        DB::table('attendance_punches')->where('user_id', $this->employee->id)->where('punched_at', '>=', "{$this->date} 13:45:00")->delete();
+        $this->gate(true);
+
+        $this->page()->assertDontSee('class="brk-total"', false)->assertDontSee('On break');
+    }
 }
