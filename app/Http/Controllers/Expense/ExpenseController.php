@@ -91,7 +91,7 @@ class ExpenseController extends Controller
 
             // Build the expenses query with filters
             $expenseQuery = Expense::where('expenses.user_id', $userId)
-                ->with(['expenseType', 'project', 'payments', 'attachments', 'possibleDuplicateOf:id,expense_number', 'group.expenses:id,expense_group_id,status', 'group.user:id,name,employee_id'])
+                ->with(['expenseType', 'project', 'payments', 'attachments', 'possibleDuplicateOf:id,expense_number'])
                 ->leftJoin('expense_types', 'expenses.expense_type', '=', 'expense_types.id')
                 ->leftJoin('projects', 'expenses.project_id', '=', 'projects.id')
                 ->select([
@@ -281,7 +281,7 @@ class ExpenseController extends Controller
                 ->get(['id', 'name']);
 
             // Build the expenses query
-            $expenseQuery = Expense::with(['user', 'expenseType', 'project', 'payments', 'attachments', 'possibleDuplicateOf:id,expense_number', 'group.expenses:id,expense_group_id,status', 'group.user:id,name,employee_id'])
+            $expenseQuery = Expense::with(['user', 'expenseType', 'project', 'payments', 'attachments', 'possibleDuplicateOf:id,expense_number'])
                 ->join('users', 'expenses.user_id', '=', 'users.id')
                 ->leftJoin('expense_types', 'expenses.expense_type', '=', 'expense_types.id')
                 ->leftJoin('user_job_details', 'expenses.user_id', '=', 'user_job_details.user_id')

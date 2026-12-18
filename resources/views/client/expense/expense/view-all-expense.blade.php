@@ -179,14 +179,6 @@
             margin-top: 2px;
         }
 
-        /* Small status dialog (#statusModal): compact text on top of the shared .compact-modal chrome */
-        #statusModal .modal-title { font-size: 13px; font-weight: 700; }
-        #statusModal .modal-body { padding: 12px 16px !important; }
-        #statusModal .modal-footer { padding: 8px 16px !important; }
-        #statusModal #statusTitle { font-size: 14px; font-weight: 700; color: #0f172a; }
-        #statusModal #statusMessage { font-size: 12px; }
-        #statusModal textarea { font-size: 12px; }
-
         /* One single row on desktop; wraps only below 1200px */
         .filter-row {
             display: flex;
@@ -194,6 +186,7 @@
             align-items: flex-end;
             gap: 8px;
         }
+
 
 
 
@@ -740,12 +733,7 @@
 @section('content-area')
     <x-ui.page-header title="Team Expense" current="Expense Applications" :crumbs="[['label' => 'Expenses', 'url' => route('expense.view-all')]]">
         <x-slot:actions>
-            @if (in_array($userRole ?? null, ['admin', 'hr'], true))
-                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="offcanvas" data-bs-target="#expenseOnBehalfDrawer"
-                    title="Raise a claim for an employee — saved as approved and logged">
-                    <i class="feather-plus me-2"></i><span>Add expense</span>
-                </button>
-            @endif
+            <x-on-behalf.button module="expense" />
         </x-slot:actions>
     </x-ui.page-header>
 
@@ -1053,21 +1041,26 @@
         <div class="row">
             <div class="col-lg-12">
                 <div class="card stretch stretch-full">
-                    {{-- No "Expense Applications" header (removed on request 2026-12-16); the total is in the
-                         pagination footer. The bulk bar shows above the table only while rows are ticked. --}}
+                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h5 class="card-title mb-0">Expense Applications</h5>
+                        <div class="d-flex gap-2 align-items-center flex-wrap">
+                            @if ($canBulk ?? false)
+                                {{-- Bulk approve / reject (Super Admin can switch this off per company) --}}
+                                <div id="bulkBar" class="d-none align-items-center gap-2">
+                                    <span class="small fw-semibold"><span id="bulkCount">0</span> selected</span>
+                                    <button type="button" class="btn btn-primary btn-sm"
+                                        onclick="openBulkModal('approved')"><i class="feather-check me-1"></i>Approve</button>
+                                    <button type="button" class="btn btn-outline-primary btn-sm"
+                                        onclick="openBulkModal('cancelled')"><i class="feather-x me-1"></i>Reject</button>
+                                    <button type="button" class="btn btn-light btn-sm" id="bulkClear">Clear</button>
+                                </div>
+                            @endif
+                            <span class="badge bg-info">
+                                <i class="feather-list me-1"></i>Total: {{ $expenses->total() }}
+                            </span>
+                        </div>
+                    </div>
                     <div class="card-body p-0">
-                        @if ($canBulk ?? false)
-                            {{-- Bulk approve / reject (Super Admin can switch this off per company) --}}
-                            <div id="bulkBar" class="d-none align-items-center gap-2 px-3 py-2"
-                                style="background: #EFF6FF; border-bottom: 1px solid #DBEAFE;">
-                                <span class="small fw-semibold"><span id="bulkCount">0</span> selected</span>
-                                <button type="button" class="btn btn-primary btn-sm"
-                                    onclick="openBulkModal('approved')"><i class="feather-check me-1"></i>Approve</button>
-                                <button type="button" class="btn btn-outline-primary btn-sm"
-                                    onclick="openBulkModal('cancelled')"><i class="feather-x me-1"></i>Reject</button>
-                                <button type="button" class="btn btn-light btn-sm" id="bulkClear">Clear</button>
-                            </div>
-                        @endif
                         <div class="table-responsive">
                             <table class="table" id="expenseList">
                                 <thead>
@@ -1091,12 +1084,8 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {{-- lines of a multi-line claim (GRP-…) kept together under one claim row --}}
-                                    @forelse (\App\Support\ExpenseClaimRows::order($expenses->getCollection()) as $expense)
-                                        @if ($expense->expense_group_id && $expense->claim_first && $expense->group)
-                                            @include('client.expense.expense.partials.claim-row', ['group' => $expense->group, 'colspan' => ($canBulk ?? false) ? 13 : 12, 'showEmployee' => true, 'canDecide' => true])
-                                        @endif
-                                        <tr @if ($expense->expense_group_id) class="claim-line" data-claim="{{ $expense->expense_group_id }}" @endif>
+                                    @forelse ($expenses as $expense)
+                                        <tr>
                                             @if ($canBulk ?? false)
                                                 <td>
                                                     @if ($expense->status === 'pending')
@@ -1108,9 +1097,6 @@
                                             <td class="text-bold">
                                                 {{ $expense->expense_number ?? 'NA' }}
                                                 <x-on-behalf.badge :by="$expense->created_by" :owner="$expense->user_id" />
-                                                @if ($expense->expense_group_id && $expense->claim_pos)
-                                                    <div class="claim-pos">{{ $expense->group?->group_number }} · {{ $expense->claim_pos }}</div>
-                                                @endif
                                                 @if ($expense->possible_duplicate_of)
                                                     {{-- Flag for the approver, never a block: same person, category, amount and date. --}}
                                                     <div><span class="badge bg-warning text-dark" style="font-size:10px"
@@ -1256,21 +1242,11 @@
 @endsection
 
 @section('create-modal')
-    @if (in_array($userRole ?? null, ['admin', 'hr'], true))
-        {{-- Add expense for an employee: the same claim drawer as My Expenses, saved approved (expense.group.on-behalf). --}}
-        @include('client.expense.expense.partials.claim-drawer', [
-            'drawerId' => 'expenseOnBehalfDrawer',
-            'action' => route('expense.group.on-behalf'),
-            'expenseTypes' => $expenseTypes,
-            'projects' => $projects,
-            'onBehalf' => true,
-        ])
-    @endif
+    <x-on-behalf.modal module="expense" />
 
     <!-- Status Update Modal -->
-    {{-- Small approve / reject dialog (also Approve all / Reject all of a claim) — compact-modal, 380px. --}}
     <div class="modal fade" id="statusModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-sm compact-modal compact-modal-plain">
+        <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title">Update Expense Status</h5>
@@ -1280,25 +1256,23 @@
                     @csrf
                     <input type="hidden" name="expense_id" id="expense_id">
                     <input type="hidden" name="status" id="status_value">
-                    {{-- set by openClaimModal(): Approve all / Reject all of a claim --}}
-                    <input type="hidden" id="claim_action" value="">
 
                     <div class="modal-body">
-                        <div class="text-center mb-2">
-                            <div id="statusIcon" class="mb-1"></div>
-                            <h6 id="statusTitle" class="mb-1"></h6>
-                            <p class="text-muted mb-0" id="statusMessage"></p>
+                        <div class="text-center mb-4">
+                            <div id="statusIcon" class="mb-3"></div>
+                            <h4 id="statusTitle"></h4>
+                            <p class="text-muted" id="statusMessage"></p>
                         </div>
 
-                        <div>
+                        <div class="mb-3">
                             <label for="remarks" class="form-label">Remarks <small
                                     class="text-muted">(Optional)</small></label>
-                            <textarea class="form-control form-control-sm" id="remarks" name="remarks" rows="2"
-                                placeholder="Add remarks or reason…"></textarea>
+                            <textarea class="form-control" id="remarks" name="remarks" rows="3"
+                                placeholder="Add remarks or reason for this action..."></textarea>
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-modal-cancel" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                         <button type="submit" class="btn" id="confirmButton">Confirm</button>
                     </div>
                 </form>
@@ -1494,7 +1468,7 @@
                 const form = $(this);
                 const expenseId = $('#expense_id').val();
                 const status = $('#status_value').val();
-                const actionUrl = $('#claim_action').val() || ("{{ url('expense/update-status') }}/" + expenseId);
+                const actionUrl = "{{ url('expense/update-status') }}/" + expenseId;
                 let formData = form.serialize();
                 // Set when the approver just agreed to "cover the shortfall" (see the 400 handler below).
                 if (window.coverShortfallNext) {
@@ -1568,18 +1542,7 @@
         });
 
         // Open status modal
-        // Approve all / Reject all — every still-pending line of a claim (GRP-…), same dialog.
-        function openClaimModal(groupId, status, number, pending) {
-            openStatusModal('', status);
-            $('#claim_action').val("{{ url('expense/group') }}/" + groupId + '/decide');
-            const what = pending + ' pending ' + (pending === 1 ? 'expense' : 'expenses') + ' of claim ' + number;
-            $('#statusTitle').text(status === 'approved' ? 'Approve all' : 'Reject all');
-            $('#statusMessage').text((status === 'approved' ? 'Approve ' : 'Reject ') + what + '? The same remark is saved on each.');
-            $('#confirmButton').text(status === 'approved' ? 'Approve all' : 'Reject all');
-        }
-
         function openStatusModal(id, status) {
-            $('#claim_action').val('');
             $('#expense_id').val(id);
             $('#status_value').val(status);
 
@@ -1589,12 +1552,12 @@
             const confirmBtn = $('#confirmButton');
 
             if (status === 'approved') {
-                iconDiv.html('<i class="feather-check-circle" style="font-size: 34px; color: #10b981;"></i>');
+                iconDiv.html('<i class="feather-check-circle" style="font-size: 64px; color: #10b981;"></i>');
                 title.html('Approve Expense');
                 message.html('Are you sure you want to approve this expense?');
                 confirmBtn.removeClass('btn-danger').addClass('btn-success').text('Approve');
             } else {
-                iconDiv.html('<i class="feather-x-circle" style="font-size: 34px; color: #ef4444;"></i>');
+                iconDiv.html('<i class="feather-x-circle" style="font-size: 64px; color: #ef4444;"></i>');
                 title.html('Reject Expense');
                 message.html('Are you sure you want to reject this expense?');
                 confirmBtn.removeClass('btn-success').addClass('btn-danger').text('Reject');
@@ -1612,7 +1575,7 @@
                 return;
             }
 
-            let rows = table.querySelectorAll('tbody tr:not(.claim-row)');
+            let rows = table.querySelectorAll('tbody tr');
             let csv = [];
 
             // Add headers
@@ -1668,7 +1631,6 @@
         // Modal hidden event
         $('#statusModal').on('hidden.bs.modal', function() {
             $('#remarks').val('');
-            $('#claim_action').val('');
             $('#confirmButton').prop('disabled', false).html('Confirm');
         });
     </script>

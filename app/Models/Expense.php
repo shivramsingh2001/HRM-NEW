@@ -63,7 +63,6 @@ class Expense extends Model
         'payout_channel',
         'payroll_target_month',
         'is_billable',
-        'expense_group_id', // the multi-line claim this expense belongs to (ExpenseGroup), NULL = single
 
     ];
 
@@ -99,12 +98,6 @@ class Expense extends Model
     public function project()
     {
         return $this->belongsTo(Project::class);
-    }
-
-    /** The multi-line claim (GRP-…) this expense is one line of, if any. */
-    public function group(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(ExpenseGroup::class, 'expense_group_id');
     }
 
     /**

@@ -378,41 +378,49 @@
             }
         }
 
-        /* ==================== EDIT EXPENSE MODAL - small font,
+        /* ==================== ADD/EDIT EXPENSE MODALS - small font,
            small margin/padding, same treatment as the Overtime modals ==================== */
+        #addexpenseModal .modal-header,
         #editexpenseModal .modal-header {
             background: #fff !important;
             border-bottom: 1px solid #edf2f7 !important;
             padding: 10px 16px !important;
         }
 
+        #addexpenseModal .modal-header .fs-18,
         #editexpenseModal .modal-header .fs-18 {
             font-size: 13px !important;
             color: #1e293b !important;
         }
 
+        #addexpenseModal .modal-header .close-icon,
         #editexpenseModal .modal-header .close-icon {
             width: 26px;
             height: 26px;
         }
 
+        #addexpenseModal .form-group label,
         #editexpenseModal .form-group label {
             font-size: 11px !important;
         }
 
+        #addexpenseModal .form-control,
         #editexpenseModal .form-control {
             font-size: 11.5px !important;
             padding: 6px 10px !important;
         }
 
+        #addexpenseModal .mb-3,
         #editexpenseModal .mb-3 {
             margin-bottom: 10px !important;
         }
 
+        #addexpenseModal small,
         #editexpenseModal small {
             font-size: 10.5px !important;
         }
 
+        #addexpenseModal .btn,
         #editexpenseModal .btn {
             font-size: 11.5px !important;
             padding: 6px 14px !important;
@@ -435,8 +443,8 @@
                     </a>
                 </div>
             </div>
-            <a href="#" class="btn btn-sm btn-primary" data-bs-toggle="offcanvas"
-                data-bs-target="#expenseClaimDrawer">
+            <a href="#" class="btn btn-sm btn-primary" data-bs-toggle="modal"
+                data-bs-target="#addexpenseModal">
                 <i class="feather-plus me-2"></i>
                 <span>Add Expense</span>
             </a>
@@ -664,7 +672,10 @@
                     </div>
 
                     <div class="filter-item" style="min-width: auto;">
-                        <a href="{{ route('expense.index') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a>
+                        <a href="{{ route('expense.index') }}" class="reset-btn">
+                            <i class="feather-refresh-cw"></i>
+                            Reset
+                        </a>
                     </div>
                 </div>
             </form>
@@ -754,19 +765,11 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {{-- lines of a multi-line claim (GRP-…) kept together under one claim row --}}
-                                    @forelse (\App\Support\ExpenseClaimRows::order($expenses) as $expense)
-                                        @if ($expense->expense_group_id && $expense->claim_first && $expense->group)
-                                            @include('client.expense.expense.partials.claim-row', ['group' => $expense->group, 'colspan' => 12, 'showEmployee' => false, 'canDecide' => false])
-                                        @endif
-                                        <tr @if ($expense->expense_group_id) class="claim-line" data-claim="{{ $expense->expense_group_id }}" @endif>
+                                    @forelse ($expenses as $expense)
+                                        <tr>
                                             <td>{{ $loop->iteration }}</td>
                                             <td>{{ date('d M Y', strtotime($expense->date)) ?? '' }}</td>
-                                            <td class="text-bold">{{ $expense->expense_number ?? 'NA' }}
-                                                @if ($expense->expense_group_id && $expense->claim_pos)
-                                                    <div class="claim-pos">{{ $expense->group?->group_number }} · {{ $expense->claim_pos }}</div>
-                                                @endif
-                                            </td>
+                                            <td class="text-bold">{{ $expense->expense_number ?? 'NA' }}</td>
                                             <td>
                                                 @if ($expense->requirement_type == 'advance')
                                                     <span class="badge bg-primary">Advance</span>
@@ -937,15 +940,129 @@
 @endsection
 
 @section('create-modal')
-    {{-- Add Expense: side drawer, one claim with several lines (expense.group.store). --}}
-    @include('client.expense.expense.partials.claim-drawer', [
-        'drawerId' => 'expenseClaimDrawer',
-        'action' => route('expense.group.store'),
-        'expenseTypes' => $expenseTypes,
-        'projects' => $projects,
-        'onBehalf' => false,
-        'currentBalance' => $currentBalance ?? 0,
-    ])
+    <!-- Add Expense Modal -->
+    <div class="modal fade-scale" id="addexpenseModal" tabindex="-1" aria-labelledby="addexpenseModal"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm compact-modal" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="d-flex flex-column mb-0">
+                        <span class="fs-18 fw-bold mb-1">Add Expense</span>
+                    </h2>
+                    <a href="#" class="avatar-text avatar-md bg-soft-danger close-icon" data-bs-dismiss="modal">
+                        <i class="feather-x text-danger"></i>
+                    </a>
+                </div>
+                <div class="modal-body p-0">
+                    <div class="card m-0">
+                        <div class="card-body">
+                            <form action="{{ route('expense.create') }}" id="addexpenseForm"
+                                enctype="multipart/form-data">
+                                @csrf
+                                <div id="addFormError" class="alert alert-danger d-none"></div>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <div class="form-group">
+                                            <label class="fw-semibold" for="expense_type">Expense Type *</label>
+                                            <select class="form-control" name="expense_type" required id="expense_type">
+                                                <option value="" disabled selected>-- Select Expense Type --</option>
+                                                @foreach ($expenseTypes as $expenseType)
+                                                    <option value="{{ $expenseType->id }}">
+                                                        {{ $expenseType->name ?? '' }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                            <small class="text-danger error-text expense_type_error"></small>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <div class="form-group">
+                                            <label class="fw-semibold" for="requirement_type">Requirement Type *</label>
+                                            <select class="form-control" name="requirement_type" required
+                                                id="requirement_type">
+                                                <option value="" disabled selected>-- Select Requirement Type --
+                                                </option>
+                                                <option value="advance">Advance</option>
+                                                <option value="settlement">Settlement</option>
+                                                <option value="reimbursement">Reimbursement</option>
+                                            </select>
+                                            <small class="text-danger error-text requirement_type_error"></small>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-12 mb-3">
+                                        <div class="form-group">
+                                            <label class="fw-semibold" for="project_id">Project </label>
+                                            <select class="form-control" name="project_id" id="project_id">
+                                                <option value="" disabled selected>-- Select Project --</option>
+                                                @foreach ($projects as $project)
+                                                    <option value="{{ $project->id }}">{{ $project->name ?? '' }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                            <small class="text-danger error-text project_id_error"></small>
+                                        </div>
+                                    </div>
+                                    <div class="col-6 mb-3">
+                                        <div class="form-group">
+                                            <label class="fw-semibold" for="date">Date *</label>
+                                            <input type="date" class="form-control" name="date" required
+                                                id="date">
+                                            <small class="text-danger error-text date_error"></small>
+                                        </div>
+                                    </div>
+                                    <div class="col-6 mb-3">
+                                        <div class="form-group">
+                                            <label class="fw-semibold" for="amount">Amount *</label>
+                                            <input type="number" step="0.01" class="form-control" name="amount"
+                                                id="amount" required placeholder="Enter Amount">
+                                            <small class="text-danger error-text amount_error"></small>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 mb-3">
+                                        <div class="form-group">
+                                            <label class="fw-semibold" for="file">Receipts</label>
+                                            <input type="file" class="form-control" name="files[]" id="file" multiple
+                                                accept=".jpg,.jpeg,.png,.pdf">
+                                            <small class="text-muted">Up to 5 files — JPG, PNG or PDF, 5 MB each.</small>
+                                            <small class="text-danger error-text files_error d-block"></small>
+                                            <small class="text-danger error-text file_error"></small>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 mb-3">
+                                        <div class="form-group">
+                                            <label class="fw-semibold" for="description">Description</label>
+                                            <textarea class="form-control" name="description" id="description" rows="3"
+                                                placeholder="Enter Expense Description..."></textarea>
+                                            <small class="text-danger error-text description_error"></small>
+                                        </div>
+                                    </div>
+
+                                    <!-- Show current balance info for settlement -->
+                                    <div class="col-12 mb-3" id="balanceInfo" style="display: none;">
+                                        <div class="alert alert-info">
+                                            <i class="feather-info"></i>
+                                            <strong>Current Advance Balance:</strong>
+                                            ₹{{ number_format($currentBalance ?? 0, 2) }}
+                                        </div>
+                                    </div>
+
+                                    <div class="col-6">
+                                        <button class="btn btn-primary" type="submit">Save</button>
+                                    </div>
+                                    <div class="col-6">
+                                        <a href="#" class="btn btn-danger text-warning float-end"
+                                            data-bs-dismiss="modal">
+                                            Cancel
+                                        </a>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Edit Expense Modal (keep your existing) -->
     <div class="modal fade-scale" id="editexpenseModal" tabindex="-1" aria-labelledby="editexpenseModal"
@@ -1278,6 +1395,28 @@
         }
 
         $(document).ready(function() {
+            // Show balance info when settlement is selected
+            $('#requirement_type').on('change', function() {
+                if ($(this).val() === 'settlement') {
+                    $('#balanceInfo').show();
+
+                    $('#amount').on('input', function() {
+                        let amount = parseFloat($(this).val());
+                        let balance = {{ $currentBalance ?? 0 }};
+
+                        if (amount > balance) {
+                            $(this).addClass('is-invalid');
+                            $('.amount_error').text('Amount exceeds available balance of ₹' +
+                                balance.toFixed(2));
+                        } else {
+                            $(this).removeClass('is-invalid');
+                            $('.amount_error').text('');
+                        }
+                    });
+                } else {
+                    $('#balanceInfo').hide();
+                }
+            });
 
             // Auto-submit on select change
             $('.filter-select').on('change', function() {
@@ -1485,12 +1624,61 @@
                 });
             });
 
+            // ==================== ADD EXPENSE FORM SUBMISSION ====================
+            $('#addexpenseForm').on('submit', function(e) {
+                e.preventDefault();
+                $('.error-text').text('');
+                $('#addFormError').addClass('d-none').text('');
+
+                let formData = new FormData(this);
+
+                $.ajax({
+                    url: $(this).attr('action'),
+                    type: "POST",
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    headers: {
+                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            toastr.success(response.message);
+                            $('#addexpenseModal').modal('hide');
+                            setTimeout(() => location.reload(), 1200);
+                        }
+                    },
+                    error: function(xhr) {
+                        if (xhr.status === 422) {
+                            // Field errors (validation) come as `errors`; company-policy rules (limit, receipt
+                            // required, back-dating) come as a plain `message` — show whichever we got.
+                            let errors = xhr.responseJSON?.errors;
+                            if (errors) {
+                                $.each(errors, function(key, value) {
+                                    const el = $('.' + key.split('.')[0] + '_error');
+                                    el.length ? el.text(value[0]) : toastr.error(value[0]);
+                                });
+                            } else {
+                                toastr.error(xhr.responseJSON?.message || 'Please check your entries.');
+                            }
+                        } else if (xhr.status === 400) {
+                            toastr.error(xhr.responseJSON.message);
+                        } else {
+                            $('#addFormError')
+                                .removeClass('d-none')
+                                .text(xhr.responseJSON?.message || 'Something went wrong.');
+                        }
+                    }
+                });
+            });
+
             // ==================== MODAL CLEANUP ====================
-            $('#editexpenseModal').on('hidden.bs.modal', function() {
+            $('#addexpenseModal, #editexpenseModal').on('hidden.bs.modal', function() {
                 $(this).find('form')[0].reset();
                 $('.error-text').text('');
-                $('#editFormError').addClass('d-none').text('');
+                $('#addFormError, #editFormError').addClass('d-none').text('');
                 $('#currentFile').html('');
+                $('#balanceInfo').hide();
                 $('.is-invalid').removeClass('is-invalid');
             });
         });

@@ -467,8 +467,7 @@ class ExpenseWorkflowTest extends TestCase
         $page = $this->as($this->alice)->get(route('expense.index'))->assertOk();
         $html = $page->getContent();
         $this->assertStringContainsString('data-id="' . $pending->id . '"', $html);
-        // (the button markup is `<a href="#" class="action-btn info withdraw-expense"` since a521b6e)
-        $this->assertSame(2, substr_count($html, 'class="action-btn info withdraw-expense"'), 'offered on the pending claim and the unpaid approved advance — not the settlement');
+        $this->assertSame(2, substr_count($html, 'withdraw-expense" href="#"'), 'offered on the pending claim and the unpaid approved advance — not the settlement');
 
         $this->as($this->alice)->postJson(route('expense.withdraw', $pending->id), ['reason' => 'x'])->assertStatus(422);
         $this->as($this->bob)->postJson(route('expense.withdraw', $pending->id), ['reason' => 'not mine at all'])->assertStatus(403);

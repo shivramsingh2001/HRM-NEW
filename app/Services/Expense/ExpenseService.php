@@ -51,7 +51,7 @@ class ExpenseService
      * Submit a new (pending) expense. The company's per-category rules (limit, receipt, back-dating)
      * are enforced here; a same-person/type/amount/date claim is FLAGGED (possible_duplicate_of), not blocked.
      *
-     * @param  array{expense_type:int|string, amount:mixed, date:string, project_id?:mixed, requirement_type:string, description?:?string, expense_group_id?:int}  $data
+     * @param  array{expense_type:int|string, amount:mixed, date:string, project_id?:mixed, requirement_type:string, description?:?string}  $data
      * @param  UploadedFile|array<int, UploadedFile>|null  $receipts  the first becomes the primary receipt
      */
     public function submit(User $actor, array $data, UploadedFile|array|null $receipts = null, string $source = 'web', ?User $raisedBy = null): Expense
@@ -88,7 +88,6 @@ class ExpenseService
                     'possible_duplicate_of' => $duplicate,
                     'status' => Expense::STATUS_PENDING,
                     'created_by' => $raisedBy?->id,
-                    'expense_group_id' => $data['expense_group_id'] ?? null, // set by ExpenseGroupService
                 ]);
 
                 foreach (array_slice($files, 1, null, true) as $i => $file) {
