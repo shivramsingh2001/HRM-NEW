@@ -49,7 +49,7 @@
                                     <td>{{ $e->user?->name }} <span
                                             class="text-muted small">{{ $e->user?->employee_id }}</span></td>
                                     <td>{{ $e->date }}</td>
-                                    <td>{{ $e->expenseType?->name ?? '-' }}</td>
+                                    <td>{{ $e->expenseType ? $e->typeLabel() : '-' }}@if ($e->unitSummary())<div class="small text-muted">{{ $e->unitSummary() }}</div>@endif</td>
                                     <td class="text-end">₹{{ number_format((float) $e->amount, 2) }}</td>
                                 </tr>
                             @empty

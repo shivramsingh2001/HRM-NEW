@@ -14,6 +14,11 @@
         'currentBalance' => $currentBalance ?? null, // employee's advance balance (own claims only)
     ])
 
+    Each line: Expense type (main types) → Sub type (shown only when that type has sub types) → a
+    hidden items[i][expense_type] with the final choice. A per-km type shows a km field
+    (items[i][quantity]) and a read-only amount = km × rate; the server re-prices it anyway
+    (ExpensePolicyService::price). $expenseTypes must come from ExpenseType::forPicker().
+
     Open with data-bs-toggle="offcanvas" data-bs-target="#{drawerId}". Lines are renumbered
     to items[0..n] on every add / remove, so server errors (items.1.amount) land on the right
     line. Limits mirror ExpenseGroupService (10 lines, 5 receipts a line, 20 in total).
@@ -31,6 +36,25 @@
     $maxReceipts = \App\Services\Expense\ExpenseGroupService::MAX_RECEIPTS_TOTAL;
     $maxPerLine = \App\Services\Expense\ExpenseAttachmentService::MAX_FILES;
     $today = now()->toDateString();
+
+    // Type → Sub type (2026-12-21): the line's first select lists main types only; a second select
+    // appears only when the chosen type has sub-types. $expenseTypes comes from ExpenseType::forPicker()
+    // (parent, then its sub-types). mode/unit/rate drive the km field: amount = km × rate.
+    $typeInfo = fn ($t) => [
+        'id' => (int) $t->id,
+        'name' => (string) $t->name,
+        'mode' => $t->isPerUnit() ? 'per_unit' : 'amount',
+        'unit' => $t->unit(),
+        'rate' => $t->rate_per_unit !== null ? (float) $t->rate_per_unit : null,
+    ];
+    $typeTree = [];
+    foreach ($expenseTypes as $t) {
+        if (($t->depth ?? 0) === 0) {
+            $typeTree[$t->id] = $typeInfo($t) + ['subs' => []];
+        } elseif (isset($typeTree[$t->parent_id])) {
+            $typeTree[$t->parent_id]['subs'][] = $typeInfo($t);
+        }
+    }
 @endphp
 
 <x-ui.drawer :id="$drawerId" :title="$onBehalf ? 'Add expense for an employee' : 'Add Expense'"
@@ -40,7 +64,8 @@
     width="480px">
     <form id="{{ $drawerId }}Form" class="ecd-form" action="{{ $action }}" method="POST" enctype="multipart/form-data" novalidate
         data-max-items="{{ $maxItems }}" data-max-receipts="{{ $maxReceipts }}" data-max-per-line="{{ $maxPerLine }}"
-        data-today="{{ $today }}" data-balance="{{ $currentBalance !== null ? (float) $currentBalance : '' }}">
+        data-today="{{ $today }}" data-balance="{{ $currentBalance !== null ? (float) $currentBalance : '' }}"
+        data-types="{{ json_encode(array_values($typeTree)) }}">
         @csrf
 
         <div class="alert alert-danger py-2 px-3 mb-2 d-none ecd-alert" role="alert"></div>
@@ -145,17 +170,32 @@
             <div class="row g-2">
                 <div class="col-sm-6">
                     <label class="ecd-label">Expense type <span class="text-danger">*</span></label>
-                    <select class="form-select form-select-sm" data-name="expense_type" required>
+                    {{-- main types only; the value sent is the hidden expense_type (the sub type when one is chosen) --}}
+                    <select class="form-select form-select-sm ecd-main-type" required>
                         <option value="" disabled selected>-- Select --</option>
-                        @foreach ($expenseTypes as $type)
-                            <option value="{{ $type->id }}">{{ $type->name }}</option>
+                        @foreach ($typeTree as $main)
+                            <option value="{{ $main['id'] }}">{{ $main['name'] }}</option>
                         @endforeach
                     </select>
+                    <input type="hidden" class="ecd-type-value" data-name="expense_type">
                     <div class="ecd-err" data-field="expense_type"></div>
+                </div>
+                <div class="col-sm-6 ecd-sub-col d-none">
+                    <label class="ecd-label">Sub type <span class="text-danger">*</span></label>
+                    <select class="form-select form-select-sm ecd-sub-type">
+                        <option value="" disabled selected>-- Select --</option>
+                    </select>
+                    <div class="ecd-err" data-field="sub_type"></div>
+                </div>
+                <div class="col-sm-6 ecd-qty-col d-none">
+                    <label class="ecd-label"><span class="ecd-unit-label">Kilometres (km)</span> <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control form-control-sm ecd-qty" data-name="quantity" min="0.01" step="0.01" placeholder="0" disabled>
+                    <div class="ecd-err" data-field="quantity"></div>
                 </div>
                 <div class="col-sm-6">
                     <label class="ecd-label">Amount (₹) <span class="text-danger">*</span></label>
                     <input type="number" class="form-control form-control-sm ecd-amount" data-name="amount" min="0.01" step="0.01" placeholder="0.00" required>
+                    <div class="ecd-hint ecd-calc d-none"></div>
                     <div class="ecd-err" data-field="amount"></div>
                 </div>
                 <div class="col-sm-6">
@@ -193,6 +233,8 @@
         .ecd-form .form-select-sm, .ecd-form input.form-control-sm:not([type=file]) { height: 34px; min-height: 34px; }
         .ecd-form .form-select-sm, .ecd-form .form-control-sm { border: 1px solid #e2e8f0; border-radius: 8px; }
         .ecd-hint { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+        .ecd-calc { color: #0B5ED7; font-weight: 600; }
+        .ecd-form .ecd-readonly { background: #F8FAFC; color: #0f172a; font-weight: 600; cursor: not-allowed; }
         .ecd-err { font-size: 10.5px; color: #dc2626; min-height: 0; margin-top: 2px; }
         .ecd-err:empty { display: none; }
         .ecd-form .is-invalid + .select2-container .select2-selection { border-color: #dc2626 !important; }
@@ -230,9 +272,88 @@
                 var today = form.dataset.today;
                 var busy = false;
 
+                // Main types with their sub types: {id, name, mode, unit, rate, subs: [...]}
+                var mains = {}, byId = {};
+                (JSON.parse(form.dataset.types || '[]')).forEach(function (t) {
+                    mains[t.id] = t; byId[t.id] = t;
+                    t.subs.forEach(function (s) { byId[s.id] = s; });
+                });
+
                 function lines() { return Array.prototype.slice.call(linesBox.querySelectorAll('.ecd-line')); }
                 function money(n) { return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
                 function plural(n) { return n + (n === 1 ? ' expense' : ' expenses'); }
+
+                // Same rounding as ExpensePolicyService::price(): paise, quantity to 2 decimals.
+                function priced(qty, rate) {
+                    return Math.round(Math.round(qty * 100) * Math.round(rate * 100) / 100) / 100;
+                }
+
+                // Main type chosen → fill + show the Sub type select only when it has sub types.
+                function onMainType(line) {
+                    var main = mains[line.querySelector('.ecd-main-type').value];
+                    var subCol = line.querySelector('.ecd-sub-col');
+                    var sub = line.querySelector('.ecd-sub-type');
+                    sub.innerHTML = '<option value="" disabled selected>-- Select --</option>';
+                    var hasSubs = !!(main && main.subs.length);
+                    if (hasSubs) {
+                        main.subs.forEach(function (s) {
+                            var o = document.createElement('option');
+                            o.value = s.id; o.textContent = s.name;
+                            sub.appendChild(o);
+                        });
+                    }
+                    subCol.classList.toggle('d-none', !hasSubs);
+                    sub.required = hasSubs;
+                    line.querySelector('.ecd-type-value').value = main && !hasSubs ? main.id : '';
+                    applyMode(line, main && !hasSubs ? main : null);
+                }
+
+                function onSubType(line) {
+                    var t = byId[line.querySelector('.ecd-sub-type').value];
+                    line.querySelector('.ecd-type-value').value = t ? t.id : '';
+                    applyMode(line, t || null);
+                }
+
+                // Per-km type: show the km field and work the amount out (read-only); otherwise a typed amount.
+                function applyMode(line, type) {
+                    var perUnit = !!(type && type.mode === 'per_unit');
+                    var qtyCol = line.querySelector('.ecd-qty-col');
+                    var qty = line.querySelector('.ecd-qty');
+                    var amount = line.querySelector('.ecd-amount');
+                    var wasCalc = amount.readOnly;
+                    qtyCol.classList.toggle('d-none', !perUnit);
+                    qty.disabled = !perUnit;
+                    qty.required = perUnit;
+                    amount.readOnly = perUnit;
+                    amount.required = !perUnit;
+                    amount.classList.toggle('ecd-readonly', perUnit);
+                    if (perUnit) {
+                        var unit = type.unit || 'km';
+                        line.querySelector('.ecd-unit-label').textContent = unit === 'km' ? 'Kilometres (km)' : 'Quantity (' + unit + ')';
+                        qty.placeholder = '0 ' + unit;
+                    } else {
+                        qty.value = '';
+                        if (wasCalc) amount.value = '';   // don't keep a calculated figure as a typed amount
+                    }
+                    calc(line);
+                }
+
+                function calc(line) {
+                    var type = byId[line.querySelector('.ecd-type-value').value];
+                    var note = line.querySelector('.ecd-calc');
+                    if (!type || type.mode !== 'per_unit') { note.classList.add('d-none'); note.textContent = ''; return; }
+                    var unit = type.unit || 'km';
+                    var q = parseFloat(line.querySelector('.ecd-qty').value);
+                    var amount = line.querySelector('.ecd-amount');
+                    note.classList.remove('d-none');
+                    if (!(type.rate > 0)) {
+                        amount.value = '';
+                        note.textContent = 'Rate per ' + unit + ' is not set for ' + type.name + ' — ask HR.';
+                        return;
+                    }
+                    amount.value = q > 0 ? priced(q, type.rate).toFixed(2) : '';
+                    note.textContent = (q > 0 ? q + ' ' + unit : unit) + ' × ' + money(type.rate) + (q > 0 ? ' = ' + money(priced(q, type.rate)) : ' per ' + unit);
+                }
 
                 function addLine(focus) {
                     if (lines().length >= maxItems) return;
@@ -296,7 +417,10 @@
                             if (line) {
                                 line.classList.add('has-error');
                                 box = line.querySelector('.ecd-err[data-field="' + m[2] + '"]');
-                                var input = line.querySelector('[data-name="' + m[2] + '"]');
+                                // expense_type is a hidden field: mark the visible select instead
+                                var input = m[2] === 'expense_type' ? line.querySelector('.ecd-main-type')
+                                    : m[2] === 'sub_type' ? line.querySelector('.ecd-sub-type')
+                                    : line.querySelector('[data-name="' + m[2] + '"]');
                                 if (input) input.classList.add('is-invalid');
                             }
                         } else {
@@ -317,9 +441,17 @@
                     if (user && !user.value) errors.user_id = ['Select an employee.'];
                     lines().forEach(function (line, i) {
                         var n = 'Expense ' + (i + 1);
-                        if (!line.querySelector('[data-name="expense_type"]').value) errors['items.' + i + '.expense_type'] = ['Select the expense type.'];
-                        var amt = parseFloat(line.querySelector('.ecd-amount').value);
-                        if (!(amt > 0)) errors['items.' + i + '.amount'] = ['Enter an amount greater than zero.'];
+                        var main = mains[line.querySelector('.ecd-main-type').value];
+                        var type = byId[line.querySelector('.ecd-type-value').value];
+                        if (!main) errors['items.' + i + '.expense_type'] = ['Select the expense type.'];
+                        else if (main.subs.length && !type) errors['items.' + i + '.sub_type'] = ['Select the sub type.'];
+                        if (type && type.mode === 'per_unit') {
+                            if (!(type.rate > 0)) errors['items.' + i + '.quantity'] = ['Rate per ' + (type.unit || 'km') + ' is not set for ' + type.name + ' — ask HR.'];
+                            else if (!(parseFloat(line.querySelector('.ecd-qty').value) > 0)) errors['items.' + i + '.quantity'] = ['Enter the ' + (type.unit || 'km') + '.'];
+                        } else {
+                            var amt = parseFloat(line.querySelector('.ecd-amount').value);
+                            if (!(amt > 0)) errors['items.' + i + '.amount'] = ['Enter an amount greater than zero.'];
+                        }
                         var d = line.querySelector('.ecd-date').value;
                         if (!d) errors['items.' + i + '.date'] = ['Pick the date.'];
                         else if (req.value && req.value !== 'advance' && d > today) errors['items.' + i + '.date'] = ['The date cannot be in the future.'];
@@ -384,8 +516,9 @@
                     refresh();
                 });
                 form.addEventListener('input', function (e) {
-                    if (e.target.classList.contains('ecd-amount')) refresh();
                     var line = e.target.closest('.ecd-line');
+                    if (e.target.classList.contains('ecd-qty') && line) calc(line);
+                    if (e.target.classList.contains('ecd-amount') || e.target.classList.contains('ecd-qty')) refresh();
                     if (e.target.classList.contains('is-invalid')) {
                         e.target.classList.remove('is-invalid');
                         var box = (line || form).querySelector('.ecd-err[data-' + (line ? 'field' : 'err') + '="' + (e.target.dataset.name || e.target.name) + '"]');
@@ -394,6 +527,16 @@
                 });
                 form.addEventListener('change', function (e) {
                     if (e.target === req) refresh();
+                    var tline = e.target.closest('.ecd-line');
+                    if (tline && (e.target.classList.contains('ecd-main-type') || e.target.classList.contains('ecd-sub-type'))) {
+                        if (e.target.classList.contains('ecd-main-type')) onMainType(tline); else onSubType(tline);
+                        // picking a type clears that line's type / km / amount errors
+                        ['expense_type', 'sub_type', 'quantity', 'amount'].forEach(function (f) {
+                            var b = tline.querySelector('.ecd-err[data-field="' + f + '"]'); if (b) b.textContent = '';
+                        });
+                        e.target.classList.remove('is-invalid');
+                        refresh();
+                    }
                     if (e.target.classList.contains('ecd-files')) {
                         var n = e.target.files.length;
                         var hint = e.target.parentNode.querySelector('.ecd-hint');

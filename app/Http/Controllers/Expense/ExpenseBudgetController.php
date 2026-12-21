@@ -69,7 +69,7 @@ class ExpenseBudgetController extends Controller
             'budgets' => $rows,
             'departments' => Department::where('status', 1)->orderBy('name')->get(['id', 'name']),
             'projects' => Project::where('status', '!=', 'cancelled')->orderBy('name')->get(['id', 'name']),
-            'expenseTypes' => ExpenseType::where('status', 1)->orderBy('name')->get(['id', 'name']),
+            'expenseTypes' => ExpenseType::forPicker(),
         ]);
     }
 

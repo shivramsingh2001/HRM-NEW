@@ -290,9 +290,7 @@
                 <div class="filter-item">
                     <select id="f_type" class="filter-select" aria-label="Category">
                         <option value="">All categories</option>
-                        @foreach ($expenseTypes as $t)
-                            <option value="{{ $t->id }}">{{ $t->name }}</option>
-                        @endforeach
+                        @include('client.expense.type.options', ['types' => $expenseTypes])
                     </select>
                 </div>
                 <div class="filter-item">

@@ -918,11 +918,7 @@
                         {{-- <label class="filter-label">Category</label> --}}
                         <select class="filter-select" name="expense_type">
                             <option value="">All Categories</option>
-                            @foreach ($expenseTypes as $type)
-                                <option value="{{ $type->id }}" {{ request('expense_type') == $type->id ? 'selected' : '' }}>
-                                    {{ $type->name }}
-                                </option>
-                            @endforeach
+                            @include('client.expense.type.options', ['types' => $expenseTypes, 'selected' => request('expense_type')])
                         </select>
                     </div>
 
@@ -1004,7 +1000,7 @@
                     @if (request('expense_type'))
                         <span class="filter-tag">
                             <i class="feather-tag"></i>
-                            Category: {{ $expenseTypes->firstWhere('id', request('expense_type'))->name ?? request('expense_type') }}
+                            Category: {{ optional($expenseTypes->firstWhere('id', request('expense_type')))->full_name ?? request('expense_type') }}
                             <a href="{{ $tagUrl(['expense_type']) }}" class="remove-tag"><i class="feather-x"></i></a>
                         </span>
                     @endif
@@ -1155,8 +1151,7 @@
 
                                             <td>{{ date('d M Y', strtotime($expense->date)) ?? '' }}</td>
                                             <td>
-                                                <span
-                                                    class="badge bg-primary">{{ $expense->expenseType->name ?? ucfirst($expense->expense_type) }}</span>
+                                                @include('client.expense.expense.partials.type-cell', ['expense' => $expense, 'badge' => 'bg-primary'])
                                             </td>
                                             <td>{{ $expense->project->name ?? 'NA' }}</td>
                                             <td>

@@ -138,9 +138,7 @@
                             <label class="form-label bud-lbl mb-1">Category</label>
                             <select id="b_type" class="form-select form-select-sm bud-sm">
                                 <option value="">Any</option>
-                                @foreach ($expenseTypes as $t)
-                                    <option value="{{ $t->id }}">{{ $t->name }}</option>
-                                @endforeach
+                                @include('client.expense.type.options', ['types' => $expenseTypes])
                             </select>
                         </div>
                         <div class="col-12">

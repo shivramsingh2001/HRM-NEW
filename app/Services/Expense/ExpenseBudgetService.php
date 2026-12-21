@@ -4,6 +4,7 @@ namespace App\Services\Expense;
 
 use App\Models\Expense;
 use App\Models\ExpenseBudget;
+use App\Models\ExpenseType;
 use App\Support\Money;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -24,6 +25,8 @@ use Illuminate\Support\Facades\DB;
  *  - Enforcement per budget: 'warn' approves but reports it; 'block' refuses the approval.
  *  - While deciding an approval the applicable budget rows are locked FOR UPDATE (ascending id), so two
  *    concurrent approvals cannot both squeeze under the same cap.
+ *  - A budget on a PARENT category (2026-12-21) also covers its sub-types: a Taxi claim counts against a
+ *    "Travel" budget (and against a "Taxi" budget, if there is one — each applicable budget is its own cap).
  *  - Fiscal year uses the company's existing convention (config/leave.php: start month/day, April 1 by
  *    default) and is labelled "2026-27".
  */
@@ -84,9 +87,14 @@ class ExpenseBudgetService
 
         $department = DB::table('user_job_details')->where('user_id', $expense->user_id)->value('department');
 
+        // A budget on the claim's category OR on that category's parent applies (read after the lock, see above).
+        $parentTypeId = (int) ExpenseType::withoutGlobalScopes()->where('tenant_id', $expense->tenant_id)
+            ->whereKey($expense->expense_type)->value('parent_id');
+        $typeIds = array_filter([(int) $expense->expense_type, $parentTypeId]);
+
         return $all->filter(fn (ExpenseBudget $b) => (! $b->department_id || (int) $b->department_id === (int) $department)
             && (! $b->project_id || (int) $b->project_id === (int) $expense->project_id)
-            && (! $b->expense_type_id || (int) $b->expense_type_id === (int) $expense->expense_type))->values();
+            && (! $b->expense_type_id || in_array((int) $b->expense_type_id, $typeIds, true)))->values();
     }
 
     /** Approved spend (paise) inside one budget's scope and fiscal year. */
@@ -109,8 +117,8 @@ class ExpenseBudgetService
         if ($budget->project_id) {
             $query->where('e.project_id', $budget->project_id);
         }
-        if ($budget->expense_type_id) {
-            $query->where('e.expense_type', $budget->expense_type_id);
+        if ($budget->expense_type_id) { // a parent category's budget counts its sub-types too
+            $query->whereIn('e.expense_type', ExpenseType::familyIds((int) $budget->expense_type_id, (int) $budget->tenant_id));
         }
         if ($excludeExpenseId) {
             $query->where('e.id', '!=', $excludeExpenseId);
@@ -179,10 +187,31 @@ class ExpenseBudgetService
         $parts = array_filter([
             $budget->department?->name ? $budget->department->name . ' dept' : null,
             $budget->project?->name ? 'project ' . $budget->project->name : null,
-            $budget->expenseType?->name,
+            $this->categoryLabel($budget),
         ]);
 
         return $parts ? implode(' · ', $parts) : 'Company-wide';
+    }
+
+    /** "Travel (incl. sub-types)" for a parent that has sub-types, "Travel › Taxi" for a sub-type, else the name. */
+    private function categoryLabel(ExpenseBudget $budget): ?string
+    {
+        if (! $budget->expense_type_id || ! $budget->expenseType) {
+            return null;
+        }
+
+        $types = ExpenseType::withoutGlobalScopes()->where('tenant_id', $budget->tenant_id);
+        $type = (clone $types)->whereKey($budget->expense_type_id)->first(['id', 'name', 'parent_id']);
+        if (! $type) {
+            return $budget->expenseType->name;
+        }
+        if ($type->parent_id) {
+            $parentName = (clone $types)->whereKey($type->parent_id)->value('name');
+
+            return $parentName ? $parentName . ' › ' . $type->name : $type->name;
+        }
+
+        return (clone $types)->where('parent_id', $type->id)->exists() ? $type->name . ' (incl. sub-types)' : $type->name;
     }
 
     /** @return array{0:int, 1:int} */

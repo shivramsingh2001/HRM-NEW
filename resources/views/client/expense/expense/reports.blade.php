@@ -108,7 +108,7 @@
                     @if ($report === 'summary')
                         <div class="filter-item">
                             <select name="group" class="form-control-sm-custom auto-submit" title="Group by">
-                                @foreach (['employee' => 'Group by Employee', 'category' => 'Group by Category', 'project' => 'Group by Project'] as $k => $l)
+                                @foreach (['employee' => 'Group by Employee', 'category' => 'Group by Category', 'main_category' => 'Group by Main Category', 'project' => 'Group by Project'] as $k => $l)
                                     <option value="{{ $k }}" @selected($group === $k)>{{ $l }}</option>
                                 @endforeach
                             </select>

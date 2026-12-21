@@ -61,6 +61,7 @@ class ExpenseService
 
         try {
             return DB::transaction(function () use ($actor, $data, $files, $source, $raisedBy, &$stored) {
+                $data = $this->policy->price($actor, $data); // per-km etc.: amount = quantity × rate
                 $this->policy->check($actor, $data, count($files));
 
                 // This employee's monthly expense limit (Employee 360 → Policies).
@@ -80,6 +81,9 @@ class ExpenseService
                     'user_id' => $actor->id,
                     'expense_type' => $data['expense_type'],
                     'amount' => $data['amount'],
+                    'quantity' => $data['quantity'] ?? null,
+                    'unit_label' => $data['unit_label'] ?? null,
+                    'unit_rate' => $data['unit_rate'] ?? null,
                     'date' => $data['date'],
                     'project_id' => $data['project_id'] ?? null,
                     'requirement_type' => $data['requirement_type'],
@@ -178,6 +182,7 @@ class ExpenseService
                     throw new ExpenseException('A claim can have at most ' . ExpenseAttachmentService::MAX_FILES . ' receipts.', 422);
                 }
 
+                $data = $this->policy->price($actor, $data); // per-km etc.: amount = quantity × rate
                 $this->policy->check($actor, $data, $existing + count($files));
 
                 // This employee's monthly expense limit (Employee 360 → Policies).
@@ -201,6 +206,9 @@ class ExpenseService
 
                 $expense->expense_type = $data['expense_type'];
                 $expense->amount = $data['amount'];
+                $expense->quantity = $data['quantity'] ?? null;
+                $expense->unit_label = $data['unit_label'] ?? null;
+                $expense->unit_rate = $data['unit_rate'] ?? null;
                 $expense->date = $data['date'];
                 $expense->project_id = $data['project_id'] ?? null;
                 $expense->requirement_type = $data['requirement_type'];

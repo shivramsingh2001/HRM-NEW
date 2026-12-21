@@ -50,7 +50,7 @@ class ExpensePayrollRouteController extends Controller
 
         $waiting = collect();
         if ($enabled) {
-            $query = Expense::with(['user:id,name,employee_id', 'expenseType:id,name'])->payable()
+            $query = Expense::with(['user:id,name,employee_id', 'expenseType:id,name,parent_id', 'expenseType.parent:id,name'])->payable()
                 ->where('requirement_type', Expense::TYPE_REIMBURSEMENT)->where('paid_amount', 0);
             $this->applyScope($query, 'user_id', $user, 'expenses', 'manage');
             $waiting = $query->orderBy('id')->limit(300)->get();
