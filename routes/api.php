@@ -137,6 +137,9 @@ Route::middleware('tenant')->group(function () {
 
             Route::get('/view-team-expense', [ExpenseController::class, 'view_all']);
             Route::post('/team/expense-update', [ExpenseController::class, 'updateStatus']);
+            // Multi-line claims (GRP-…): new endpoints; the lists above group claims only with ?group=1
+            Route::get('/expense-details', [\App\Http\Controllers\Api\Expense\ExpenseClaimController::class, 'details']);
+            Route::post('/team/expense-claim-decide', [\App\Http\Controllers\Api\Expense\ExpenseClaimController::class, 'decide']);
         });
 
         //Attendance

@@ -100,12 +100,14 @@ class ExpenseGroup extends Model
         return self::PREFIX . str_pad((string) $id, 6, '0', STR_PAD_LEFT);
     }
 
-    public function expenses()
+    /** @return \Illuminate\Database\Eloquent\Relations\HasMany<Expense, $this> */
+    public function expenses(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Expense::class, 'expense_group_id');
     }
 
-    public function user()
+    /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<User, $this> */
+    public function user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class);
     }
@@ -115,7 +117,8 @@ class ExpenseGroup extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    public function project()
+    /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<Project, $this> */
+    public function project(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Project::class);
     }

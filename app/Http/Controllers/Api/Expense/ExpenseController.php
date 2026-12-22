@@ -132,7 +132,7 @@ class ExpenseController extends Controller
                 'success' => true,
                 'message' => "Data fetched successfully!!!",
                 'data' => [
-                    'expenses' => $expenses,
+                    'expenses' => $request->boolean('group') ? app(\App\Services\Expense\ExpenseApiClaimService::class)->group($expenses) : $expenses, // ?group=1: a claim = one item
                     // total_expenses / total_amount keep their historical meaning (ALL types)
                     // — the mobile app already reads them. The per-type / by_status blocks are
                     // the previously commented-out statistics, now restored from the same query.
@@ -345,7 +345,7 @@ class ExpenseController extends Controller
                 'success' => true,
                 'message' => 'Data fetched successfully!',
                 'data' => [
-                    'expenses' => $expenses,
+                    'expenses' => $request->boolean('group') ? app(\App\Services\Expense\ExpenseApiClaimService::class)->group($expenses) : $expenses, // ?group=1: a claim = one item
                     'team_members' => $teamMembers,
                     'team_balances' => $teamBalances,
                     'statistics' => $this->stats->apiSummary($matrix)
