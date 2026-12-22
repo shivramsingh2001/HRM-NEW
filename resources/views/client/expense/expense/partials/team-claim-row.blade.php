@@ -37,10 +37,6 @@
         <div><span class="badge bg-soft-primary text-primary" style="font-size:10px"
                 title="One claim with {{ $lines->count() }} expenses — open the eye icon to see each">
                 <i class="feather-layers me-1"></i>{{ $lines->count() }} {{ $lines->count() === 1 ? 'expense' : 'expenses' }}</span></div>
-        @if ($lines->contains(fn ($l) => $l->possible_duplicate_of))
-            <div><span class="badge bg-warning text-dark" style="font-size:10px" title="At least one expense of this claim looks like an earlier one">
-                    <i class="feather-copy"></i> Possible duplicate</span></div>
-        @endif
     </td>
     <td>
         @if ($group->requirement_type == 'advance')

@@ -1109,12 +1109,7 @@
                                             <td class="text-bold">
                                                 {{ $expense->expense_number ?? 'NA' }}
                                                 <x-on-behalf.badge :by="$expense->created_by" :owner="$expense->user_id" />
-                                                @if ($expense->possible_duplicate_of)
-                                                    {{-- Flag for the approver, never a block: same person, category, amount and date. --}}
-                                                    <div><span class="badge bg-warning text-dark" style="font-size:10px"
-                                                            title="Same employee, category, amount and date as {{ $expense->possibleDuplicateOf?->expense_number ?? 'an earlier claim' }}">
-                                                            <i class="feather-copy"></i> Possible duplicate</span></div>
-                                                @endif
+                                                {{-- "Possible duplicate" is not shown in this table (2026-12-22, on request) — only in the details drawer. --}}
                                                 @if ($expense->parent_expense_id)
                                                     <div><span class="badge bg-light text-dark" style="font-size:10px"
                                                             title="Created automatically from the shortfall of a settlement">Split from a settlement</span>
