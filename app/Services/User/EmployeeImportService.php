@@ -11,9 +11,10 @@ use Illuminate\Support\Facades\Validator;
 use RuntimeException;
 
 /**
- * Bulk "Import Employees" from an Excel (.xlsx) or CSV sheet with four
- * columns: Name, Email, Mobile No, Password. Writes `users` rows only —
- * job/personal/bank details are filled later from the employee profile.
+ * Bulk "Import Employees" from an Excel (.xlsx) or CSV sheet: Name, Email,
+ * Mobile No, Password (required), Employee ID, and optional Role, personal
+ * details and address (EmployeeImportDetails; template: EmployeeImportTemplate).
+ * Job / bank details are filled later from the employee profile.
  *
  * All-or-nothing: every row is validated first; if any row is invalid nothing
  * is imported and the per-row errors are returned.
@@ -38,8 +39,10 @@ class EmployeeImportService
 
     private const FIELDS = ['name', 'email', 'contact', 'password', 'employee_id'];
 
-    public function __construct(private SpreadsheetReader $reader = new SpreadsheetReader())
-    {
+    public function __construct(
+        private SpreadsheetReader $reader = new SpreadsheetReader(),
+        private EmployeeImportDetails $details = new EmployeeImportDetails(),
+    ) {
     }
 
     /**
@@ -56,7 +59,8 @@ class EmployeeImportService
         }
 
         $errors = [];
-        $seen = ['email' => [], 'contact' => [], 'employee_id' => []];
+        $seen = ['email' => [], 'contact' => [], 'employee_id' => [], 'personal_email' => [], 'aadhaar_no' => [], 'pan_no' => []];
+        $details = []; // row => role / personal / address values to store (saved in phase 4)
         $manual = EmployeeIdService::isManual($tenantId);
 
         foreach ($rows as $rowNo => $row) {
@@ -71,8 +75,12 @@ class EmployeeImportService
             if ($problem = $this->employeeIdProblem($row['employee_id'], $tenantId, $manual)) {
                 $messages[] = $problem;
             }
+            [$details[$rowNo], $detailProblems] = $this->details->check($row, $tenantId);
+            array_push($messages, ...$detailProblems);
 
-            foreach (['email' => 'Email', 'contact' => 'Mobile no', 'employee_id' => 'Employee ID'] as $field => $label) {
+            $repeats = ['email' => 'Email', 'contact' => 'Mobile no', 'employee_id' => 'Employee ID',
+                'personal_email' => 'Personal Email', 'aadhaar_no' => 'Aadhaar No', 'pan_no' => 'PAN No'];
+            foreach ($repeats as $field => $label) {
                 $key = strtolower((string) $row[$field]);
                 if ($key === '') {
                     continue;
@@ -135,7 +143,7 @@ class EmployeeImportService
 
     /**
      * Data rows keyed by their sheet row number (header = row 1), each with
-     * name/email/contact/password/employee_id strings (employee_id '' when the column is absent).
+     * name/email/contact/password/employee_id + EmployeeImportDetails::FIELDS strings ('' when the column is absent).
      * Blank rows are skipped.
      *
      * @return array<int,array<string,string>>
@@ -152,9 +160,11 @@ class EmployeeImportService
         $header = array_shift($sheet);
         $map = [];
         foreach ($header as $col => $title) {
-            $key = preg_replace('/[\s_.\-]+/', '', strtolower(trim((string) $title)));
-            if (isset(self::HEADERS[$key]) && !in_array(self::HEADERS[$key], $map, true)) {
-                $map[$col] = self::HEADERS[$key];
+            // letters and digits only: "Father's Name", "Date of Birth (DD-MM-YYYY)", "Name*" all match
+            $key = preg_replace('/[^a-z0-9]+/', '', strtolower(trim((string) $title)));
+            $field = self::HEADERS[$key] ?? EmployeeImportDetails::HEADERS[$key] ?? null;
+            if ($field !== null && !in_array($field, $map, true)) {
+                $map[$col] = $field;
             }
         }
         if (array_diff(self::REQUIRED, $map)) {
@@ -163,7 +173,7 @@ class EmployeeImportService
 
         $rows = [];
         foreach ($sheet as $i => $cells) {
-            $row = array_fill_keys(self::FIELDS, '');
+            $row = array_fill_keys([...self::FIELDS, ...EmployeeImportDetails::FIELDS], '');
             foreach ($map as $col => $field) {
                 $row[$field] = trim((string) ($cells[$col] ?? ''));
             }
