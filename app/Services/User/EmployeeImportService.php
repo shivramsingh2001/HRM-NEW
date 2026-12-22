@@ -60,7 +60,7 @@ class EmployeeImportService
 
         $errors = [];
         $seen = ['email' => [], 'contact' => [], 'employee_id' => [], 'personal_email' => [], 'aadhaar_no' => [], 'pan_no' => []];
-        $details = []; // row => role / personal / address values to store (saved in phase 4)
+        $details = []; // row => role / personal / address values to store
         $manual = EmployeeIdService::isManual($tenantId);
 
         foreach ($rows as $rowNo => $row) {
@@ -102,9 +102,9 @@ class EmployeeImportService
         }
 
         // Audit log: every row this import writes is tagged source = import.
-        app(\App\Services\Audit\AuditContext::class)->usingSource('import', fn () => DB::transaction(function () use ($rows, $tenantId) {
+        app(\App\Services\Audit\AuditContext::class)->usingSource('import', fn () => DB::transaction(function () use ($rows, $details, $tenantId) {
             $autoId = [];
-            foreach ($rows as $row) {
+            foreach ($rows as $rowNo => $row) {
                 $user = (new User())->forceFill([
                     'name' => $row['name'],
                     'employee_id' => $row['employee_id'] !== '' ? $row['employee_id'] : null, // typed ID kept as written
@@ -112,10 +112,11 @@ class EmployeeImportService
                     'contact' => $row['contact'],
                     'password' => Hash::make($row['password']),
                     'status' => 1,
-                    'role' => 'employee',
+                    'role' => $details[$rowNo]['role'],
                     'tenant_id' => $tenantId,
                 ]);
                 $user->save();
+                $this->details->save($user, $details[$rowNo]); // personal details + address, like wizard steps 2 and 4
                 if ($row['employee_id'] === '') {
                     $autoId[] = $user;
                 }

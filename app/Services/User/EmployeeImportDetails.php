@@ -2,6 +2,9 @@
 
 namespace App\Services\User;
 
+use App\Models\User;
+use App\Models\UserBasicDetail;
+use App\Models\UserLocation;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -16,6 +19,7 @@ use Illuminate\Support\Facades\Validator;
  *    in from the state / city when that is unambiguous (a city name used in two states needs State).
  * Same format rules as the wizard; personal email must be new (as in the wizard),
  * Aadhaar / PAN must not belong to another employee of the company.
+ * save() then writes user_basic_details + user_locations for the new employee.
  */
 class EmployeeImportDetails
 {
@@ -123,6 +127,43 @@ class EmployeeImportDetails
         }
 
         return [$out, $messages];
+    }
+
+    /**
+     * Saves a checked row's personal details and address for a new employee, the same
+     * columns wizard steps 2 and 4 write (both rows are always created, as the wizard does).
+     *
+     * @param array<string,mixed> $values from check()
+     */
+    public function save(User $user, array $values): void
+    {
+        $tenant = ['user_id' => $user->id, 'tenant_id' => $user->tenant_id];
+
+        (new UserBasicDetail())->forceFill($tenant + [
+            'personal_email' => $values['personal_email'],
+            'alternate_phone' => $values['alternate_phone'],
+            'gender' => $values['gender'],
+            'dob' => $values['dob'],
+            'blood_group' => $values['blood_group'],
+            'marital_status' => $values['marital_status'],
+            'father_name' => $values['father_name'],
+            'mother_name' => $values['mother_name'],
+            'nationality' => $values['nationality'],
+            'about' => $values['about'],
+            'aadhaar_no' => $values['aadhaar_no'],
+            'pan_no' => $values['pan_no'],
+            'passport_number' => $values['passport_number'],
+            'language' => json_encode($values['language']),
+        ])->save();
+
+        (new UserLocation())->forceFill($tenant + [
+            'country' => $values['country'],
+            'state' => $values['state'],
+            'city' => $values['city'],
+            'permanent_address' => $values['permanent_address'],
+            'address' => $values['current_address'],
+            'pincode' => $values['pin_code'],
+        ])->save();
     }
 
     /** Comparable form of a name: lower-case, "&" = "and", letters and digits only. */

@@ -39,7 +39,11 @@ class EmployeeImportTest extends TestCase
     protected function tearDown(): void
     {
         $ids = User::withoutGlobalScopes()->where('email', 'like', "%.{$this->tag}@phpunit.test")->pluck('id');
-        \DB::table('audit_logs')->where('entity_type', 'users')->whereIn('entity_id', $ids)->delete();
+        // imports also write personal details + address (full-details plan, phase 4)
+        \DB::table('user_basic_details')->whereIn('user_id', $ids)->delete();
+        \DB::table('user_locations')->whereIn('user_id', $ids)->delete();
+        \DB::table('audit_logs')->where(fn ($q) => $q->whereIn('subject_user_id', $ids)
+            ->orWhere(fn ($q) => $q->where('entity_type', 'users')->whereIn('entity_id', $ids)))->delete();
         User::withoutGlobalScopes()->whereIn('id', $ids)->forceDelete();
         if ($this->originalMode !== null) {
             $this->setMode($this->originalMode);

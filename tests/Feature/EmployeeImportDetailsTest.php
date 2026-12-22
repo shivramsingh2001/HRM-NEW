@@ -38,7 +38,8 @@ class EmployeeImportDetailsTest extends TestCase
         $ids = User::withoutGlobalScopes()->where('email', 'like', "%.{$this->tag}@phpunit.test")->pluck('id');
         DB::table('user_basic_details')->whereIn('user_id', $ids)->delete();
         DB::table('user_locations')->whereIn('user_id', $ids)->delete();
-        DB::table('audit_logs')->whereIn('entity_type', ['users', 'user_basic_details', 'user_locations'])->whereIn('entity_id', $ids)->delete();
+        DB::table('audit_logs')->where(fn ($q) => $q->whereIn('subject_user_id', $ids)
+            ->orWhere(fn ($q) => $q->where('entity_type', 'users')->whereIn('entity_id', $ids)))->delete();
         User::withoutGlobalScopes()->whereIn('id', $ids)->forceDelete();
         if ($this->originalMode !== null) {
             DB::table('tenants')->where('id', $this->admin->tenant_id)->update(['employee_id_mode' => $this->originalMode]);
@@ -259,19 +260,76 @@ class EmployeeImportDetailsTest extends TestCase
         $this->assertSame(0, User::withoutGlobalScopes()->where('email', 'like', "%.{$this->tag}@phpunit.test")->count());
     }
 
-    public function test_a_file_with_every_template_column_still_imports(): void
+    public function test_a_full_row_saves_role_personal_details_and_address(): void
     {
         $st = $this->state();
+        $lang = DB::table('languages')->where('status', 1)->orderBy('id')->first(['id', 'name']);
+        $aadhaar = (string) random_int(100000000000, 999999999999);
+        $pan = 'ZQXYZ'.random_int(1000, 9999).'Q';
         $header = array_values(\App\Services\User\EmployeeImportTemplate::COLUMNS);
         $row = array_fill_keys(array_keys(\App\Services\User\EmployeeImportTemplate::COLUMNS), '');
         $row = array_merge($row, [
             'name' => 'Detail Full', 'email' => "full.{$this->tag}@phpunit.test", 'contact' => $this->mobile(), 'password' => 'secret1',
-            'role' => 'Employee', 'gender' => 'Male', 'dob' => '15-08-1995', 'state' => $st->name, 'city' => $st->city,
+            'role' => 'Manager', 'personal_email' => "pfull.{$this->tag}@phpunit.test", 'alternate_phone' => '9123456780',
+            'gender' => 'Female', 'dob' => '15-08-1995', 'blood_group' => 'B+', 'marital_status' => 'Married',
+            'father_name' => 'Ramesh Kumar', 'mother_name' => 'Geeta Devi', 'aadhaar_no' => $aadhaar, 'pan_no' => strtolower($pan),
+            'passport_number' => 'Z1234567', 'language_1' => $lang->name, 'nationality' => '', 'about' => 'Imported by a test',
+            'country' => '', 'state' => $st->name, 'city' => $st->city, 'pin_code' => '110001',
+            'permanent_address' => 'House 1, Village Road', 'current_address' => 'Flat 2, City Road',
         ]);
+        $plain = ['Name', 'Email', 'Mobile No', 'Password'];
 
         $this->actingAs($this->admin)->postJson(route('employee.import'), ['file' => $this->csv([$header, array_values($row)])])
             ->assertOk()->assertJson(['success' => true]);
-        $this->assertSame(1, User::withoutGlobalScopes()->where('email', "full.{$this->tag}@phpunit.test")->count());
+
+        $user = User::withoutGlobalScopes()->where('email', "full.{$this->tag}@phpunit.test")->firstOrFail();
+        $this->assertSame('manager', $user->role);
+        $this->assertSame((int) $this->admin->tenant_id, (int) $user->tenant_id);
+
+        $basic = DB::table('user_basic_details')->where('user_id', $user->id)->first();
+        $this->assertSame((int) $this->admin->tenant_id, (int) $basic->tenant_id);
+        $this->assertSame([
+            "pfull.{$this->tag}@phpunit.test", '9123456780', 'f', '1995-08-15', 'B+', 'married', 'Ramesh Kumar', 'Geeta Devi',
+            'Indian', 'Imported by a test', $aadhaar, $pan, 'Z1234567', json_encode([(string) $lang->id]),
+        ], [
+            $basic->personal_email, $basic->alternate_phone, $basic->gender, substr((string) $basic->dob, 0, 10), $basic->blood_group,
+            $basic->marital_status, $basic->father_name, $basic->mother_name, $basic->nationality, $basic->about,
+            $basic->aadhaar_no, $basic->pan_no, $basic->passport_number, $basic->language,
+        ]);
+
+        // codes, as the wizard stores them (country filled in from the state)
+        $loc = DB::table('user_locations')->where('user_id', $user->id)->first();
+        $this->assertSame([(int) $st->country_code, (int) $st->state_code, (int) $st->city_code, '110001', 'House 1, Village Road', 'Flat 2, City Road'],
+            [(int) $loc->country, (int) $loc->state, (int) $loc->city, $loc->pincode, $loc->permanent_address, $loc->address]);
+
+        // the audit log tags every saved row as an import
+        $sources = DB::table('audit_logs')->where('subject_user_id', $user->id)
+            ->whereIn('entity_type', ['users', 'user_basic_details', 'user_locations'])->where('action', 'like', '%.created')->pluck('source', 'entity_type');
+        $this->assertSame(['import'], array_values(array_unique($sources->all())));
+        $this->assertEqualsCanonicalizing(['users', 'user_basic_details', 'user_locations'], $sources->keys()->all());
+
+        // and a 4-column file still works: role employee, empty details like a wizard that skipped steps 2 and 4
+        $this->actingAs($this->admin)->postJson(route('employee.import'), ['file' => $this->csv([$plain,
+            ['Plain One', "plain.{$this->tag}@phpunit.test", $this->mobile(), 'secret1']])])->assertOk();
+        $plainUser = User::withoutGlobalScopes()->where('email', "plain.{$this->tag}@phpunit.test")->firstOrFail();
+        $this->assertSame('employee', $plainUser->role);
+        $b = DB::table('user_basic_details')->where('user_id', $plainUser->id)->first();
+        $this->assertSame(['Indian', '[]', null, null], [$b->nationality, $b->language, $b->gender, $b->aadhaar_no]);
+        $l = DB::table('user_locations')->where('user_id', $plainUser->id)->first();
+        $this->assertSame([null, null, null], [$l->country, $l->state, $l->city]);
+    }
+
+    public function test_a_failed_file_saves_no_details(): void
+    {
+        $rows = [
+            ['Name', 'Email', 'Mobile No', 'Password', 'Gender'],
+            ['Fine Row', "fine.{$this->tag}@phpunit.test", $this->mobile(), 'secret1', 'Male'],
+            ['Bad Row', "bad.{$this->tag}@phpunit.test", $this->mobile(), 'secret1', 'Robot'],
+        ];
+        $before = [DB::table('user_basic_details')->count(), DB::table('user_locations')->count()];
+        $this->actingAs($this->admin)->postJson(route('employee.import'), ['file' => $this->csv($rows)])->assertStatus(422);
+        $this->assertSame($before, [DB::table('user_basic_details')->count(), DB::table('user_locations')->count()]);
+        $this->assertSame(0, User::withoutGlobalScopes()->where('email', 'like', "%.{$this->tag}@phpunit.test")->count());
     }
 
     public function test_every_template_column_is_read_back(): void

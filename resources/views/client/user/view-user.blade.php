@@ -1379,19 +1379,23 @@
         @include('client.user.partials.employee-wizard-form')
     </x-ui.drawer>
 
-    <!-- Import Employees (users table only: Name, Email, Mobile No, Password) -->
+    <!-- Import Employees (login, role, personal details, address: EmployeeImportService) -->
     <x-ui.modal id="importEmployeeModal" title="Import Employees" size="md">
         <form id="importEmployeeForm" enctype="multipart/form-data">
             @csrf
             <p class="fs-12 text-muted mb-2">
-                Upload an Excel (.xlsx) or CSV file with the columns
+                Upload an Excel (.xlsx) or CSV file. Required columns:
                 <strong>Name, Email, Mobile No, Password</strong>
                 @if (\App\Services\User\EmployeeIdService::isManual((int) auth()->user()->tenant_id))
-                    and <strong>Employee ID</strong> (required — your company enters employee IDs manually).
+                    and <strong>Employee ID</strong> (your company enters employee IDs manually).
                 @else
-                    and an optional <strong>Employee ID</strong> column — leave it blank and an ID is created automatically.
+                    — <strong>Employee ID</strong> is optional; leave it blank and an ID is created automatically.
                 @endif
-                Nothing is imported if any row has a problem.
+            </p>
+            <p class="fs-12 text-muted mb-2">
+                You can also fill <strong>Role</strong>, personal details (gender, date of birth, Aadhaar, PAN, languages…)
+                and the <strong>address</strong> (country, state, city). The sample file has drop-downs for these —
+                pick from the list. Nothing is imported if any row has a problem.
             </p>
             <a href="{{ route('employee.import.template') }}" class="fs-12 d-inline-block mb-3">
                 <i class="feather-download me-1"></i>Download sample file
