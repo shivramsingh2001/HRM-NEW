@@ -33,6 +33,7 @@ class TenantScopeGuardTest extends TestCase
         'app/Console/Commands/ExpireShiftRequests.php',        // CLI: sweeps every company's due requests, each row keeps its tenant_id
         'app/Http/Controllers/Auth/AuthController.php',        // login runs before tenant context exists
         'app/Http/Middleware/TenantMiddleware.php',            // resolves the tenant itself (forgot/reset email → tenant)
+        'app/Services/Auth/LoginAccountResolver.php',         // pre-login: finds the account(s) for an employee ID across companies; each row keeps its tenant_id
         'app/Services/AttendanceSummaryService.php',           // every query carries an explicit tenant_id / scoped id list
         'app/Http/Controllers/AI/AttendanceRegularizationController.php', // applies ->where('ar.tenant_id', ...) before ->get()
     ];

@@ -36,21 +36,20 @@ class AuthController extends Controller
             ]);
 
             // Single login domain: the company is identified from the account.
-            // employee_id (tenant prefix + global user id) and email are both
-            // unique across companies.
+            // Email is unique across companies; an employee ID is unique per company
+            // only, so a shared ID is settled by the password (LoginAccountResolver).
             $login = trim($request->employee_id);
-            $matches = User::withoutGlobalScope('tenant')
-                ->where(str_contains($login, '@') ? 'email' : 'employee_id', $login)
-                ->limit(2)
-                ->get();
+            $found = \App\Services\Auth\LoginAccountResolver::resolve(
+                str_contains($login, '@') ? 'email' : 'employee_id', $login, (string) $request->password
+            );
 
-            if ($matches->count() > 1) {
+            if ($found['ambiguous']) {
                 return back()
-                    ->withErrors(['error' => 'This ID belongs to more than one company. Please contact your administrator.'])
+                    ->withErrors(['error' => \App\Services\Auth\LoginAccountResolver::AMBIGUOUS_MESSAGE])
                     ->withInput();
             }
 
-            $user = $matches->first();
+            $user = $found['user'];
 
             // Consecutive-failure lockout per login ID (unique across companies).
             $lockoutKey = 'web:' . strtolower($login);

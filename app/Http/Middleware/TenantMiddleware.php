@@ -180,15 +180,31 @@ class TenantMiddleware
                 ?? $request->input('tenant_id');
 
             // Common app for every company: when no company is named, take it
-            // from the account itself. employee_id, contact and email each have
-            // a global UNIQUE key on users, so the match is unambiguous.
+            // from the account itself. contact and email have a global UNIQUE key
+            // on users; employee_id is unique per company only (companies may type
+            // their own IDs), so for login the password picks the company when an
+            // ID is shared (LoginAccountResolver).
             // An unknown identifier falls through untenanted so the controller
             // returns its normal "not found" reply (no extra enumeration signal).
             if (!$identifier && ($lookup = $this->accountLookupFor($request))) {
                 [$field, $column] = $lookup;
-                $account = User::withoutGlobalScope('tenant')
-                    ->where($column, $request->input($field))
-                    ->first(['id', 'tenant_id']);
+                if ($column === 'employee_id') {
+                    $found = \App\Services\Auth\LoginAccountResolver::resolve(
+                        $column, (string) $request->input($field), (string) $request->input('password', '')
+                    );
+                    if ($found['ambiguous']) {
+                        // legacy API envelope: success false with HTTP 200, like the login's own errors
+                        return response()->json([
+                            'success' => false,
+                            'message' => \App\Services\Auth\LoginAccountResolver::AMBIGUOUS_MESSAGE,
+                        ], 200);
+                    }
+                    $account = $found['user'];
+                } else {
+                    $account = User::withoutGlobalScope('tenant')
+                        ->where($column, $request->input($field))
+                        ->first(['id', 'tenant_id']);
+                }
 
                 if (!$account) {
                     return $next($request);

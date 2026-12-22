@@ -64,7 +64,7 @@ class ControllerSizeGuardTest extends TestCase
         'app/Http/Controllers/Attendance/AttendanceRegularizationController.php' => [962, 122],
         'app/Http/Controllers/Attendance/OvertimeController.php' => [889, 160],
         'app/Http/Controllers/Attendance/RequestController.php' => [1059, 112],
-        'app/Http/Controllers/Auth/AuthController.php' => [176, 116],
+        'app/Http/Controllers/Auth/AuthController.php' => [175, 115],
         'app/Http/Controllers/Concerns/TeamAttendanceStatus.php' => [323, 103],
         'app/Http/Controllers/Expense/ExpenseController.php' => [788, 147],
         'app/Http/Controllers/Expense/PaymentController.php' => [496, 107],
