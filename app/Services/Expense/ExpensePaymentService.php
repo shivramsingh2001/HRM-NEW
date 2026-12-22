@@ -145,6 +145,73 @@ class ExpensePaymentService
         ];
     }
 
+    /**
+     * Pay a multi-line claim (GRP-…) as ONE voucher. The amount is filled line by line
+     * in line order (lowest expense id first), each line up to what it still owes, so a
+     * smaller amount pays the first lines and leaves the rest open. All or nothing
+     * (payBatch re-checks every line under lock).
+     *
+     * @param  callable(int): bool  $canManageOwner
+     * @return array{duplicate: bool, batch: \App\Models\ExpensePaymentBatch, payments: Collection, expenses: Collection, group: \App\Models\ExpenseGroup, message: string}
+     */
+    public function recordGroup(User $actor, string $type, int $groupId, array $data, ?string $idempotencyKey, callable $canManageOwner): array
+    {
+        $group = \App\Models\ExpenseGroup::whereKey($groupId)->where('tenant_id', $actor->tenant_id)->first();
+        if (! $group) {
+            throw new ExpenseException('Claim not found.', 404);
+        }
+        if (! $canManageOwner((int) $group->user_id)) {
+            throw new ExpenseException('You are not authorized to pay this employee.', 403);
+        }
+
+        $lines = Expense::where('expense_group_id', $group->id)->where('requirement_type', $type)
+            ->payable()->orderBy('id')->get(['id', 'amount', 'paid_amount']);
+        $owed = $lines->sum(fn (Expense $e) => Money::toCents($e->amount) - Money::toCents($e->paid_amount));
+
+        $cents = Money::toCents($data['amount'] ?? 0);
+        if ($cents <= 0) {
+            throw new ExpenseException('Amount must be greater than zero.', 422);
+        }
+        if ($owed <= 0) {
+            throw new ExpenseException("Nothing is left to pay on {$group->group_number}.", 422);
+        }
+        if ($cents > $owed) {
+            throw new ExpenseException("Amount is more than {$group->group_number} still owes (₹".Money::format($owed).').', 422);
+        }
+
+        $batchLines = [];
+        $left = $cents;
+        foreach ($lines as $line) {
+            $part = min($left, Money::toCents($line->amount) - Money::toCents($line->paid_amount));
+            if ($part > 0) {
+                $batchLines[] = ['expense_id' => $line->id, 'amount' => Money::fromCents($part)];
+                $left -= $part;
+            }
+            if ($left === 0) {
+                break;
+            }
+        }
+
+        $meta = Arr::only($data, ['payment_date', 'payment_mode', 'reference_number', 'bank_name', 'paid_to', 'remarks']);
+        try {
+            $result = $this->payBatch($actor, $batchLines, $meta, $idempotencyKey, $canManageOwner);
+        } catch (ExpenseBatchException $e) {
+            // name the line(s) instead of the batch screen's generic summary
+            $why = implode(' ', array_map(fn ($l) => trim(($l['expense_number'] ? $l['expense_number'].': ' : '').$l['message']), $e->lineErrors()));
+            throw new ExpenseException($why !== '' ? $why : $e->getMessage(), $e->httpStatus());
+        }
+
+        $count = $result['payments']->count();
+
+        return $result + [
+            'group' => $group,
+            'message' => $result['duplicate']
+                ? 'This payment was already recorded.'
+                : "{$group->group_number} paid: ₹".Money::format($cents)." across {$count} ".($count === 1 ? 'expense' : 'expenses')
+                    ." (voucher {$result['batch']->voucher_number}).",
+        ];
+    }
+
     // =================================================================
     //  Batches
     // =================================================================

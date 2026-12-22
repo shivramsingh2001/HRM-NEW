@@ -56,54 +56,14 @@ class PaymentController extends Controller
                 ? User::where('status', 1)->select('id', 'name', 'employee_id', 'email')->orderBy('name')->get()
                 : collect();
 
-            $query = ExpensePayment::with(['expense.user', 'payer'])
+            // Payments joined to their expense / employee / voucher, in the viewer's permission scope
+            // (own / team / company). Filters + "one row per claim": ExpensePaymentListService.
+            $scoped = ExpensePayment::query()
                 ->join('expenses', 'expense_payments.expense_id', '=', 'expenses.id')
                 ->join('users', 'expenses.user_id', '=', 'users.id')
-                ->leftJoin('expense_payment_batches as pb', 'pb.id', '=', 'expense_payments.batch_id')
-                ->select(
-                    'expense_payments.*',
-                    'pb.voucher_number',
-                    'expenses.expense_number',
-                    'expenses.amount as expense_amount',
-                    'expenses.requirement_type',
-                    'users.name as employee_name',
-                    'users.employee_id',
-                    'users.email as employee_email'
-                );
-
-            // Permission-driven scope (own / team / company), not "company or self".
-            $this->applyScope($query, 'expenses.user_id', $authUser, 'expenses', 'view');
-
-            if ($request->filled('payment_mode')) {
-                $query->where('expense_payments.payment_mode', $request->payment_mode);
-            }
-            if ($request->filled('from_date')) {
-                $query->whereDate('expense_payments.payment_date', '>=', $request->from_date);
-            }
-            if ($request->filled('to_date')) {
-                $query->whereDate('expense_payments.payment_date', '<=', $request->to_date);
-            }
-            if ($request->filled('user_id')) {
-                $query->where('expenses.user_id', $request->user_id);
-            }
-            if (in_array($request->input('status'), ['posted', 'voided'], true)) {
-                $query->where('expense_payments.status', $request->input('status'));
-            }
-            if ($request->filled('search')) {
-                $searchTerm = '%' . $request->search . '%';
-                $query->where(function ($q) use ($searchTerm) {
-                    $q->where('users.name', 'LIKE', $searchTerm)
-                        ->orWhere('users.email', 'LIKE', $searchTerm)
-                        ->orWhere('users.employee_id', 'LIKE', $searchTerm)
-                        ->orWhere('expenses.expense_number', 'LIKE', $searchTerm)
-                        ->orWhere('expense_payments.reference_number', 'LIKE', $searchTerm)
-                        ->orWhere('pb.voucher_number', 'LIKE', $searchTerm);
-                });
-            }
-
-            $payments = $query->orderBy('expense_payments.created_at', 'desc')
-                ->paginate(config('app.per_page'))
-                ->withQueryString();
+                ->leftJoin('expense_payment_batches as pb', 'pb.id', '=', 'expense_payments.batch_id');
+            $this->applyScope($scoped, 'expenses.user_id', $authUser, 'expenses', 'view');
+            $payments = app(\App\Services\Expense\ExpensePaymentListService::class)->page($scoped, $request, (int) config('app.per_page'));
 
             // The list shows voided payments (struck through) for audit, but the totals
             // and per-mode figures count POSTED payments only.
@@ -212,6 +172,11 @@ class PaymentController extends Controller
 
         $type = $request->payment_type;
 
+        // A multi-line claim (GRP-…) is paid as one voucher, filled line by line.
+        if ($type !== 'direct' && $request->filled('expense_group_id')) {
+            return $this->storeGroup($request, $authUser, $type);
+        }
+
         // The form posts a different field per payment type; validate the one that applies.
         $idField = ['direct' => 'direct_user_id', 'advance' => 'advance_expense_id', 'reimbursement' => 'reimbursement_expense_id'][$type];
         $idCheck = Validator::make($request->all(), [$idField => 'required|integer']);
@@ -251,6 +216,29 @@ class PaymentController extends Controller
         }
 
         return response()->json(['success' => true, 'message' => $result['message'], 'data' => $result['data']], 200);
+    }
+
+    /** Pay a whole claim (ExpensePaymentService::recordGroup); the employee gets one "voucher paid" notification. */
+    private function storeGroup(Request $request, User $authUser, string $type)
+    {
+        $data = $request->only(['payment_date', 'amount', 'payment_mode', 'reference_number', 'bank_name', 'paid_to', 'remarks']);
+        try {
+            $result = $this->payments->recordGroup($authUser, $type, (int) $request->input('expense_group_id'), $data,
+                $request->filled('idempotency_key') ? (string) $request->idempotency_key : null,
+                fn (int $ownerId) => $this->scopeCoversOwner($authUser, 'expenses', 'manage', $ownerId));
+        } catch (ExpenseException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], $e->httpStatus());
+        } catch (Exception $e) {
+            return $this->failure($e, 'storeGroup');
+        }
+
+        if (! $result['duplicate']) {
+            [$batch, $payments, $expenses] = [$result['batch'], $result['payments'], $result['expenses']];
+            dispatch(fn () => $this->notificationService->notifyBatchPaid($batch, $payments, $expenses, $authUser))->afterResponse();
+        }
+
+        return response()->json(['success' => true, 'message' => $result['message'],
+            'data' => ['voucher_number' => $result['batch']->voucher_number, 'lines' => $result['payments']->count(), 'duplicate' => $result['duplicate']]]);
     }
 
     public function update(Request $request, $id)
@@ -473,7 +461,7 @@ class PaymentController extends Controller
      */
     private function payableExpenses(User $authUser, array $types, $userId = null, string $order = 'desc')
     {
-        $query = Expense::with(['user', 'expenseType', 'project'])
+        $query = Expense::with(['user', 'expenseType', 'project', 'group:id,group_number'])
             ->payable()
             ->whereIn('requirement_type', $types);
 

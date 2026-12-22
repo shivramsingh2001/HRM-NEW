@@ -469,7 +469,7 @@ class ExpenseBatchPaymentTest extends TestCase
         // ...search by voucher number and by employee name find the payment; a stranger term finds nothing
         foreach ([$voucher, $this->alice->name] as $term) {
             $res = $this->as($this->hr)->get(route('expense.payments.index', ['search' => $term]))->assertOk();
-            $this->assertContains($e->id, $res->viewData('payments')->pluck('expense_id')->all(), "search '$term' should find the payment");
+            $this->assertContains($e->id, $res->viewData('payments')->pluck('expense_ids')->flatten()->all(), "search '$term' should find the payment"); // rows: one per claim / payment
         }
         $none = $this->as($this->hr)->get(route('expense.payments.index', ['search' => 'zz-no-such-thing-zz']))->assertOk();
         $this->assertCount(0, $none->viewData('payments'));

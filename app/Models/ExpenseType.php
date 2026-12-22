@@ -115,8 +115,12 @@ class ExpenseType extends Model
 
     /* ---------------- Parent / sub-types (one level only) ---------------- */
 
-    /** The parent type; null for a top-level type. */
-    public function parent()
+    /**
+     * The parent type; null for a top-level type.
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<self, $this>
+     */
+    public function parent(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');
     }

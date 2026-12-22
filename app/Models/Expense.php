@@ -107,8 +107,10 @@ class Expense extends Model
 
     /**
      * Get the expense type
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<ExpenseType, $this>
      */
-    public function expenseType()
+    public function expenseType(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(ExpenseType::class, 'expense_type');
     }
@@ -165,8 +167,10 @@ class Expense extends Model
      * Every "sum of payments" in the module goes through this relation, so a
      * voided payment stops counting everywhere at once. Use allPayments() when the
      * voided history must be shown.
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<ExpensePayment, $this>
      */
-    public function payments()
+    public function payments(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(ExpensePayment::class, 'expense_id')
             ->where('expense_payments.status', ExpensePayment::STATUS_POSTED);
@@ -180,8 +184,10 @@ class Expense extends Model
 
     /**
      * Get the attachments for this expense
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<ExpenseAttachment, $this>
      */
-    public function attachments()
+    public function attachments(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(ExpenseAttachment::class);
     }
@@ -279,7 +285,8 @@ class Expense extends Model
     }
 
     /** The earlier claim this one looks like (same person/type/amount/date). A flag for approvers, never a block. */
-    public function possibleDuplicateOf()
+    /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<self, $this> */
+    public function possibleDuplicateOf(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(self::class, 'possible_duplicate_of')->withTrashed();
     }

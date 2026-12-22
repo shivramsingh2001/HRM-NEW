@@ -132,6 +132,21 @@
         .payment-type-card.reimbursement-card.active .payment-type-icon {
             background: rgba(16, 185, 129, 0.1);
         }
+
+        /* Compact Add Payment modal */
+        .pay-modal .form-label { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+        .pay-type-switch { display: flex; gap: 6px; background: #EFF6FF; padding: 4px; border-radius: 8px; }
+        .pay-type-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 6px 8px;
+            font-size: 13px; font-weight: 500; color: #475569; }
+        .pay-type-btn:hover { background: #fff; }
+        .pay-type-btn.active { background: #fff; border-color: #0D6EFD; color: #0D6EFD; box-shadow: 0 1px 2px rgba(13, 110, 253, .15); }
+        .pay-type-btn .rupee-icon { font-weight: 700; font-size: 14px; line-height: 1; }
+        .pay-note { font-size: 12px; color: #64748b; margin-top: 6px; }
+        .pay-note i { font-size: 12px; margin-right: 2px; }
+        .pay-summary { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-size: 13px; }
+        .pay-lines th, .pay-lines td { font-size: 12px; padding: 3px 4px; background: transparent; }
+        tr.claim-row td { background: #fbfdff; }
     </style>
 @endsection
 
@@ -363,7 +378,7 @@
                         <thead>
                             <tr>
                                 <th class="col-sr">Sr. No.</th>
-                                <th>Expense #</th>
+                                <th>Expense / Claim #</th>
                                 <th>Employee</th>
                                 <th>Payment Date</th>
                                 <th>Amount</th>
@@ -378,42 +393,64 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse($payments as $payment)
-                                <tr>
+                            @forelse($payments as $row)
+                                @php
+                                    $fmtDate = fn($d) => $d ? date('d M Y', strtotime($d)) : '-';
+                                    $dateText = $row->date_from === $row->date_to
+                                        ? $fmtDate($row->date_from)
+                                        : $fmtDate($row->date_from) . ' – ' . $fmtDate($row->date_to);
+                                @endphp
+                                <tr class="{{ $row->is_group ? 'claim-row' : '' }}">
                                     <td class="col-sr">{{ $payments->firstItem() + $loop->index }}</td>
                                     <td>
-                                        <span class="code-link">{{ $payment->expense_number ?? 'Direct Payment' }}</span>
-                                        @if ($payment->requirement_type)
-                                            <div class="employee-email">{{ ucfirst($payment->requirement_type) }}</div>
-                                        @endif
+                                        <span class="code-link">{{ $row->number }}</span>
+                                        <div class="employee-email">
+                                            {{ $row->requirement_type ? ucfirst($row->requirement_type) : '' }}
+                                            @if ($row->is_group)
+                                                · {{ $row->expense_count }} {{ \Illuminate\Support\Str::plural('expense', $row->expense_count) }}
+                                                @if ($row->payment_count > $row->expense_count)
+                                                    · {{ $row->payment_count }} payments
+                                                @endif
+                                            @endif
+                                        </div>
                                     </td>
                                     <td>
                                         <div class="employee-info">
                                             <div class="employee-avatar">
-                                                {{ strtoupper(substr($payment->employee_name ?? 'U', 0, 2)) }}
+                                                {{ strtoupper(substr($row->employee_name ?? 'U', 0, 2)) }}
                                             </div>
                                             <div class="employee-details">
-                                                <div class="employee-name">{{ $payment->employee_name ?? 'N/A' }}</div>
-                                                <div class="employee-email">{{ $payment->employee_email ?? '' }}</div>
+                                                <div class="employee-name">{{ $row->employee_name ?? 'N/A' }}</div>
+                                                <div class="employee-email">{{ $row->employee_email ?? '' }}</div>
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="text-nowrap">{{ date('d M Y', strtotime($payment->payment_date)) }}</td>
-                                    <td class="fw-bold text-nowrap">₹{{ number_format($payment->amount, 2) }}</td>
-                                    <td><span class="badge bg-primary">{{ $modeLabel($payment->payment_mode) }}</span></td>
-                                    <td>{{ $payment->reference_number ?: '-' }}</td>
+                                    <td class="text-nowrap">{{ $dateText }}</td>
+                                    <td class="fw-bold text-nowrap">₹{{ number_format($row->amount, 2) }}</td>
                                     <td>
-                                        @if ($payment->voucher_number && ($bulkEnabled ?? false) && ($canManage ?? false))
-                                            <a href="{{ route('expense.vouchers.show', $payment->batch_id) }}"
-                                                class="code-link">{{ $payment->voucher_number }}</a>
-                                        @else
-                                            {{ $payment->voucher_number ?? '-' }}
-                                        @endif
+                                        @foreach ($row->modes as $mode)
+                                            <span class="badge bg-primary">{{ $modeLabel($mode) }}</span>
+                                        @endforeach
                                     </td>
-                                    <td>{{ $payment->payer->name ?? 'N/A' }}</td>
+                                    <td>{{ $row->references ? implode(', ', $row->references) : '-' }}</td>
                                     <td>
-                                        @if ($payment->status === 'voided')
-                                            <span class="badge bg-danger" title="{{ $payment->void_reason }}">Voided</span>
+                                        @forelse ($row->vouchers as $voucher)
+                                            @if (($bulkEnabled ?? false) && ($canManage ?? false))
+                                                <a href="{{ route('expense.vouchers.show', $voucher['batch_id']) }}"
+                                                    class="code-link d-block">{{ $voucher['number'] }}</a>
+                                            @else
+                                                <div>{{ $voucher['number'] }}</div>
+                                            @endif
+                                        @empty
+                                            -
+                                        @endforelse
+                                    </td>
+                                    <td>{{ $row->payers ? implode(', ', $row->payers) : 'N/A' }}</td>
+                                    <td>
+                                        @if ($row->status === 'voided')
+                                            <span class="badge bg-danger" title="{{ $row->void_reason }}">Voided</span>
+                                        @elseif ($row->status === 'partly_voided')
+                                            <span class="badge bg-warning text-dark">Partly voided</span>
                                         @else
                                             <span class="badge bg-success">Completed</span>
                                         @endif
@@ -421,16 +458,26 @@
 
                                     @if (in_array($userRole, ['admin', 'hr']))
                                         <td>
-                                            @if ($payment->status === 'voided')
+                                            @if ($row->is_group)
+                                                {{-- a claim: its payments (edit / void each) in the details modal --}}
+                                                <div class="d-flex gap-2 justify-content-center flex-nowrap">
+                                                    <button type="button" class="action-btn js-claim-payments" title="View payments"
+                                                        data-number="{{ $row->number }}" data-employee="{{ $row->employee_name }}"
+                                                        data-total="{{ number_format($row->amount, 2) }}"
+                                                        data-lines='@json($row->lines)'>
+                                                        <i class="feather-eye"></i>
+                                                    </button>
+                                                </div>
+                                            @elseif ($row->status === 'voided')
                                                 <div class="text-center text-muted">—</div>
                                             @else
                                                 <div class="d-flex gap-2 justify-content-center flex-nowrap">
-                                                    <button type="button" class="action-btn" onclick="editPayment({{ $payment->id }})"
+                                                    <button type="button" class="action-btn" onclick="editPayment({{ $row->payment->id }})"
                                                         title="Edit details">
                                                         <i class="feather-edit-3"></i>
                                                     </button>
                                                     <button type="button" class="action-btn muted"
-                                                        onclick="deletePayment({{ $payment->id }})" title="Void payment">
+                                                        onclick="deletePayment({{ $row->payment->id }})" title="Void payment">
                                                         <i class="feather-slash"></i>
                                                     </button>
                                                 </div>
@@ -462,205 +509,191 @@
 @endsection
 
 @section('create-modal')
-    {{-- Add Payment Modal --}}
+    {{-- Add Payment Modal (compact). A multi-line claim (GRP-…) is ONE option: paid as one voucher, line by line. --}}
+    @php
+        // payable expenses → dropdown options; a claim's lines become one option
+        $payOptions = function ($list) {
+            $list = collect($list);
+            $claims = $list->whereNotNull('expense_group_id')->groupBy('expense_group_id')->map(function ($lines, $groupId) {
+                $first = $lines->first();
+                return [
+                    'value' => 'g' . $groupId, 'group' => $groupId,
+                    'number' => $first->group->group_number ?? 'Claim',
+                    'employee' => $first->user->name ?? '', 'employee_id' => $first->user_id,
+                    'amount' => (float) $lines->sum('amount'),
+                    'remaining' => (float) $lines->sum(fn($e) => $e->remaining_amount ?? $e->amount),
+                    'count' => $lines->count(),
+                    'lines' => $lines->sortBy('id')->map(fn($e) => [
+                        'number' => $e->expense_number, 'type' => $e->expenseType->name ?? '',
+                        'amount' => number_format((float) $e->amount, 2),
+                        'remaining' => number_format((float) ($e->remaining_amount ?? $e->amount), 2),
+                    ])->values()->all(),
+                ];
+            });
+            $singles = $list->whereNull('expense_group_id')->map(fn($e) => [
+                'value' => $e->id, 'group' => '', 'number' => $e->expense_number,
+                'employee' => $e->user->name ?? '', 'employee_id' => $e->user_id,
+                'amount' => (float) $e->amount, 'remaining' => (float) ($e->remaining_amount ?? $e->amount),
+                'count' => 1, 'lines' => [],
+            ]);
+            return $claims->values()->concat($singles->values());
+        };
+    @endphp
     <div class="modal fade" id="paymentModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-md">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="paymentModalTitle">Add Payment</h5>
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content pay-modal">
+                <div class="modal-header py-2">
+                    <h5 class="modal-title fs-16" id="paymentModalTitle">Add Payment</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <form id="paymentForm">
                     @csrf
                     <input type="hidden" name="payment_id" id="payment_id">
+                    <input type="hidden" name="expense_group_id" id="expense_group_id">
 
-                    <div class="modal-body">
-                        {{-- Payment Type Selection --}}
-                        <div class="mb-4">
-                            <label class="form-label fw-bold">Payment Type</label>
-                            <div class="row">
-                                <div class="col-md-4">
-                                    <div class="payment-type-card text-center" id="directPaymentCard"
-                                        onclick="selectPaymentType('direct')">
-                                        <div class="payment-type-icon mx-auto">
-                                            <i class="feather-user"></i>
-                                        </div>
-                                        <h6 class="mb-1">Direct Payment</h6>
-                                        <small class="text-muted">Manual payment to employee</small>
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="payment-type-card text-center" id="advancePaymentCard"
-                                        onclick="selectPaymentType('advance')">
-                                        <div class="payment-type-icon mx-auto">
-                                            <i class="feather-dollar-sign"></i>
-                                        </div>
-                                        <h6 class="mb-1">Advance Payment</h6>
-                                        <small class="text-muted">Against advance request</small>
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="payment-type-card text-center reimbursement-card"
-                                        id="reimbursementPaymentCard" onclick="selectPaymentType('reimbursement')">
-                                        <div class="payment-type-icon mx-auto">
-                                            <i class="feather-rotate-ccw"></i>
-                                        </div>
-                                        <h6 class="mb-1">Reimbursement Payment</h6>
-                                        <small class="text-muted">Against reimbursement</small>
-                                    </div>
-                                </div>
-                            </div>
+                    <div class="modal-body py-3">
+                        {{-- Payment type: one compact row --}}
+                        <div class="pay-type-switch mb-3" role="group" aria-label="Payment type">
+                            <button type="button" class="pay-type-btn" id="directPaymentCard" onclick="selectPaymentType('direct')">
+                                <i class="feather-user"></i><span>Direct</span>
+                            </button>
+                            <button type="button" class="pay-type-btn" id="advancePaymentCard" onclick="selectPaymentType('advance')">
+                                <span class="rupee-icon">₹</span><span>Advance</span>
+                            </button>
+                            <button type="button" class="pay-type-btn" id="reimbursementPaymentCard" onclick="selectPaymentType('reimbursement')">
+                                <i class="feather-rotate-ccw"></i><span>Reimbursement</span>
+                            </button>
                         </div>
 
-                        {{-- Direct Payment Section --}}
+                        {{-- Direct --}}
                         <div id="directPaymentSection" style="display: none;">
-                            <div class="mb-3">
-                                <label class="form-label fw-bold">Select Employee <span
-                                        class="text-danger">*</span></label>
-                                <select class="form-control" name="direct_user_id" id="direct_user_id">
-                                    <option value="">-- Select Employee --</option>
-                                    @foreach ($employees as $employee)
-                                        <option value="{{ $employee->id }}" data-name="{{ $employee->name }}">
-                                            {{ $employee->name }} ({{ $employee->employee_id }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="alert alert-info">
-                                <i class="feather-info me-2"></i> Direct payment will be added to employee's balance as
-                                advance.
-                            </div>
+                            <label class="form-label">Employee <span class="text-danger">*</span></label>
+                            <select class="form-control" name="direct_user_id" id="direct_user_id">
+                                <option value="">-- Select Employee --</option>
+                                @foreach ($employees as $employee)
+                                    <option value="{{ $employee->id }}" data-name="{{ $employee->name }}">
+                                        {{ $employee->name }} ({{ $employee->employee_id }})
+                                    </option>
+                                @endforeach
+                            </select>
+                            <div class="pay-note"><i class="feather-info"></i> Added to the employee's balance as an advance.</div>
                         </div>
 
-                        {{-- Advance Payment Section --}}
-                        <div id="advancePaymentSection" style="display: none;">
-                            <div class="mb-3">
-                                <label class="form-label fw-bold">Select Advance Request <span
-                                        class="text-danger">*</span></label>
-                                <select class="form-control" name="advance_expense_id" id="advance_expense_id">
-                                    <option value="">-- Select Advance Request --</option>
-                                    @foreach ($approvedAdvances ?? [] as $advance)
-                                        <option value="{{ $advance->id }}" data-number="{{ $advance->expense_number }}"
-                                            data-employee="{{ $advance->user->name }}"
-                                            data-employee-id="{{ $advance->user_id }}"
-                                            data-amount="{{ $advance->amount }}"
-                                            data-remaining="{{ $advance->remaining_amount ?? $advance->amount }}">
-                                            {{ $advance->expense_number }} - {{ $advance->user->name }}
-                                            (₹{{ number_format($advance->remaining_amount ?? $advance->amount, 2) }}
-                                            remaining)
+                        {{-- Advance / Reimbursement: same layout --}}
+                        @foreach ([
+                            'advance' => ['Advance request', $approvedAdvances ?? [], "Added to the employee's advance balance."],
+                            'reimbursement' => ['Reimbursement request', $approvedReimbursements ?? [], "Paid to the employee's reimbursement balance."],
+                        ] as $kind => [$label, $list, $note])
+                            <div id="{{ $kind }}PaymentSection" style="display: none;">
+                                <label class="form-label">{{ $label }} <span class="text-danger">*</span></label>
+                                <select class="form-control js-payable" name="{{ $kind }}_expense_id" id="{{ $kind }}_expense_id" data-kind="{{ $kind }}">
+                                    <option value="">-- Select {{ strtolower($label) }} --</option>
+                                    @foreach ($payOptions($list) as $opt)
+                                        <option value="{{ $opt['value'] }}" data-group="{{ $opt['group'] }}"
+                                            data-number="{{ $opt['number'] }}" data-employee="{{ $opt['employee'] }}"
+                                            data-employee-id="{{ $opt['employee_id'] }}" data-amount="{{ $opt['amount'] }}"
+                                            data-remaining="{{ $opt['remaining'] }}" data-count="{{ $opt['count'] }}"
+                                            data-lines='@json($opt['lines'])'>
+                                            {{ $opt['number'] }}@if ($opt['group']) · {{ $opt['count'] }} {{ \Illuminate\Support\Str::plural('expense', $opt['count']) }}@endif
+                                            - {{ $opt['employee'] }} (₹{{ number_format($opt['remaining'], 2) }} remaining)
                                         </option>
                                     @endforeach
                                 </select>
+                                <div class="pay-summary" id="{{ $kind }}InfoCard" style="display: none;">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div>
+                                            <div class="fw-semibold js-sum-number"></div>
+                                            <div class="text-muted fs-12 js-sum-employee"></div>
+                                        </div>
+                                        <div class="text-end">
+                                            <div class="fw-semibold js-sum-remaining"></div>
+                                            <div class="text-muted fs-12 js-sum-total"></div>
+                                        </div>
+                                    </div>
+                                    <table class="table table-sm pay-lines mb-0 mt-2 d-none">
+                                        <thead><tr><th>Expense</th><th>Type</th><th class="text-end">Remaining</th></tr></thead>
+                                        <tbody></tbody>
+                                    </table>
+                                    <div class="text-muted fs-12 mt-1 js-sum-hint d-none">A smaller amount is paid line by line, from the first line.</div>
+                                </div>
+                                <div class="pay-note"><i class="feather-info"></i> {{ $note }}</div>
                             </div>
-                            <div class="expense-info-card" id="advanceInfoCard" style="display: none;">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <h6 class="mb-1" id="selectedAdvanceNumber"></h6>
-                                        <p class="mb-0 text-muted small" id="selectedAdvanceDetails"></p>
-                                    </div>
-                                    <div class="text-end">
-                                        <div class="fw-bold" id="selectedAdvanceAmount"></div>
-                                        <div class="text-muted small" id="selectedAdvanceRemaining"></div>
-                                    </div>
+                        @endforeach
+
+                        {{-- Common fields --}}
+                        <div class="row g-2 mt-1">
+                            <div class="col-6">
+                                <label class="form-label">Payment Date <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" name="payment_date" id="payment_date" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Amount <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text">₹</span>
+                                    <input type="number" step="0.01" min="0.01" class="form-control" name="amount"
+                                        id="payment_amount" placeholder="0.00" required>
                                 </div>
                             </div>
-                            <div class="alert alert-warning">
-                                <i class="feather-alert-circle me-2"></i> Payment will be added to employee's advance
-                                balance.
-                            </div>
-                        </div>
-
-                        {{-- Reimbursement Payment Section --}}
-                        <div id="reimbursementPaymentSection" style="display: none;">
-                            <div class="mb-3">
-                                <label class="form-label fw-bold">Select Reimbursement Request <span
-                                        class="text-danger">*</span></label>
-                                <select class="form-control" name="reimbursement_expense_id"
-                                    id="reimbursement_expense_id">
-                                    <option value="">-- Select Reimbursement Request --</option>
-                                    @foreach ($approvedReimbursements ?? [] as $reimbursement)
-                                        <option value="{{ $reimbursement->id }}"
-                                            data-number="{{ $reimbursement->expense_number }}"
-                                            data-employee="{{ $reimbursement->user->name }}"
-                                            data-employee-id="{{ $reimbursement->user_id }}"
-                                            data-amount="{{ $reimbursement->amount }}">
-                                            {{ $reimbursement->expense_number }} - {{ $reimbursement->user->name }}
-                                            (₹{{ number_format($reimbursement->amount, 2) }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="expense-info-card" id="reimbursementInfoCard" style="display: none;">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <h6 class="mb-1" id="selectedReimbursementNumber"></h6>
-                                        <p class="mb-0 text-muted small" id="selectedReimbursementDetails"></p>
-                                    </div>
-                                    <div class="text-end">
-                                        <div class="fw-bold" id="selectedReimbursementAmount"></div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="alert alert-success">
-                                <i class="feather-check-circle me-2"></i> Reimbursement payment will add money to
-                                employee's reimbursement balance.
-                            </div>
-                        </div>
-
-                        {{-- Common Payment Fields --}}
-                        <div class="row mt-3">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-bold">Payment Date *</label>
-                                <input type="date" class="form-control" name="payment_date" id="payment_date"
-                                    required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-bold">Amount *</label>
-                                <input type="number" step="0.01" class="form-control" name="amount"
-                                    id="payment_amount" required>
-                            </div>
-                        </div>
-
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-bold">Payment Mode *</label>
+                            <div class="col-6">
+                                <label class="form-label">Payment Mode <span class="text-danger">*</span></label>
                                 <select class="form-control" name="payment_mode" id="payment_mode" required>
                                     <option value="">Select Mode</option>
                                     @foreach ($paymentModes as $mode)
-                                        <option value="{{ $mode }}">{{ ucfirst($mode) }}</option>
+                                        <option value="{{ $mode }}">{{ ucwords(str_replace('_', ' ', $mode)) }}</option>
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-6 mb-3">
+                            <div class="col-6">
                                 <label class="form-label">Paid To</label>
                                 <input type="text" class="form-control" name="paid_to" id="paid_to">
                             </div>
-                        </div>
-
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
+                            <div class="col-6 js-ref-field">
                                 <label class="form-label">Reference Number</label>
-                                <input type="text" class="form-control" name="reference_number"
-                                    id="reference_number">
+                                <input type="text" class="form-control" name="reference_number" id="reference_number">
                             </div>
-                            <div class="col-md-6 mb-3">
+                            <div class="col-6 js-ref-field">
                                 <label class="form-label">Bank Name</label>
                                 <input type="text" class="form-control" name="bank_name" id="bank_name">
                             </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">Remarks</label>
-                            <textarea class="form-control" name="remarks" id="payment_remarks" rows="2"></textarea>
+                            <div class="col-12">
+                                <label class="form-label">Remarks</label>
+                                <textarea class="form-control" name="remarks" id="payment_remarks" rows="2"></textarea>
+                            </div>
                         </div>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary" id="paymentSubmitBtn">
-                            <i class="feather-save me-2"></i>Save Payment
+                    <div class="modal-footer py-2">
+                        <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm" id="paymentSubmitBtn">
+                            <i class="feather-save me-1"></i>Save Payment
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    {{-- A claim's payments (eye icon on a GRP row): edit / void each payment --}}
+    <div class="modal fade" id="claimPaymentsModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <div>
+                        <h5 class="modal-title fs-16" id="claimPaymentsTitle"></h5>
+                        <div class="text-muted fs-12" id="claimPaymentsSub"></div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0">
+                            <thead>
+                                <tr><th>Expense</th><th>Type</th><th>Date</th><th class="text-end">Amount</th><th>Mode</th>
+                                    <th>Reference</th><th>Voucher</th><th>Status</th><th class="text-center">Actions</th></tr>
+                            </thead>
+                            <tbody id="claimPaymentsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -799,8 +832,8 @@
 
         function handlePaymentModeChange() {
             const paymentMode = $('#payment_mode').val();
-            const referenceField = $('#reference_number').closest('.col-md-6');
-            const bankField = $('#bank_name').closest('.col-md-6');
+            const referenceField = $('#reference_number').closest('.js-ref-field');
+            const bankField = $('#bank_name').closest('.js-ref-field');
 
             if (paymentMode === 'cash') {
                 referenceField.hide();
@@ -862,9 +895,12 @@
                 $('#advanceInfoCard').hide();
             }
 
-            // Reset amount field and paid_to
-            $('#payment_amount').val('');
+            // Reset amount field, paid_to and the chosen claim
+            $('#payment_amount').val('').removeAttr('max');
             $('#paid_to').val('');
+            $('#expense_group_id').val('');
+            $('#advance_expense_id, #reimbursement_expense_id').val('');
+            $('#advanceInfoCard, #reimbursementInfoCard').hide();
         }
         $(document).ready(function() {
             // Set default date to today
@@ -881,52 +917,64 @@
                 handleEditPaymentModeChange();
             });
 
-            // Advance expense selection
-            $('#advance_expense_id').on('change', function() {
-                let selected = $(this).find(':selected');
-                if (selected.val()) {
-                    let expenseNumber = selected.data('number');
-                    let employeeName = selected.data('employee');
-                    let amount = parseFloat(selected.data('amount'));
-                    let remaining = parseFloat(selected.data('remaining'));
+            // Advance / reimbursement selection: a single expense or a whole claim (GRP-…)
+            $('.js-payable').on('change', function() {
+                const kind = $(this).data('kind');
+                const card = $('#' + kind + 'InfoCard');
+                const selected = $(this).find(':selected');
+                const money = (n) => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-                    $('#selectedAdvanceNumber').text('Advance: ' + expenseNumber);
-                    $('#selectedAdvanceDetails').text('Employee: ' + employeeName);
-                    $('#selectedAdvanceAmount').text('Total: ₹' + amount.toFixed(2));
-                    $('#selectedAdvanceRemaining').text('Remaining: ₹' + remaining.toFixed(2));
-                    $('#advanceInfoCard').show();
-
-                    $('#payment_amount').attr('max', remaining);
-                    $('#payment_amount').attr('placeholder', 'Max: ₹' + remaining.toFixed(2));
-                    $('#paid_to').val(employeeName);
-                } else {
-                    $('#advanceInfoCard').hide();
-                    $('#payment_amount').removeAttr('max');
-                    $('#payment_amount').attr('placeholder', 'Enter amount');
+                $('#expense_group_id').val(selected.data('group') || '');
+                if (!selected.val()) {
+                    card.hide();
+                    $('#payment_amount').removeAttr('max').val('');
+                    return;
                 }
+
+                const remaining = parseFloat(selected.data('remaining'));
+                const lines = selected.data('lines') || [];
+                const isClaim = !!selected.data('group');
+
+                card.find('.js-sum-number').text(selected.data('number') + (isClaim ? ' · ' + lines.length + (lines.length === 1 ? ' expense' : ' expenses') : ''));
+                card.find('.js-sum-employee').text(selected.data('employee'));
+                card.find('.js-sum-remaining').text('Remaining ' + money(remaining));
+                card.find('.js-sum-total').text('Total ' + money(selected.data('amount')));
+                const body = card.find('.pay-lines tbody').empty();
+                lines.forEach(function(l) {
+                    body.append($('<tr>').append($('<td>').text(l.number), $('<td>').text(l.type || '-'),
+                        $('<td class="text-end">').text('₹' + l.remaining)));
+                });
+                card.find('.pay-lines, .js-sum-hint').toggleClass('d-none', !isClaim);
+                card.show();
+
+                $('#payment_amount').attr('max', remaining).val(remaining.toFixed(2));
+                $('#paid_to').val(selected.data('employee'));
             });
 
-            // Reimbursement expense selection
-            $('#reimbursement_expense_id').on('change', function() {
-                let selected = $(this).find(':selected');
-                if (selected.val()) {
-                    let expenseNumber = selected.data('number');
-                    let employeeName = selected.data('employee');
-                    let amount = parseFloat(selected.data('amount'));
-
-                    $('#selectedReimbursementNumber').text('Reimbursement: ' + expenseNumber);
-                    $('#selectedReimbursementDetails').text('Employee: ' + employeeName);
-                    $('#selectedReimbursementAmount').text('Amount: ₹' + amount.toFixed(2));
-                    $('#reimbursementInfoCard').show();
-
-                    $('#payment_amount').attr('max', amount);
-                    $('#payment_amount').val(amount);
-                    $('#paid_to').val(employeeName);
-                } else {
-                    $('#reimbursementInfoCard').hide();
-                    $('#payment_amount').removeAttr('max');
-                    $('#payment_amount').val('');
-                }
+            // A claim row's payments (eye icon): edit / void each one
+            $(document).on('click', '.js-claim-payments', function() {
+                const btn = $(this);
+                const lines = btn.data('lines') || [];
+                $('#claimPaymentsTitle').text(btn.data('number'));
+                $('#claimPaymentsSub').text(btn.data('employee') + ' · ₹' + btn.data('total') + ' paid · ' + lines.length + (lines.length === 1 ? ' payment' : ' payments'));
+                const body = $('#claimPaymentsBody').empty();
+                lines.forEach(function(l) {
+                    const voided = l.status === 'voided';
+                    const status = voided
+                        ? $('<span class="badge bg-danger">').text('Voided').attr('title', l.void_reason || '')
+                        : $('<span class="badge bg-success">').text('Completed');
+                    const actions = voided ? $('<span class="text-muted">').text('—') : $('<div class="d-flex gap-2 justify-content-center">').append(
+                        $('<button type="button" class="action-btn" title="Edit details"><i class="feather-edit-3"></i></button>')
+                            .on('click', () => { $('#claimPaymentsModal').modal('hide'); editPayment(l.id); }),
+                        $('<button type="button" class="action-btn muted" title="Void payment"><i class="feather-slash"></i></button>')
+                            .on('click', () => { $('#claimPaymentsModal').modal('hide'); deletePayment(l.id); }));
+                    body.append($('<tr>').toggleClass('text-decoration-line-through text-muted', voided).append(
+                        $('<td>').text(l.expense_number), $('<td>').text(l.type || '-'), $('<td class="text-nowrap">').text(l.date),
+                        $('<td class="text-end text-nowrap">').text('₹' + l.amount), $('<td>').text(l.mode),
+                        $('<td>').text(l.reference || '-'), $('<td>').text(l.voucher || '-'),
+                        $('<td>').append(status), $('<td class="text-center">').append(actions)));
+                });
+                $('#claimPaymentsModal').modal('show');
             });
 
             // A closed modal ends the "same payment" session — next open gets a fresh key.
@@ -972,8 +1020,13 @@
                     formData.append('idempotency_key', window._expensePayKey);
                 }
 
-                // Add the correct expense_id based on payment type
-                if (currentPaymentType === 'advance') {
+                // Add the correct expense_id based on payment type (a claim is sent as expense_group_id)
+                if (currentPaymentType === 'direct' || !$('#expense_group_id').val()) {
+                    formData.delete('expense_group_id');
+                }
+                if ($('#expense_group_id').val() && currentPaymentType !== 'direct') {
+                    // the whole claim: nothing else to add
+                } else if (currentPaymentType === 'advance') {
                     let advanceExpenseId = $('#advance_expense_id').val();
                     if (advanceExpenseId) {
                         formData.append('expense_id', advanceExpenseId);
@@ -1012,7 +1065,7 @@
                     },
                     error: function(xhr) {
                         btn.prop('disabled', false).html(originalText);
-                        if (xhr.status === 422) {
+                        if (xhr.status === 422 && xhr.responseJSON?.errors) {
                             let errors = xhr.responseJSON.errors;
                             $.each(errors, (key, value) => toastr.error(value[0]));
                         } else if (xhr.status === 400) {

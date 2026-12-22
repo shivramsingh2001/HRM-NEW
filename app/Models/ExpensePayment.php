@@ -4,7 +4,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Traits\TenantTrait;
+
+/**
+ * @property-read Expense|null $expense
+ * @property-read User|null $payer
+ * @property-read ExpensePaymentBatch|null $batch
+ */
 class ExpensePayment extends Model
 {
      use TenantTrait;
@@ -50,23 +57,28 @@ class ExpensePayment extends Model
         return $this->status === self::STATUS_VOIDED;
     }
 
-    public function batch()
+    /** @return BelongsTo<ExpensePaymentBatch, $this> */
+    public function batch(): BelongsTo
     {
         return $this->belongsTo(ExpensePaymentBatch::class, 'batch_id');
     }
 
     /**
      * Get the expense associated with this payment
+     *
+     * @return BelongsTo<Expense, $this>
      */
-    public function expense()
+    public function expense(): BelongsTo
     {
         return $this->belongsTo(Expense::class);
     }
 
     /**
      * Get the user who made the payment
+     *
+     * @return BelongsTo<User, $this>
      */
-    public function payer()
+    public function payer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'paid_by');
     }
