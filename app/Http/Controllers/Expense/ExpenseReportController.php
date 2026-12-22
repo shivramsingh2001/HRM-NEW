@@ -130,7 +130,7 @@ class ExpenseReportController extends Controller
     private function summary(Request $request, User $user): array
     {
         [$from, $to] = $this->period($request);
-        $group = in_array($request->group, ['employee', 'category', 'project'], true) ? $request->group : 'employee';
+        $group = in_array($request->group, ['employee', 'category', 'main_category', 'project'], true) ? $request->group : 'employee';
         $type = in_array($request->requirement_type, ['spend', 'advance', 'settlement', 'reimbursement', 'all'], true) ? $request->requirement_type : 'spend';
 
         // Shortfall reimbursements are part of their settlement's amount — don't count them twice.
@@ -162,13 +162,16 @@ class ExpenseReportController extends Controller
         }
 
         [$labelSql, $groupBy] = match ($group) {
-            'category' => ["COALESCE(et.name, '—')", ['et.id', 'et.name']],
+            // A sub-type reads "Travel › Taxi"; "main category" rolls sub-types up into their parent.
+            'category' => ["COALESCE(CONCAT(etp.name, ' › ', et.name), et.name, '—')", ['et.id', 'et.name', 'etp.name']],
+            'main_category' => ["COALESCE(etp.name, et.name, '—')", [DB::raw('COALESCE(etp.id, et.id)'), DB::raw("COALESCE(etp.name, et.name, '—')")]],
             'project' => ["COALESCE(pr.name, 'No project')", ['pr.id', 'pr.name']],
             default => ["CONCAT(users.name, ' (', COALESCE(users.employee_id, ''), ')')", ['users.id', 'users.name', 'users.employee_id']],
         };
 
-        if ($group === 'category') {
-            $query->leftJoin('expense_types as et', 'et.id', '=', 'expenses.expense_type');
+        if ($group === 'category' || $group === 'main_category') {
+            $query->leftJoin('expense_types as et', 'et.id', '=', 'expenses.expense_type')
+                ->leftJoin('expense_types as etp', 'etp.id', '=', 'et.parent_id');
         } elseif ($group === 'project') {
             $query->leftJoin('projects as pr', 'pr.id', '=', 'expenses.project_id');
         }
@@ -184,9 +187,9 @@ class ExpenseReportController extends Controller
         $t = fn (string $col) => Money::fromCents($rows->sum(fn ($r) => Money::toCents($r->{$col})));
 
         return [
-            'title' => 'Expense summary by ' . $group,
+            'title' => 'Expense summary by ' . str_replace('_', ' ', $group),
             'from' => $from, 'to' => $to, 'group' => $group, 'requirement_type' => $type,
-            'headers' => [ucfirst($group), 'Claims', 'Submitted', 'Approved', 'Pending', 'Rejected / withdrawn'],
+            'headers' => [ucfirst(str_replace('_', ' ', $group)), 'Claims', 'Submitted', 'Approved', 'Pending', 'Rejected / withdrawn'],
             'rows' => $rows->map(fn ($r) => [$r->label, (int) $r->claims, $this->m($r->submitted), $this->m($r->approved), $this->m($r->pending), $this->m($r->cancelled)])->all(),
             'summary' => ['Claims' => (int) $rows->sum('claims'), 'Submitted' => '₹' . number_format($t('submitted'), 2), 'Approved' => '₹' . number_format($t('approved'), 2)],
             'branches' => $this->branchOptions($user),

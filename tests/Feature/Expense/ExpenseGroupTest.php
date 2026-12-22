@@ -346,18 +346,34 @@ class ExpenseGroupTest extends TestCase
         $this->assertNull($ordered[2]->claim_first);
     }
 
-    public function test_lists_show_one_claim_row_and_view_all_offers_approve_all(): void
+    public function test_my_list_groups_the_claim_and_view_all_shows_one_row_per_claim_with_details(): void
     {
         $group = $this->svc()->submit($this->alice, $this->shared(), $this->items());
+        $lineIds = Expense::where('expense_group_id', $group->id)->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
 
         $mine = $this->as($this->alice)->get(route('expense.index'))->assertOk()->getContent();
         $this->assertSame(1, substr_count($mine, 'data-claim-row="' . $group->id . '"'));
         $this->assertStringContainsString($group->group_number . ' · 1 of 2', $mine);
         $this->assertStringNotContainsString('openClaimModal(' . $group->id, $mine, 'employees cannot decide');
 
+        // View all: the claim is ONE ordinary row (GRP code, total, both types) — its lines are not
+        // listed — with an eye icon whose details carry every line, and Approve all / Reject all.
         $all = $this->as($this->hr)->get(route('expense.view-all', ['user_id' => $this->alice->id]))->assertOk()->getContent();
-        $this->assertSame(1, substr_count($all, 'data-claim-row="' . $group->id . '"'));
+        $this->assertSame(0, substr_count($all, 'data-claim-row="'), 'no blue claim header row');
+        $this->assertSame(1, substr_count($all, '<tr class="team-claim" data-claim="' . $group->id . '"'));
+        $this->assertSame(1, substr_count($all, 'class="action-btn view-expense-details"'), 'one row → one eye icon');
+        $this->assertStringContainsString('₹1,650.50', $all, 'claim total (1200 + 450.50)');
+        $this->assertStringContainsString('value="' . implode(',', $lineIds) . '"', $all, 'bulk box selects all pending lines');
         $this->assertStringContainsString('openClaimModal(' . $group->id . ", 'approved'", $all);
+        $this->assertStringNotContainsString('openStatusModal(' . $lineIds[0] . ',', $all, 'lines are not separate rows');
+
+        $details = \App\Support\ExpenseDetails::forClaim($group->fresh(['expenses.expenseType.parent', 'expenses.attachments', 'expenses.payments', 'user', 'project']));
+        $this->assertSame('claim', $details['kind']);
+        $this->assertSame($group->group_number, $details['code']);
+        $this->assertCount(2, $details['lines']);
+        $this->assertSame(['count' => 2, 'claimed' => '₹1,650.50', 'paid' => '₹0.00', 'balance' => '₹1,650.50'], $details['totals']);
+        $this->assertStringContainsString('"kind":"claim"', html_entity_decode($all));
+        $this->assertStringContainsString('id="expenseDetailsDrawer"', $all);
         $this->assertStringContainsString('id="expenseOnBehalfDrawer"', $all);
         $this->assertStringContainsString('id="expenseOnBehalfDrawer_user"', $all, 'employee picker');
         $this->assertStringContainsString('action="' . route('expense.group.on-behalf') . '"', $all);

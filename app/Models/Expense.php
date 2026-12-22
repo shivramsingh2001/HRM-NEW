@@ -8,6 +8,21 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Traits\TenantTrait;
 
+/**
+ * @property-read ExpenseType|null $expenseType
+ * @property-read User|null $user
+ * @property-read Project|null $project
+ * @property-read ExpenseGroup|null $group      multi-line claim (GRP-…) this is one line of
+ * @property-read User|null $approver
+ * @property-read User|null $rejector
+ * @property-read Expense|null $possibleDuplicateOf
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, ExpensePayment> $payments  posted payments only
+ * @property string|null $paid_amount   cached sum of posted payments
+ * @property int|null $created_by     set when admin / HR raised it on behalf
+ * @property string|null $quantity   per-unit claims only (e.g. km), see ExpensePolicyService::price()
+ * @property string|null $unit_label
+ * @property string|null $unit_rate
+ */
 class Expense extends Model
 {
     // Soft deletes: an employee "deleting" a never-actioned claim keeps the row (audit trail);
@@ -64,10 +79,15 @@ class Expense extends Model
         'payroll_target_month',
         'is_billable',
         'expense_group_id', // the multi-line claim this expense belongs to (ExpenseGroup), NULL = single
-
+        // Per-unit claim snapshot (e.g. 120 km × ₹12); NULL for a typed amount. See ExpensePolicyService::price().
+        'quantity',
+        'unit_label',
+        'unit_rate',
     ];
 
     protected $casts = [
+        'quantity' => 'decimal:2',
+        'unit_rate' => 'decimal:2',
         'amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
         'approved_at' => 'datetime',
@@ -93,6 +113,23 @@ class Expense extends Model
         return $this->belongsTo(ExpenseType::class, 'expense_type');
     }
 
+    /** "Travel › Car" (eager-load expenseType.parent in lists), or the plain name. */
+    public function typeLabel(): string
+    {
+        return $this->expenseType ? $this->expenseType->fullName() : ucfirst((string) $this->expense_type);
+    }
+
+    /** "120.5 km × ₹12.00" for a per-unit claim (from the stored snapshot), null otherwise. */
+    public function unitSummary(): ?string
+    {
+        if ($this->quantity === null || $this->unit_rate === null) {
+            return null;
+        }
+        $qty = rtrim(rtrim(number_format((float) $this->quantity, 2, '.', ''), '0'), '.');
+
+        return $qty . ' ' . ($this->unit_label ?: ExpenseType::DEFAULT_UNIT) . ' × ₹' . number_format((float) $this->unit_rate, 2);
+    }
+
     /**
      * Get the project associated with this expense
      */
@@ -110,7 +147,7 @@ class Expense extends Model
     /**
      * Get the approver user
      */
-    public function approver()
+    public function approver(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
     }
@@ -118,7 +155,7 @@ class Expense extends Model
     /**
      * Get the rejector user
      */
-    public function rejector()
+    public function rejector(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'rejected_by');
     }

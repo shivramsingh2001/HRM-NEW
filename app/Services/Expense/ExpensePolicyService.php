@@ -24,6 +24,74 @@ use Carbon\Carbon;
  */
 class ExpensePolicyService
 {
+    /** Largest quantity one line may claim (e.g. 100,000 km) — a typo guard, not a business rule. */
+    public const MAX_QUANTITY = 100000;
+
+    /**
+     * Works out what a claim line is worth BEFORE any other check (2026-12-21), and returns
+     * $data with amount / quantity / unit_label / unit_rate set:
+     *
+     *  - The category must be the one to claim under: a type that has active sub-types
+     *    (Travel → Car, Bike, Bus) cannot be claimed directly — pick the sub-type.
+     *  - 'per_unit' category (Car at ₹12/km): quantity is required and the amount is
+     *    ALWAYS quantity × the category's CURRENT rate, whatever the client sent.
+     *    The rate and unit are stored on the expense, so later rate changes never touch it.
+     *  - 'amount' category: the typed amount is kept and the per-unit fields are cleared.
+     *
+     * An unknown / other-company category is left for check() to refuse.
+     *
+     * @throws ExpenseException
+     */
+    public function price(User $actor, array $data): array
+    {
+        $type = ExpenseType::withoutGlobalScopes()->where('tenant_id', $actor->tenant_id)->find($data['expense_type'] ?? 0);
+        if (! $type) {
+            return $data;
+        }
+
+        $hasSubTypes = ExpenseType::withoutGlobalScopes()->where('tenant_id', $actor->tenant_id)
+            ->where('parent_id', $type->id)->where('status', 1)->exists();
+        if ($hasSubTypes) {
+            throw new ExpenseException("Choose a sub type of {$type->name}.", 422);
+        }
+
+        if (! $type->isPerUnit()) {
+            if (! is_numeric($data['amount'] ?? null) || (float) $data['amount'] <= 0) {
+                throw new ExpenseException("Enter the amount for {$type->name}.", 422);
+            }
+
+            return array_merge($data, ['quantity' => null, 'unit_label' => null, 'unit_rate' => null]);
+        }
+
+        $unit = $type->unit();
+        $rateCents = $type->rate_per_unit !== null ? Money::toCents($type->rate_per_unit) : 0;
+        if ($rateCents <= 0) {
+            throw new ExpenseException("The rate per {$unit} for {$type->name} is not set. Ask HR to set it under Expense Types.", 422);
+        }
+
+        $quantity = $data['quantity'] ?? null;
+        if (! is_numeric($quantity) || (float) $quantity <= 0) {
+            throw new ExpenseException("Enter the {$unit} for {$type->name}.", 422);
+        }
+        $quantity = round((float) $quantity, 2);
+        if ($quantity > self::MAX_QUANTITY) {
+            throw new ExpenseException("The {$unit} for {$type->name} is too large.", 422);
+        }
+
+        // Integer paise: quantity has 2 decimals, so work in hundredths and round once.
+        $amountCents = (int) round(((int) round($quantity * 100)) * $rateCents / 100);
+        if ($amountCents <= 0) {
+            throw new ExpenseException("The amount for {$type->name} works out to zero.", 422);
+        }
+
+        return array_merge($data, [
+            'amount' => Money::fromCents($amountCents),
+            'quantity' => number_format($quantity, 2, '.', ''),
+            'unit_label' => $unit,
+            'unit_rate' => Money::fromCents($rateCents),
+        ]);
+    }
+
     /**
      * @param  array{expense_type:mixed, amount:mixed, date:string, requirement_type:string}  $data
      * @param  int  $receiptCount  receipts the claim will have AFTER this operation

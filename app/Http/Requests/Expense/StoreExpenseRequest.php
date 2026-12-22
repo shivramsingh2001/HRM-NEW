@@ -40,7 +40,9 @@ class StoreExpenseRequest extends FormRequest
             // Extra receipts (the web form sends files[]; the mobile app keeps using the single `file`).
             'files' => 'nullable|array|max:' . ExpenseAttachmentService::MAX_FILES,
             'files.*' => 'file|' . ExpenseAttachmentService::rule(),
-            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999.99', 'regex:/^\d+(\.\d{1,2})?$/'],
+            // A per-km claim sends quantity (km) instead; the server prices it (ExpensePolicyService::price).
+            'amount' => ['nullable', 'required_without:quantity', 'numeric', 'gt:0', 'max:9999999.99', 'regex:/^\d+(\.\d{1,2})?$/'],
+            'quantity' => ['nullable', 'numeric', 'gt:0', 'max:' . \App\Services\Expense\ExpensePolicyService::MAX_QUANTITY, 'regex:/^\d+(\.\d{1,2})?$/'],
             'date' => $date,
         ];
     }

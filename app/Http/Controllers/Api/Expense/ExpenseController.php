@@ -58,7 +58,8 @@ class ExpenseController extends Controller
     public function fetch_type(Request $request)
     {
         try {
-            $types = ExpenseType::where('status', '1')->get(['id', 'name', 'description']);
+            // Top-level types (old keys id/name/description) with their sub-types nested in `sub_types`.
+            $types = ExpenseType::apiTree();
             return response()->json([
                 'success' => true,
                 'message' => "Data fetched successfully!!!",
@@ -97,7 +98,7 @@ class ExpenseController extends Controller
                     'projects.name as project_name',
                     'expenses.requirement_type',
                     'expenses.date',
-                    'expenses.amount',
+                    'expenses.amount', 'expenses.quantity', 'expenses.unit_label', 'expenses.unit_rate', // km fields: per-km claims only
                     'expenses.status',
                     'expenses.description',
                     'expenses.file',
@@ -240,7 +241,7 @@ class ExpenseController extends Controller
         try {
             $expense = $this->expenseService->submit(
                 $user,
-                $request->only(['expense_type', 'amount', 'date', 'project_id', 'requirement_type', 'description']),
+                $request->only(['expense_type', 'amount', 'quantity', 'date', 'project_id', 'requirement_type', 'description']),
                 $request->receipts(),
                 'mobile'
             );
@@ -306,7 +307,7 @@ class ExpenseController extends Controller
                     'projects.name as project_name',
                     'projects.project_code as project_code',
                     'expenses.requirement_type',
-                    'expenses.amount',
+                    'expenses.amount', 'expenses.quantity', 'expenses.unit_label', 'expenses.unit_rate', // km fields: per-km claims only
                     'expenses.description',
                     'expenses.status',
                     'expenses.created_at',

@@ -37,6 +37,7 @@ class ExpenseGroupService
         private ExpenseService $expenses,
         private ExpenseAttachmentService $attachments,
         private AuditLogger $audit,
+        private ExpensePolicyService $policy,
     ) {
     }
 
@@ -73,6 +74,16 @@ class ExpenseGroupService
      */
     private function saveClaim(User $employee, array $shared, array $items, string $source, ?User $raisedBy, array &$paths): ExpenseGroup
     {
+        // Price every line first (per-km lines: amount = km × rate) so the claim total is right.
+        $items = array_values($items);
+        foreach ($items as $n => $item) {
+            try {
+                $items[$n] = $this->policy->price($employee, $item);
+            } catch (ExpenseException $e) {
+                throw new ExpenseException('Expense ' . ($n + 1) . ': ' . $e->getMessage(), $e->httpStatus());
+            }
+        }
+
         $totalCents = array_sum(array_map(fn ($i) => Money::toCents($i['amount']), $items));
 
         $group = ExpenseGroup::create([
@@ -86,10 +97,11 @@ class ExpenseGroupService
             'total_amount' => Money::fromCents($totalCents),
         ]);
 
-        foreach (array_values($items) as $n => $item) {
+        foreach ($items as $n => $item) {
             $data = [
                 'expense_type' => $item['expense_type'],
                 'amount' => $item['amount'],
+                'quantity' => $item['quantity'] ?? null, // submit() re-prices from the category's rate
                 'date' => $item['date'],
                 'requirement_type' => $shared['requirement_type'],
                 'project_id' => $shared['project_id'] ?? null,

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Expense;
 
 use App\Services\Expense\ExpenseAttachmentService;
 use App\Services\Expense\ExpenseGroupService;
+use App\Services\Expense\ExpensePolicyService;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -37,7 +38,9 @@ class StoreExpenseGroupRequest extends FormRequest
             'cover_shortfall' => 'nullable|boolean',
             'items' => 'required|array|min:1|max:' . ExpenseGroupService::MAX_ITEMS,
             'items.*.expense_type' => 'required|exists:expense_types,id',
-            'items.*.amount' => ['required', 'numeric', 'gt:0', 'max:9999999.99', 'regex:/^\d+(\.\d{1,2})?$/'],
+            // A per-km line sends quantity (km) instead; the server prices it (ExpensePolicyService::price).
+            'items.*.amount' => ['nullable', 'required_without:items.*.quantity', 'numeric', 'gt:0', 'max:9999999.99', 'regex:/^\d+(\.\d{1,2})?$/'],
+            'items.*.quantity' => ['nullable', 'numeric', 'gt:0', 'max:' . ExpensePolicyService::MAX_QUANTITY, 'regex:/^\d+(\.\d{1,2})?$/'],
             'items.*.date' => $date,
             'items.*.files' => 'nullable|array|max:' . ExpenseAttachmentService::MAX_FILES,
             'items.*.files.*' => 'file|' . ExpenseAttachmentService::rule(),
@@ -114,7 +117,8 @@ class StoreExpenseGroupRequest extends FormRequest
         foreach ((array) $this->validated('items') as $i => $item) {
             $lines[] = [
                 'expense_type' => $item['expense_type'],
-                'amount' => $item['amount'],
+                'amount' => $item['amount'] ?? null,
+                'quantity' => $item['quantity'] ?? null,
                 'date' => (string) $item['date'],
                 'receipts' => array_values(array_filter((array) ($files[$i]['files'] ?? []))),
             ];

@@ -614,12 +614,7 @@
                     <div class="filter-item">
                         <select class="filter-select" name="expense_type">
                             <option value="">All Expense Types</option>
-                            @foreach ($expenseTypes as $type)
-                                <option value="{{ $type->id }}"
-                                    {{ request('expense_type') == $type->id ? 'selected' : '' }}>
-                                    {{ $type->name }}
-                                </option>
-                            @endforeach
+                            @include('client.expense.type.options', ['types' => $expenseTypes, 'selected' => request('expense_type')])
                         </select>
                     </div>
                      <!-- Project Type Filter -->
@@ -691,7 +686,7 @@
                         @endphp
                         <span class="filter-tag">
                             <i class="feather-tag"></i>
-                            Type: {{ $selectedType->name ?? request('expense_type') }}
+                            Type: {{ $selectedType->full_name ?? request('expense_type') }}
                             <a href="{{ route('expense.index', array_merge(request()->except(['expense_type', 'page']))) }}"
                                 class="remove-tag">
                                 <i class="feather-x"></i>
@@ -777,8 +772,7 @@
                                                 @endif
                                             </td>
                                             <td>
-                                                <span
-                                                    class="badge bg-info">{{ $expense->expenseType->name ?? ucfirst($expense->expense_type) }}</span>
+                                                @include('client.expense.expense.partials.type-cell', ['expense' => $expense, 'badge' => 'bg-info'])
                                             </td>
                                             <td>{{ $expense->project_name ?? 'NA' }}</td>
                                             <td>
@@ -899,6 +893,7 @@
                                                                 data-project_id="{{ $expense->project_id }}"
                                                                 data-date="{{ $expense->date }}"
                                                                 data-amount="{{ $expense->amount }}"
+                                                                data-quantity="{{ $expense->quantity }}"
                                                                 data-description="{{ $expense->description }}"
                                                                 data-receipts="{{ json_encode($expense->receipt_list ?? []) }}"
                                                                 title="Edit">
@@ -974,11 +969,7 @@
                                             <select class="form-control" name="expense_type" required
                                                 id="edit_expense_type">
                                                 <option value="" disabled selected>-- Select Expense Type --</option>
-                                                @foreach ($expenseTypes as $expenseType)
-                                                    <option value="{{ $expenseType->id }}">
-                                                        {{ $expenseType->name ?? '' }}
-                                                    </option>
-                                                @endforeach
+                                                @include('client.expense.type.options', ['types' => $expenseTypes, 'claimable' => true])
                                             </select>
                                             <small class="text-danger error-text edit_expense_type_error"></small>
                                         </div>
@@ -1020,11 +1011,20 @@
                                             <small class="text-danger error-text edit_date_error"></small>
                                         </div>
                                     </div>
+                                    <div class="col-6 mb-3 d-none" id="edit_quantity_col">
+                                        <div class="form-group">
+                                            <label class="fw-semibold" for="edit_quantity"><span id="edit_quantity_label">Kilometres (km)</span> *</label>
+                                            <input type="number" step="0.01" min="0.01" class="form-control" name="quantity"
+                                                id="edit_quantity" placeholder="0" disabled>
+                                            <small class="text-danger error-text edit_quantity_error"></small>
+                                        </div>
+                                    </div>
                                     <div class="col-6 mb-3">
                                         <div class="form-group">
                                             <label class="fw-semibold" for="edit_amount">Amount *</label>
                                             <input type="number" step="0.01" class="form-control" name="amount"
                                                 id="edit_amount" required placeholder="Enter Amount">
+                                            <small class="text-primary fw-semibold d-none" id="edit_amount_calc"></small>
                                             <small class="text-danger error-text edit_amount_error"></small>
                                         </div>
                                     </div>
@@ -1309,11 +1309,45 @@
                 $('#edit_project_id').val($(this).data('project_id'));
                 $('#edit_date').val($(this).data('date'));
                 $('#edit_amount').val($(this).data('amount'));
+                $('#edit_quantity').val($(this).attr('data-quantity') || '');
+                syncEditPricing(false);
                 $('#edit_description').val($(this).data('description'));
                 renderReceipts($(this).data('id'), $(this).data('receipts') || []);
 
                 $('#editexpenseModal').modal('show');
             });
+
+            // Per-km type in the edit form: km field + read-only amount = km × rate (the server re-prices anyway).
+            function syncEditPricing(typeChanged) {
+                const $opt = $('#edit_expense_type option:selected');
+                const perUnit = $opt.data('mode') === 'per_unit';
+                const unit = $opt.data('unit') || 'km';
+                const rate = parseFloat($opt.data('rate'));
+                const $qty = $('#edit_quantity'), $amount = $('#edit_amount'), $calc = $('#edit_amount_calc');
+                $('#edit_quantity_col').toggleClass('d-none', !perUnit);
+                $qty.prop('disabled', !perUnit).prop('required', perUnit);
+                $amount.prop('readonly', perUnit).prop('required', !perUnit);
+                if (!perUnit) {
+                    if (typeChanged && $amount.data('calc')) $amount.val('');
+                    $qty.val('');
+                    $amount.data('calc', false);
+                    $calc.addClass('d-none').text('');
+                    return;
+                }
+                $('#edit_quantity_label').text(unit === 'km' ? 'Kilometres (km)' : 'Quantity (' + unit + ')');
+                const q = parseFloat($qty.val());
+                $calc.removeClass('d-none');
+                if (!(rate > 0)) {
+                    $amount.val('');
+                    $calc.text('Rate per ' + unit + ' is not set for this type — ask HR.');
+                    return;
+                }
+                const amt = q > 0 ? Math.round(Math.round(q * 100) * Math.round(rate * 100) / 100) / 100 : 0;
+                $amount.val(q > 0 ? amt.toFixed(2) : '').data('calc', true);
+                $calc.text(q > 0 ? q + ' ' + unit + ' × ₹' + rate.toFixed(2) + ' = ₹' + amt.toFixed(2) : '₹' + rate.toFixed(2) + ' per ' + unit);
+            }
+            $('#edit_expense_type').on('change', function() { syncEditPricing(true); });
+            $('#edit_quantity').on('input', function() { syncEditPricing(false); });
 
             // Current receipts of the claim being edited, each with a remove button.
             function esc(s) {

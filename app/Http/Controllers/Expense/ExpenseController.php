@@ -87,11 +87,11 @@ class ExpenseController extends Controller
             }
 
             // Get expense types for dropdown
-            $expenseTypes = ExpenseType::where('status', 1)->orderBy('name')->get();
+            $expenseTypes = ExpenseType::forPicker(); // parent, then its sub-types
 
             // Build the expenses query with filters
             $expenseQuery = Expense::where('expenses.user_id', $userId)
-                ->with(['expenseType', 'project', 'payments', 'attachments', 'possibleDuplicateOf:id,expense_number', 'group.expenses:id,expense_group_id,status', 'group.user:id,name,employee_id'])
+                ->with(['expenseType.parent', 'project', 'payments', 'attachments', 'possibleDuplicateOf:id,expense_number', 'group.expenses:id,expense_group_id,status', 'group.user:id,name,employee_id'])
                 ->leftJoin('expense_types', 'expenses.expense_type', '=', 'expense_types.id')
                 ->leftJoin('projects', 'expenses.project_id', '=', 'projects.id')
                 ->select([
@@ -109,7 +109,7 @@ class ExpenseController extends Controller
             }
 
             if ($request->filled('expense_type')) {
-                $expenseQuery->where('expenses.expense_type', $request->expense_type);
+                $expenseQuery->whereIn('expenses.expense_type', ExpenseType::familyIds((int) $request->expense_type)); // a parent includes its sub-types
             }
 
             if ($request->filled('requirement_type')) {
@@ -177,7 +177,7 @@ class ExpenseController extends Controller
     }
 
     /** Fields of a create/update request that ExpenseService accepts. */
-    private const FORM_FIELDS = ['expense_type', 'amount', 'date', 'project_id', 'requirement_type', 'description'];
+    private const FORM_FIELDS = ['expense_type', 'amount', 'quantity', 'date', 'project_id', 'requirement_type', 'description'];
 
     /**
      * Store a newly created expense
@@ -276,12 +276,10 @@ class ExpenseController extends Controller
             $needsOwnerFilter = $scope !== 'company';
 
             // Get expense types
-            $expenseTypes = ExpenseType::where('status', 1)
-                ->orderBy('name')
-                ->get(['id', 'name']);
+            $expenseTypes = ExpenseType::forPicker(); // parent, then its sub-types
 
             // Build the expenses query
-            $expenseQuery = Expense::with(['user', 'expenseType', 'project', 'payments', 'attachments', 'possibleDuplicateOf:id,expense_number', 'group.expenses:id,expense_group_id,status', 'group.user:id,name,employee_id'])
+            $expenseQuery = Expense::with(['user', 'expenseType.parent', 'approver:id,name', 'rejector:id,name', 'project', 'payments', 'attachments', 'possibleDuplicateOf:id,expense_number', 'group.user:id,name,employee_id,email', 'group.project:id,name', 'group.expenses' => fn ($q) => $q->orderBy('id')->with(['expenseType.parent', 'attachments', 'payments', 'approver:id,name', 'rejector:id,name', 'possibleDuplicateOf:id,expense_number'])])
                 ->join('users', 'expenses.user_id', '=', 'users.id')
                 ->leftJoin('expense_types', 'expenses.expense_type', '=', 'expense_types.id')
                 ->leftJoin('user_job_details', 'expenses.user_id', '=', 'user_job_details.user_id')
@@ -322,7 +320,7 @@ class ExpenseController extends Controller
             }
 
             if ($request->filled('expense_type')) {
-                $expenseQuery->where('expenses.expense_type', $request->expense_type);
+                $expenseQuery->whereIn('expenses.expense_type', ExpenseType::familyIds((int) $request->expense_type)); // a parent includes its sub-types
             }
             if ($request->filled('project_id')) {
                 $expenseQuery->where('expenses.project_id', $request->project_id);

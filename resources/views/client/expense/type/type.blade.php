@@ -151,6 +151,22 @@
                             {{ date('d M Y', strtotime($expenseType->created_at)) }}
                         </p>
 
+                        @if ($expenseType->parent_id && $expenseType->parent)
+                            <div class="mb-1">
+                                <span class="badge bg-soft-secondary text-secondary"><i class="bi bi-diagram-2 me-1"></i>Under {{ $expenseType->parent->name }}</span>
+                            </div>
+                        @endif
+                        @if ($expenseType->isPerUnit())
+                            <div class="mb-1">
+                                <span class="badge bg-soft-success text-success"><i class="bi bi-speedometer2 me-1"></i>{{ $expenseType->rateLabel() ?? 'Rate per ' . $expenseType->unit() . ' not set' }}</span>
+                            </div>
+                        @endif
+                        @if (! $expenseType->parent_id && ($expenseType->children_count ?? 0) > 0)
+                            <div class="mb-1">
+                                <span class="badge bg-soft-primary text-primary"><i class="bi bi-diagram-3 me-1"></i>{{ $expenseType->children_count }} sub-type{{ $expenseType->children_count > 1 ? 's' : '' }}</span>
+                            </div>
+                        @endif
+
                         <!-- Description -->
                         <div class="note-content flex-grow-1">
                             <p class="et-description text-truncate-3-line mb-0">
@@ -180,6 +196,12 @@
                                 data-max_amount="{{ $expenseType->max_amount }}"
                                 data-receipt_required_above="{{ $expenseType->receipt_required_above }}"
                                 data-max_backdate_days="{{ $expenseType->max_backdate_days }}"
+                                data-parent_id="{{ $expenseType->parent_id }}"
+                                data-parent_name="{{ $expenseType->parent_id ? optional($expenseType->parent)->name : '' }}"
+                                data-children_count="{{ $expenseType->children_count ?? 0 }}"
+                                data-claim_mode="{{ $expenseType->claim_mode ?: \App\Models\ExpenseType::MODE_AMOUNT }}"
+                                data-unit_label="{{ $expenseType->unit_label }}"
+                                data-rate_per_unit="{{ $expenseType->rate_per_unit }}"
                                 data-status="{{ $expenseType->status }}">
                                 <i class="bi bi-pencil-square"></i>
                             </a>
@@ -228,6 +250,20 @@
                                             <small class="text-danger error-text name_error"></small>
                                         </div>
                                     </div>
+                                    <div class="col-12 mb-3">
+                                        <div class="form-group">
+                                            <label class="fw-semibold" for="parent_id">Parent type</label>
+                                            <select class="form-control" name="parent_id" id="parent_id">
+                                                <option value="">— None (top-level) —</option>
+                                                @foreach ($parentOptions as $option)
+                                                    <option value="{{ $option->id }}">{{ $option->name }}</option>
+                                                @endforeach
+                                            </select>
+                                            <small class="text-muted d-block">Optional. Only types without a parent are listed.</small>
+                                            <small class="text-danger error-text parent_id_error"></small>
+                                        </div>
+                                    </div>
+                                    @include('client.expense.type.pricing-fields', ['prefix' => ''])
                                     <div class="col-12 mb-3">
                                         <div class="form-group">
                                             <label class="fw-semibold" for="description">Description</label>
@@ -304,6 +340,20 @@
                                     </div>
                                     <div class="col-12 mb-3">
                                         <div class="form-group">
+                                            <label class="fw-semibold" for="edit_parent_id">Parent type</label>
+                                            <select class="form-control" name="parent_id" id="edit_parent_id">
+                                                <option value="">— None (top-level) —</option>
+                                                @foreach ($parentOptions as $option)
+                                                    <option value="{{ $option->id }}">{{ $option->name }}</option>
+                                                @endforeach
+                                            </select>
+                                            <small class="text-muted d-block" id="edit_parent_hint">Optional. Only types without a parent are listed.</small>
+                                            <small class="text-danger error-text edit_parent_id_error"></small>
+                                        </div>
+                                    </div>
+                                    @include('client.expense.type.pricing-fields', ['prefix' => 'edit_'])
+                                    <div class="col-12 mb-3">
+                                        <div class="form-group">
                                             <label class="fw-semibold" for="edit_description">Description</label>
                                             <textarea class="form-control" name="description" id="edit_description" rows="3"
                                                 placeholder="Enter Expense Type Description..."></textarea>
@@ -361,7 +411,21 @@
 
 @section('script-area')
     <script>
+        // "How is it claimed?": the rate + unit fields only for "Rate per km or other unit".
+        function syncClaimMode($select) {
+            const perUnit = $select.val() === 'per_unit';
+            const $box = $($select.data('target'));
+            $box.toggleClass('d-none', !perUnit);
+            $box.find('input[name="rate_per_unit"]').prop('required', perUnit);
+            $box.find('.js-unit-name').text(($box.find('input[name="unit_label"]').val() || '').trim() || 'km');
+        }
+
         $(document).ready(function() {
+            $(document).on('change', '.js-claim-mode', function() { syncClaimMode($(this)); });
+            $(document).on('input', 'input[name="unit_label"]', function() {
+                syncClaimMode($(this).closest('form').find('.js-claim-mode'));
+            });
+
             // Add Expense Type Form Submission
             $('#addexpensetypeForm').on('submit', function(e) {
                 e.preventDefault();
@@ -422,6 +486,29 @@
                 $('#edit_receipt_required_above').val($(this).attr('data-receipt_required_above'));
                 $('#edit_max_backdate_days').val($(this).attr('data-max_backdate_days'));
 
+                // Parent type: never itself; a type with sub-types stays top-level (one level only);
+                // keep a current parent that is now inactive selectable so saving doesn't drop it.
+                const $parent = $('#edit_parent_id');
+                const parentId = $(this).attr('data-parent_id') || '';
+                const childrenCount = parseInt($(this).attr('data-children_count') || '0', 10);
+                $parent.find('option.js-inactive-parent').remove();
+                $parent.find('option').prop('hidden', false).prop('disabled', false);
+                $parent.find('option[value="' + id + '"]').prop('hidden', true).prop('disabled', true);
+                if (parentId && !$parent.find('option[value="' + parentId + '"]').length) {
+                    $('<option>', { value: parentId, text: ($(this).attr('data-parent_name') || 'Parent') + ' (Inactive)', 'class': 'js-inactive-parent' })
+                        .appendTo($parent);
+                }
+                $parent.val(parentId).prop('disabled', childrenCount > 0);
+
+                // How is it claimed?
+                $('#edit_claim_mode').val($(this).attr('data-claim_mode') || 'amount');
+                $('#edit_rate_per_unit').val($(this).attr('data-rate_per_unit'));
+                $('#edit_unit_label').val($(this).attr('data-unit_label'));
+                syncClaimMode($('#edit_claim_mode'));
+                $('#edit_parent_hint').text(childrenCount > 0
+                    ? 'This type has sub-types, so it cannot be placed under another type.'
+                    : 'Optional. Only types without a parent are listed.');
+
                 // Clear previous errors
                 $('.error-text').text('');
                 $('#editFormError').addClass('d-none').text('');
@@ -477,6 +564,7 @@
             // Clear form when modal is closed
             $('#addexpensetypeModal').on('hidden.bs.modal', function() {
                 $('#addexpensetypeForm')[0].reset();
+                syncClaimMode($('#claim_mode'));
                 $('.error-text').text('');
                 $('#addFormError').addClass('d-none').text('');
             });

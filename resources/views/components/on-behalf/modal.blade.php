@@ -28,7 +28,7 @@
 
     $loanCategories = $module === 'loan' ? \App\Models\LoanCategory::where('status', 1)->orderBy('name')->get() : collect();
     $leaveTypes = $module === 'leave' ? \App\Models\LeaveType::where('status', 1)->orderBy('name')->get(['id', 'name']) : collect();
-    $expenseTypes = $module === 'expense' ? \App\Models\ExpenseType::where('status', 1)->orderBy('name')->get(['id', 'name']) : collect();
+    $expenseTypes = $module === 'expense' ? \App\Models\ExpenseType::forPicker() : collect();
     $projects = $module === 'expense' ? \App\Models\Project::whereNotIn('status', ['completed', 'cancelled'])->orderBy('name')->get(['id', 'name']) : collect();
     $today = now()->toDateString();
 @endphp
@@ -129,9 +129,7 @@
                     <label class="fw-semibold small">Expense type *</label>
                     <select name="expense_type" class="form-control" required>
                         <option value="">Select type</option>
-                        @foreach ($expenseTypes as $t)
-                            <option value="{{ $t->id }}">{{ $t->name }}</option>
-                        @endforeach
+                        @include('client.expense.type.options', ['types' => $expenseTypes])
                     </select>
                 </div>
                 <div class="col-md-6">

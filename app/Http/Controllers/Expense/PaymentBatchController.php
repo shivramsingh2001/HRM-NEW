@@ -57,7 +57,7 @@ class PaymentBatchController extends Controller
 
         return view('client.expense.expense.batch', [
             'employees' => User::where('status', 1)->select('id', 'name', 'employee_id')->orderBy('name')->get(),
-            'expenseTypes' => ExpenseType::where('status', 1)->orderBy('name')->get(['id', 'name']),
+            'expenseTypes' => ExpenseType::forPicker(),
             'projects' => Project::where('status', '!=', 'cancelled')->orderBy('name')->get(['id', 'name', 'project_code']),
             'paymentModes' => self::MODES,
             'maxLines' => ExpensePaymentService::MAX_BATCH_LINES,
@@ -70,16 +70,19 @@ class PaymentBatchController extends Controller
     {
         $authUser = Auth::user();
 
-        $query = Expense::with(['user:id,name,employee_id', 'expenseType:id,name', 'project:id,name'])
+        $query = Expense::with(['user:id,name,employee_id', 'expenseType:id,name,parent_id', 'expenseType.parent:id,name', 'project:id,name'])
             ->payable()
             ->whereIn('requirement_type', [Expense::TYPE_ADVANCE, Expense::TYPE_REIMBURSEMENT]);
 
         $this->applyScope($query, 'user_id', $authUser, 'expenses', 'manage');
 
-        foreach (['user_id', 'requirement_type', 'expense_type', 'project_id'] as $filter) {
+        foreach (['user_id', 'requirement_type', 'project_id'] as $filter) {
             if ($request->filled($filter)) {
                 $query->where($filter, $request->input($filter));
             }
+        }
+        if ($request->filled('expense_type')) { // a parent category includes its sub-types
+            $query->whereIn('expense_type', ExpenseType::familyIds((int) $request->expense_type));
         }
         if ($request->filled('from_date')) {
             $query->whereDate('date', '>=', $request->from_date);
@@ -109,7 +112,7 @@ class PaymentBatchController extends Controller
                 'employee_name' => $e->user?->name,
                 'employee_code' => $e->user?->employee_id,
                 'requirement_type' => $e->requirement_type,
-                'type_name' => $e->expenseType?->name,
+                'type_name' => $e->expenseType?->fullName(), // "Travel › Taxi" for a sub-type
                 'project_name' => $e->project?->name,
                 'date' => $e->date,
                 'description' => $e->description,
