@@ -279,7 +279,7 @@ class ExpenseController extends Controller
             $expenseTypes = ExpenseType::forPicker(); // parent, then its sub-types
 
             // Build the expenses query
-            $expenseQuery = Expense::with(['user', 'expenseType.parent', 'project', 'payments', 'attachments', 'possibleDuplicateOf:id,expense_number', 'group.expenses:id,expense_group_id,status', 'group.user:id,name,employee_id'])
+            $expenseQuery = Expense::with(['user', 'expenseType.parent', 'approver:id,name', 'rejector:id,name', 'project', 'payments', 'attachments', 'possibleDuplicateOf:id,expense_number', 'group.user:id,name,employee_id,email', 'group.project:id,name', 'group.expenses' => fn ($q) => $q->orderBy('id')->with(['expenseType.parent', 'attachments', 'payments', 'approver:id,name', 'rejector:id,name', 'possibleDuplicateOf:id,expense_number'])])
                 ->join('users', 'expenses.user_id', '=', 'users.id')
                 ->leftJoin('expense_types', 'expenses.expense_type', '=', 'expense_types.id')
                 ->leftJoin('user_job_details', 'expenses.user_id', '=', 'user_job_details.user_id')

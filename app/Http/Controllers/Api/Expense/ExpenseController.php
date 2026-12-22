@@ -58,8 +58,8 @@ class ExpenseController extends Controller
     public function fetch_type(Request $request)
     {
         try {
-            // Parent first, then its sub-types; fields: ExpenseType::apiPayload() (old keys unchanged).
-            $types = ExpenseType::forPicker()->map(fn (ExpenseType $t) => $t->apiPayload())->values();
+            // Top-level types (old keys id/name/description) with their sub-types nested in `sub_types`.
+            $types = ExpenseType::apiTree();
             return response()->json([
                 'success' => true,
                 'message' => "Data fetched successfully!!!",

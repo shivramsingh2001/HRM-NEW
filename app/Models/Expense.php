@@ -10,6 +10,15 @@ use App\Traits\TenantTrait;
 
 /**
  * @property-read ExpenseType|null $expenseType
+ * @property-read User|null $user
+ * @property-read Project|null $project
+ * @property-read ExpenseGroup|null $group      multi-line claim (GRP-…) this is one line of
+ * @property-read User|null $approver
+ * @property-read User|null $rejector
+ * @property-read Expense|null $possibleDuplicateOf
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, ExpensePayment> $payments  posted payments only
+ * @property string|null $paid_amount   cached sum of posted payments
+ * @property int|null $created_by     set when admin / HR raised it on behalf
  * @property string|null $quantity   per-unit claims only (e.g. km), see ExpensePolicyService::price()
  * @property string|null $unit_label
  * @property string|null $unit_rate
@@ -138,7 +147,7 @@ class Expense extends Model
     /**
      * Get the approver user
      */
-    public function approver()
+    public function approver(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
     }
@@ -146,7 +155,7 @@ class Expense extends Model
     /**
      * Get the rejector user
      */
-    public function rejector()
+    public function rejector(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'rejected_by');
     }

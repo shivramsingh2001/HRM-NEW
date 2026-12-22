@@ -1087,12 +1087,17 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {{-- lines of a multi-line claim (GRP-…) kept together under one claim row --}}
+                                    {{-- One row per single expense and ONE row per multi-line claim (GRP-…, its lines are
+                                         not listed); the eye icon opens the full details drawer. --}}
+                                    @php $rowNo = 0; @endphp
                                     @forelse (\App\Support\ExpenseClaimRows::order($expenses->getCollection()) as $expense)
-                                        @if ($expense->expense_group_id && $expense->claim_first && $expense->group)
-                                            @include('client.expense.expense.partials.claim-row', ['group' => $expense->group, 'colspan' => ($canBulk ?? false) ? 13 : 12, 'showEmployee' => true, 'canDecide' => true])
+                                        @if ($expense->expense_group_id && $expense->group)
+                                            @if ($expense->claim_first)
+                                                @include('client.expense.expense.partials.team-claim-row', ['group' => $expense->group, 'rowNo' => ++$rowNo, 'canBulk' => $canBulk ?? false])
+                                            @endif
+                                            @continue
                                         @endif
-                                        <tr @if ($expense->expense_group_id) class="claim-line" data-claim="{{ $expense->expense_group_id }}" @endif>
+                                        <tr>
                                             @if ($canBulk ?? false)
                                                 <td>
                                                     @if ($expense->status === 'pending')
@@ -1100,13 +1105,10 @@
                                                     @endif
                                                 </td>
                                             @endif
-                                            <td>{{ $loop->iteration }}</td>
+                                            <td>{{ ++$rowNo }}</td>
                                             <td class="text-bold">
                                                 {{ $expense->expense_number ?? 'NA' }}
                                                 <x-on-behalf.badge :by="$expense->created_by" :owner="$expense->user_id" />
-                                                @if ($expense->expense_group_id && $expense->claim_pos)
-                                                    <div class="claim-pos">{{ $expense->group?->group_number }} · {{ $expense->claim_pos }}</div>
-                                                @endif
                                                 @if ($expense->possible_duplicate_of)
                                                     {{-- Flag for the approver, never a block: same person, category, amount and date. --}}
                                                     <div><span class="badge bg-warning text-dark" style="font-size:10px"
@@ -1204,8 +1206,12 @@
                                                 @endif
                                             </td>
                                             <td class="text-center">
+                                                <div class="d-flex gap-1 justify-content-center">
+                                                    <button type="button" class="action-btn view-expense-details" title="View details"
+                                                        data-details="{{ json_encode(\App\Support\ExpenseDetails::for($expense)) }}">
+                                                        <i class="feather-eye"></i>
+                                                    </button>
                                                 @if (in_array($expense->status, ['pending']))
-                                                    <div class="d-flex gap-1 justify-content-center">
                                                         <button type="button" class="action-btn approve"
                                                             onclick="openStatusModal({{ $expense->id }}, 'approved')"
                                                             title="Approve">
@@ -1216,10 +1222,8 @@
                                                             title="Reject">
                                                             <i class="feather-x"></i>
                                                         </button>
-                                                    </div>
-                                                @else
-                                                    <span class="text-muted">—</span>
                                                 @endif
+                                                </div>
                                             </td>
                                         </tr>
                                     @empty
@@ -1261,6 +1265,9 @@
             'onBehalf' => true,
         ])
     @endif
+
+    {{-- Eye icon in Actions → full details of one expense --}}
+    @include('client.expense.expense.partials.expense-details-drawer')
 
     <!-- Status Update Modal -->
     {{-- Small approve / reject dialog (also Approve all / Reject all of a claim) — compact-modal, 380px. --}}
@@ -1340,7 +1347,8 @@
                 const BULK_URL = @json(route('expense.bulk-status'));
                 let bulkStatus = 'approved';
 
-                const ids = () => $('.bulk-row:checked').map((i, el) => parseInt(el.value)).get();
+                // a claim row's checkbox holds all its pending line ids ("12,13"); jQuery .map flattens the arrays
+                const ids = () => $('.bulk-row:checked').map((i, el) => el.value.split(',').map(v => parseInt(v))).get();
                 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
                     '&': '&amp;',
                     '<': '&lt;',

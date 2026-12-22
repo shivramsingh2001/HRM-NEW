@@ -361,7 +361,9 @@ class ExpensePerUnitTest extends TestCase
     public function test_mobile_api_types_create_and_view_with_km(): void
     {
         $types = collect($this->withHeaders($this->api())->getJson('/api/expense-type')->assertOk()->json('data'));
-        $this->assertTrue($types->firstWhere('id', $this->travel->id)['has_sub_types']);
+        $subs = collect($types->firstWhere('id', $this->travel->id)['sub_types']);
+        $this->assertNotEmpty($subs);
+        $types = $subs; // Car / Bus are sub-types of Travel
         $car = $types->firstWhere('id', $this->car->id);
         $this->assertSame(['per_unit', 'km', 12], [$car['claim_mode'], $car['unit_label'], $car['rate_per_unit']]);
         $this->assertSame('amount', $types->firstWhere('id', $this->bus->id)['claim_mode']);

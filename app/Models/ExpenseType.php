@@ -61,25 +61,38 @@ class ExpenseType extends Model
 
     /**
      * One type for the mobile API (GET /api/expense-type). id / name / description are the
-     * original keys; the rest were added 2026-12-21 (additive, so older app versions still work).
-     * Call on items from forPicker() (it sets full_name / children_count and the parent relation).
+     * original keys (unchanged); claim_mode / unit_label / rate_per_unit say how to price a claim;
+     * sub_types holds the active sub-types with the same keys (their own sub_types is always []).
+     * When sub_types is not empty the app must claim one of them, not the parent.
+     *
+     * @param  \Illuminate\Support\Collection<int, ExpenseType>|null  $subTypes
      */
-    public function apiPayload(): array
+    public function apiPayload(?\Illuminate\Support\Collection $subTypes = null): array
     {
         return [
             'id' => $this->id,
             'name' => $this->name,
             'description' => $this->description,
-            'parent_id' => $this->parent_id,
-            'parent_name' => $this->parent_id ? optional($this->parent)->name : null,
-            'full_name' => $this->full_name ?? $this->fullName(),
-            // true = this type has active sub-types: show them and claim one of those instead
-            'has_sub_types' => ! $this->parent_id && ($this->children_count ?? 0) > 0,
             // 'amount' = the employee types the amount; 'per_unit' = send `quantity` (e.g. km), amount = quantity × rate
             'claim_mode' => $this->isPerUnit() ? self::MODE_PER_UNIT : self::MODE_AMOUNT,
             'unit_label' => $this->unit(),
             'rate_per_unit' => $this->isPerUnit() && $this->rate_per_unit !== null ? (float) $this->rate_per_unit : null,
+            'sub_types' => ($subTypes ?? collect())->map(fn (ExpenseType $s) => $s->apiPayload())->values()->all(),
         ];
+    }
+
+    /**
+     * The GET /api/expense-type list: active top-level types (A–Z), each with its active
+     * sub-types (A–Z) nested in `sub_types`. Sub-types of an inactive parent are left out, as on the web.
+     */
+    public static function apiTree(): array
+    {
+        $picker = self::forPicker();
+        $children = $picker->where('depth', 1)->groupBy('parent_id');
+
+        return $picker->where('depth', 0)
+            ->map(fn (ExpenseType $t) => $t->apiPayload($children->get($t->id)))
+            ->values()->all();
     }
 
     /** "₹12.00 / km" for a per-unit type, null otherwise. */

@@ -178,7 +178,7 @@ class ExpenseTypeParentTest extends TestCase
             ->assertSee('Category: ' . $this->travel->name . ' › ' . $this->taxi->name);
     }
 
-    public function test_mobile_api_types_carry_parent_fields_and_keep_old_ones(): void
+    public function test_mobile_api_types_keep_old_keys_and_nest_sub_types(): void
     {
         $employee = User::withoutGlobalScopes()->where('tenant_id', $this->tenantId)->where('role', 'employee')->where('status', '1')->first();
         if (! $employee) {
@@ -190,12 +190,16 @@ class ExpenseTypeParentTest extends TestCase
         }
         $data = collect($this->withHeaders($headers)->getJson('/api/expense-type')->assertOk()->json('data'));
 
-        $taxi = $data->firstWhere('id', $this->taxi->id);
+        // Old keys first; sub-types are nested under their parent, not listed at the top level.
+        $this->assertNull($data->firstWhere('id', $this->taxi->id), 'sub-type must not be at the top level');
+        $travel = $data->firstWhere('id', $this->travel->id);
+        $this->assertNotNull($travel);
+        $keys = ['id', 'name', 'description', 'claim_mode', 'unit_label', 'rate_per_unit', 'sub_types'];
+        $this->assertSame($keys, array_keys($travel));
+        $taxi = collect($travel['sub_types'])->firstWhere('id', $this->taxi->id);
         $this->assertNotNull($taxi);
-        $this->assertSame(['id', 'name', 'description', 'parent_id', 'parent_name', 'full_name', 'has_sub_types', 'claim_mode', 'unit_label', 'rate_per_unit'], array_keys($taxi));
-        $this->assertSame($this->travel->id, $taxi['parent_id']);
-        $this->assertSame($this->travel->name, $taxi['parent_name']);
-        $this->assertNull($data->firstWhere('id', $this->travel->id)['parent_id']);
+        $this->assertSame($keys, array_keys($taxi));
+        $this->assertSame([], $taxi['sub_types']);
     }
 
     // ------------------------------------------------------------- filters, budgets, reports (phase 4)
