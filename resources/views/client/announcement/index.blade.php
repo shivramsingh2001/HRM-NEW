@@ -354,7 +354,7 @@ $role = $user->role;
                 <div class="modal-body p-0">
                     <div class="card m-0">
                         <div class="card-body">
-                            <form action="{{ route('announcement.store') }}" method="POST" id="addAnnouncementForm" enctype="multipart/form-data">
+                            <form action="{{ route('announcement.store') }}" method="POST" id="addAnnouncementForm" enctype="multipart/form-data" novalidate>
                                 @csrf
                                 <div id="addFormError" class="alert alert-danger d-none"></div>
                                 
@@ -370,9 +370,9 @@ $role = $user->role;
 
                                     <div class="col-md-6 mb-3">
                                         <div class="form-group">
-                                            <label class="fw-semibold" for="image">Image (Max: 2MB)</label>
-                                            <input type="file" class="form-control" name="image" 
-                                                id="image" accept="image/*">
+                                            <label class="fw-semibold" for="image">Image * (Max: 2MB)</label>
+                                            <input type="file" class="form-control" name="image" required
+                                                id="image" accept=".jpg,.jpeg,.png,.gif">
                                             <small class="text-danger error-text image_error"></small>
                                             <div id="imagePreviewContainer" class="mt-2" style="display: none;">
                                                 <img id="imagePreview" class="image-preview" src="#" alt="Preview">
@@ -556,9 +556,30 @@ $role = $user->role;
 @section('script-area')
     <script>
         $(document).ready(function() {
+            // Image is required: same rules and messages as AnnouncementController::store (jpeg/png/jpg/gif, max 2 MB)
+            const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif'];
+            const IMAGE_EXT = /\.(jpe?g|png|gif)$/i;
+            function imageProblem(file) {
+                if (!file) return 'Please select an image';
+                if (!IMAGE_TYPES.includes(file.type) && !IMAGE_EXT.test(file.name)) return 'Image must be jpeg, png, jpg, or gif';
+                if (file.size > 2048 * 1024) return 'Image size cannot exceed 2MB';
+                return null;
+            }
+            function showImageProblem(problem) {
+                $('.image_error').text(problem || '');
+                $('#image').toggleClass('is-invalid', !!problem);
+            }
+
             // Image preview for add form
             $('#image').change(function() {
                 const file = this.files[0];
+                const problem = imageProblem(file);
+                showImageProblem(problem);
+                if (problem) {
+                    $('#imagePreviewContainer').hide();
+                    if (file) $(this).val('');          // a wrong file is not kept
+                    return;
+                }
                 if (file) {
                     const reader = new FileReader();
                     reader.onload = function(e) {
@@ -584,6 +605,24 @@ $role = $user->role;
                 // Reset errors
                 $('.error-text').text('');
                 $('#addFormError').addClass('d-none').text('');
+                $('#title, #image').removeClass('is-invalid');
+
+                // Checked here first, so nothing is sent without a title and a valid image
+                let invalid = false;
+                if (!$.trim($('#title').val())) {
+                    $('.title_error').text('Please enter a title');
+                    $('#title').addClass('is-invalid');
+                    invalid = true;
+                }
+                const imageError = imageProblem($('#image')[0].files[0]);
+                if (imageError) {
+                    showImageProblem(imageError);
+                    invalid = true;
+                }
+                if (invalid) {
+                    toastr.error('Please fix the validation errors');
+                    return;
+                }
 
                 // Create FormData for file upload
                 let formData = new FormData(this);
@@ -739,6 +778,7 @@ $role = $user->role;
                 $('#addFormError').addClass('d-none').text('');
                 $('#imagePreviewContainer').hide();
                 $('#fileInfo').hide();
+                $('#title, #image').removeClass('is-invalid');
             });
 
             $('#editAnnouncementModal').on('hidden.bs.modal', function() {

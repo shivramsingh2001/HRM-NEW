@@ -113,11 +113,16 @@ class AnnouncementController extends Controller
         // --------------------------
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255',
-            'image' => 'nullable|image|max:2048',
+            // required, as on the web: announcements.image is NOT NULL, so a missing image used to end in an HTTP 500 SQL error
+            'image' => 'required|image|max:2048',
             'file' => 'nullable|file|max:5120',
             'acknowledge' => 'nullable|in:0,1',
             'description' => 'nullable|string',
             'expire_date' => 'nullable|date',
+        ], [
+            'image.required' => 'Please select an image',
+            'image.image' => 'File must be an image',
+            'image.max' => 'Image size cannot exceed 2MB',
         ]);
 
         if ($validator->fails()) {
