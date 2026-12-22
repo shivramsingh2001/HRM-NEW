@@ -243,6 +243,23 @@ class EmployeeImportTest extends TestCase
         $this->assertSame(0, User::withoutGlobalScopes()->where('email', 'like', "%.{$this->tag}@phpunit.test")->count());
     }
 
+    public function test_an_id_used_in_another_company_imports_nothing(): void
+    {
+        // employee IDs are unique across ALL companies; another company's employee is never named
+        $taken = User::withoutGlobalScopes()->where('tenant_id', '!=', $this->admin->tenant_id)->whereNotNull('employee_id')->where('employee_id', '!=', '')->value('employee_id');
+        if (! $taken) {
+            $this->markTestSkipped('no employee with an ID in another company');
+        }
+        $rows = [
+            ['Employee ID', 'Name', 'Email', 'Mobile No', 'Password'],
+            [$taken, 'Import One', "one.{$this->tag}@phpunit.test", $this->mobile(), 'secret1'],
+        ];
+        $errors = collect($this->import($rows)->assertStatus(422)->json('errors'))->keyBy('row');
+
+        $this->assertSame(["Employee ID {$taken} is already used in another company."], $errors[2]['messages']);
+        $this->assertSame(0, User::withoutGlobalScopes()->where('email', 'like', "%.{$this->tag}@phpunit.test")->count());
+    }
+
     public function test_manual_mode_needs_an_id_on_every_row(): void
     {
         $this->setMode('manual');

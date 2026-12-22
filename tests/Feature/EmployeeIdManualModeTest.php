@@ -94,12 +94,32 @@ class EmployeeIdManualModeTest extends TestCase
         $this->assertNull(EmployeeIdService::formatError('  KR-045  '), 'surrounding spaces are trimmed');
     }
 
-    public function test_two_companies_can_use_the_same_id(): void
+    public function test_an_id_used_in_another_company_is_refused(): void
     {
-        $this->makeUser($this->admin->tenant_id, 'ZZT-1045');
+        // unique across ALL companies since 2026-12-22 (one ID = one person on the platform)
         $this->makeUser($this->otherTenant, 'ZZT-1045');
+        $tenant = $this->admin->tenant_id;
 
-        $this->assertSame(2, DB::table('users')->where('employee_id', 'ZZT-1045')->count());
+        $this->assertFalse(EmployeeIdService::isAvailable($tenant, 'ZZT-1045'));
+        $this->assertFalse(EmployeeIdService::isAvailable($tenant, 'zzt-1045'), 'case-insensitive across companies too');
+        // another company's employee is never named
+        $this->assertSame('Employee ID ZZT-1045 is already used in another company.', EmployeeIdService::problem($tenant, 'ZZT-1045'));
+        $this->assertFalse(validator(['employee_id' => 'ZZT-1045'], ['employee_id' => EmployeeIdService::rules($tenant)])->passes());
+
+        // the database refuses it too (users_employee_id_unique)
+        $this->expectException(QueryException::class);
+        $this->makeUser($tenant, 'ZZT-1045');
+    }
+
+    public function test_auto_id_skips_an_id_taken_in_another_company(): void
+    {
+        $tenant = $this->admin->tenant_id;
+        DB::table('tenants')->where('id', $tenant)->update(['employee_id_prefix' => 'ZQ']);
+        $user = $this->makeUser($tenant, null);
+        $auto = EmployeeIdService::generate($tenant, $user);
+
+        $this->makeUser($this->otherTenant, $auto);
+        $this->assertSame($auto . '-1', EmployeeIdService::generate($tenant, $user));
     }
 
     public function test_same_company_duplicate_is_refused_case_insensitively(): void
@@ -109,10 +129,10 @@ class EmployeeIdManualModeTest extends TestCase
 
         $this->assertFalse(EmployeeIdService::isAvailable($tenant, 'zzt-2001'));
         $this->assertTrue(EmployeeIdService::isAvailable($tenant, 'ZZT-2001', $holder), 'the holder itself may keep it');
-        $this->assertTrue(EmployeeIdService::isAvailable($this->otherTenant, 'ZZT-2001'));
+        $this->assertFalse(EmployeeIdService::isAvailable($this->otherTenant, 'ZZT-2001'), 'taken for every company');
         $this->assertStringContainsString('already used by EID Test', (string) EmployeeIdService::problem($tenant, 'Zzt-2001'));
 
-        // the database refuses it too (users_tenant_employee_id_unique)
+        // the database refuses it too (users_employee_id_unique)
         $this->expectException(QueryException::class);
         $this->makeUser($tenant, 'zzt-2001');
     }
@@ -220,10 +240,11 @@ class EmployeeIdManualModeTest extends TestCase
         $msg = $this->step1(['custom_employee_id' => strtolower($taken)])->assertStatus(422)->json('errors.custom_employee_id.0');
         $this->assertStringContainsString('already used by', $msg);
 
-        // the same ID in another company is fine
+        // an ID used in another company is refused too (unique across all companies), without naming the person
         $foreign = 'ZQO-' . random_int(10000, 99999);
         $this->makeUser($this->otherTenant, $foreign);
-        $this->step1(['custom_employee_id' => $foreign])->assertOk();
+        $this->assertSame("Employee ID {$foreign} is already used in another company.",
+            $this->step1(['custom_employee_id' => $foreign])->assertStatus(422)->json('errors.custom_employee_id.0'));
     }
 
     public function test_wizard_previous_then_next_updates_the_same_draft(): void

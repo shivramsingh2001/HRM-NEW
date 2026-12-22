@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\DB;
  * Since 2026-12-16 a company can also type its own IDs (tenants.employee_id_mode = 'manual');
  * every screen that saves a typed ID checks it with rules() / formatError() / isAvailable().
  *
- * IDs are unique per company (index users_tenant_employee_id_unique). The column collation is
- * case-insensitive, so "abc-1" and "ABC-1" are the same ID. The internal users.id never changes —
+ * IDs are unique across ALL companies (index users_employee_id_unique; per company only between
+ * 2026-12-16 and 2026-12-22). The column collation is case-insensitive, so "abc-1" and "ABC-1" are the same ID. The internal users.id never changes —
  * attendance, payroll, leave, biometric punches … all link by it, not by the employee ID.
  */
 class EmployeeIdService
@@ -31,7 +31,7 @@ class EmployeeIdService
     public const FORMAT_MESSAGE = 'Employee ID can have up to 20 letters, numbers, - _ or /, and must start with a letter or number.';
 
     /**
-     * The company's auto ID for this user; never one already taken in the company (a typed ID
+     * The company's auto ID for this user; never one already taken in any company (a typed ID
      * can equal the auto pattern) — then "-1", "-2", … is added.
      */
     public static function generate(int $tenantId, int $userId): string
@@ -80,8 +80,9 @@ class EmployeeIdService
     }
 
     /**
-     * The employee in this company who already has this ID (id + name), ignoring $ignoreUserId
-     * (the employee being edited). Case-insensitive, like the unique index.
+     * The employee — in ANY company — who already has this ID (id, name, tenant_id), ignoring
+     * $ignoreUserId (the employee being edited). Case-insensitive, like the unique index.
+     * $tenantId is the asking company (kept for the callers; problem() uses it for the message).
      */
     public static function holder(int $tenantId, string $id, ?int $ignoreUserId = null): ?object
     {
@@ -90,11 +91,11 @@ class EmployeeIdService
             return null;
         }
 
+        // across every company on purpose (one ID = one person on the platform), so no tenant filter
         return DB::table('users')
-            ->where('tenant_id', $tenantId)
             ->where('employee_id', $id)
             ->when($ignoreUserId, fn ($q) => $q->where('id', '!=', $ignoreUserId))
-            ->first(['id', 'name', 'employee_id']);
+            ->first(['id', 'name', 'employee_id', 'tenant_id']);
     }
 
     public static function isAvailable(int $tenantId, string $id, ?int $ignoreUserId = null): bool
@@ -102,7 +103,10 @@ class EmployeeIdService
         return static::holder($tenantId, $id, $ignoreUserId) === null;
     }
 
-    /** Null when the ID can be used, else why not ("… already used by Ravi Kumar"). */
+    /**
+     * Null when the ID can be used, else why not: "… already used by Ravi Kumar." inside the company,
+     * "… already used in another company." otherwise (another company's people are never named).
+     */
     public static function problem(int $tenantId, ?string $id, ?int $ignoreUserId = null): ?string
     {
         $id = static::normalize($id);
@@ -111,7 +115,13 @@ class EmployeeIdService
         }
         $holder = static::holder($tenantId, $id, $ignoreUserId);
 
-        return $holder ? "Employee ID {$id} is already used by {$holder->name}." : null;
+        if (! $holder) {
+            return null;
+        }
+
+        return (int) $holder->tenant_id === $tenantId
+            ? "Employee ID {$id} is already used by {$holder->name}."
+            : "Employee ID {$id} is already used in another company.";
     }
 
     /**
@@ -134,7 +144,7 @@ class EmployeeIdService
     }
 
     /**
-     * Laravel rules for a typed employee ID field: format + free in the company.
+     * Laravel rules for a typed employee ID field: format + not used in any company.
      *
      * @return array<int, mixed>
      */
