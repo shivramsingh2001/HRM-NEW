@@ -254,14 +254,93 @@ class EmployeeImportTest extends TestCase
         $this->assertSame($rows[2][4], $this->idOf($rows[2][1]));
     }
 
-    public function test_template_has_the_employee_id_column(): void
+    // ------------------------------------------------------------- .xlsx template (full-details import plan, phase 2)
+
+    /** Downloads the template; returns [rows of the first sheet, workbook.xml, sheet1.xml, Lists sheet rows]. */
+    private function template(): array
     {
-        $get = fn () => $this->actingAs($this->admin)->get(route('employee.import.template'))->assertOk()->streamedContent();
-        $auto = $get();
-        $this->assertStringContainsString('"Employee ID",Name,Email,"Mobile No",Password', $auto);
-        $this->assertStringContainsString("\n,\"Rahul Sharma\"", $auto);
+        $res = $this->actingAs($this->admin)->get(route('employee.import.template'))->assertOk();
+        $this->assertStringContainsString('employee_import_template.xlsx', (string) $res->headers->get('content-disposition'));
+        $path = $res->baseResponse->getFile()->getPathname();
+
+        try {
+            $zip = new ZipArchive();
+            $this->assertTrue($zip->open($path) === true);
+            $workbook = (string) $zip->getFromName('xl/workbook.xml');
+            $sheet1 = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+            $zip->close();
+            $reader = new \App\Support\Spreadsheet\SpreadsheetReader();
+            $rows = $reader->readXlsx($path);
+            $lists = $this->sheetRows($path, 'xl/worksheets/sheet3.xml');
+        } finally {
+            @unlink($path);
+        }
+
+        return [$rows, $workbook, $sheet1, $lists];
+    }
+
+    /** @return array<int,array<int,string>> inline-string cells of one worksheet part */
+    private function sheetRows(string $path, string $part): array
+    {
+        $zip = new ZipArchive();
+        $zip->open($path);
+        $xml = simplexml_load_string((string) $zip->getFromName($part));
+        $zip->close();
+        $rows = [];
+        foreach ($xml->sheetData->row as $row) {
+            $cells = [];
+            foreach ($row->c as $c) {
+                $cells[] = (string) $c->is->t;
+            }
+            $rows[] = $cells;
+        }
+
+        return $rows;
+    }
+
+    public function test_template_is_xlsx_with_all_columns_and_the_employee_id_sample(): void
+    {
+        [$rows] = $this->template();
+        $this->assertSame(array_values(\App\Services\User\EmployeeImportTemplate::COLUMNS), $rows[0]);
+        $this->assertSame(['Employee ID', 'Name', 'Email', 'Mobile No', 'Password', 'Role'], array_slice($rows[0], 0, 6));
+        $sample = array_combine(array_keys(\App\Services\User\EmployeeImportTemplate::COLUMNS), $rows[1]);
+        $this->assertSame('', $sample['employee_id']);
+        $this->assertSame('Rahul Sharma', $sample['name']);
+        $this->assertSame('Employee', $sample['role']);
+
+        // sample country / state / city are real and belong together
+        $state = \DB::table('states')->where('name', $sample['state'])->first();
+        $this->assertNotNull($state);
+        $this->assertSame((int) $state->country_code, (int) \DB::table('countries')->where('name', $sample['country'])->value('country_code'));
+        $this->assertTrue(\DB::table('cities')->where('state_code', $state->state_code)->where('name', $sample['city'])->exists());
 
         $this->setMode('manual');
-        $this->assertStringContainsString("\nEMP-101,\"Rahul Sharma\"", $get());
+        [$rows] = $this->template();
+        $this->assertSame('EMP-101', $rows[1][0]);
+    }
+
+    public function test_template_dropdowns_use_the_database_lists(): void
+    {
+        [, $workbook, $sheet1, $lists] = $this->template();
+
+        $this->assertMatchesRegularExpression('/<sheet name="Lists" sheetId="3" state="hidden"/', $workbook);
+        $this->assertStringContainsString('<sheet name="How to fill" sheetId="2" r:id', $workbook);
+        $this->assertSame(9, substr_count($sheet1, '<dataValidation '));
+        $this->assertStringContainsString('<formula1>&quot;Employee,Manager,HR&quot;</formula1>', $sheet1);
+        $this->assertStringContainsString('<formula1>&quot;A+,A-,B+,B-,AB+,AB-,O+,O-&quot;</formula1>', $sheet1);
+        $this->assertStringContainsString('INDIRECT(&quot;City_&quot;&amp;VLOOKUP(W2,StateKeys,2,FALSE))', $sheet1);
+
+        // every active language / state has its option, every active state its own city list
+        $header = $lists[0];
+        $column = fn (string $h) => array_values(array_filter(array_column(array_slice($lists, 1), array_search($h, $header, true)), fn ($v) => $v !== ''));
+        $this->assertEqualsCanonicalizing(\DB::table('languages')->where('status', 1)->pluck('name')->map(fn ($n) => trim($n))->all(), $column('Languages'));
+        foreach (\DB::table('states')->where('status', 1)->get() as $state) {
+            $this->assertStringContainsString('<definedName name="City_'.$state->state_code.'">', $workbook);
+            $this->assertEqualsCanonicalizing(
+                \DB::table('cities')->where('status', 1)->where('state_code', $state->state_code)->pluck('name')->map(fn ($n) => trim($n))->all(),
+                $column('City_'.$state->state_code),
+                "cities of {$state->name}"
+            );
+        }
     }
 }

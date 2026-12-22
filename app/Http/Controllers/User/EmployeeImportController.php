@@ -47,19 +47,11 @@ class EmployeeImportController extends Controller
     }
 
     /**
-     * Sample sheet for the employee import (CSV — opens in Excel).
+     * Sample .xlsx for the employee import: dropdowns for role, gender, languages,
+     * country → state → city (EmployeeImportTemplate).
      */
-    public function importTemplate()
+    public function importTemplate(\App\Services\User\EmployeeImportTemplate $template)
     {
-        // Employee ID column: sample filled in when the company types IDs, blank (= auto) otherwise
-        $sampleId = \App\Services\User\EmployeeIdService::isManual((int) auth()->user()->tenant_id) ? 'EMP-101' : '';
-
-        return response()->streamDownload(function () use ($sampleId) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Employee ID', 'Name', 'Email', 'Mobile No', 'Password']);
-            fputcsv($out, [$sampleId, 'Rahul Sharma', 'rahul.sharma@example.com', '9876543210', 'Pass@123']);
-            fclose($out);
-        }, 'employee_import_template.csv', ['Content-Type' => 'text/csv']);
+        return response()->download($template->build((int) auth()->user()->tenant_id), 'employee_import_template.xlsx')->deleteFileAfterSend();
     }
 }
