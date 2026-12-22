@@ -1858,6 +1858,9 @@
         let wizardUserId = null;   // numeric id — step 6 (salary) saves by it
         let salaryLoadedFor = null;
 
+        @include('client.user.partials.employee-id-check-js')
+        EmployeeIdField.bind(() => wizardUserId);
+
         const editUpdateStepUrlTemplate = "{{ route('employee.update.step', ['id' => '__ID__']) }}";
         const editCompleteUpdateUrlTemplate = "{{ route('employee.complete.update', ['id' => '__ID__']) }}";
         const defaultAvatarUrl = "{{ asset('assets/images/avatar/1.png') }}";
@@ -1912,6 +1915,7 @@
             resetWizardForm();
             $('#employeeDrawerLabel').text('Add Employee');
             $('#statusFieldWrapper').addClass('d-none');
+            $('#employeeIdFieldWrapper').removeClass('d-none');
             $('#passwordRow').removeClass('d-none');
             $('#submitBtnLabel').text('Submit');
             getDrawerInstance().show();
@@ -1923,6 +1927,7 @@
             editEncryptedId = encryptedId;
             $('#employeeDrawerLabel').text('Edit Employee');
             $('#statusFieldWrapper').removeClass('d-none');
+            $('#employeeIdFieldWrapper').addClass('d-none'); // editing an ID comes in phase 3
             $('#passwordRow').addClass('d-none');
             $('#submitBtnLabel').text('Save Changes');
             getDrawerInstance().show();
@@ -1939,6 +1944,7 @@
             $('#employeeFormError').addClass('d-none').text('');
             $('#profileImagePreview').attr('src', defaultAvatarUrl);
             $('#employee_id').val('');
+            EmployeeIdField.reset($('#employeeForm .js-employee-id-input'));
             employeeId = '';
             editEncryptedId = '';
             if ($.fn.select2) {
@@ -2204,6 +2210,13 @@
                         showError(confirmPass, 'Passwords do not match');
                         isValid = false;
                     }
+
+                    const empId = currentStepElement.find('.js-employee-id-input');
+                    const empIdProblem = EmployeeIdField.validate(empId);
+                    if (empIdProblem) {
+                        showError(empId, empIdProblem);
+                        isValid = false;
+                    }
                 }
             }
 
@@ -2374,6 +2387,7 @@
                         if (wizardMode === 'add' && response.employee_id) {
                             employeeId = response.employee_id;
                             $('#employee_id').val(employeeId);
+                            EmployeeIdField.setSaved($('#employeeForm .js-employee-id-input'), employeeId);
                         }
                         if (response.user_id) {
                             wizardUserId = response.user_id;

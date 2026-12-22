@@ -18,6 +18,7 @@ use App\Models\UserBasicDetail;
 use App\Models\UserJobDetail;
 use App\Models\UserLocation;
 use App\Services\Payroll\PayrollStructureAssignmentService;
+use App\Services\User\EmployeeIdService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -63,8 +64,8 @@ class EmployeeCreateController extends Controller
             $employeeId = $request->input('employee_id');
             DB::beginTransaction();
 
-            // Generate employee ID if not exists
-            if ($step == 1) {
+            // Step 1 re-saves (Previous → Next) the draft of THIS wizard only — never another employee
+            if ($step == 1 && (! $employeeId || $employeeId !== session('employee_id'))) {
                 $employeeId = null;
             }
 
@@ -126,7 +127,9 @@ class EmployeeCreateController extends Controller
      */
     private function saveStep1($request, $employeeId, $filePaths)
     {
-        $user = User::where('employee_id', $employeeId)->first();
+        // the draft this wizard created in step 1 (status 0 until Complete), else a new employee
+        $user = $employeeId ? User::where('employee_id', $employeeId)->where('status', 0)->first() : null;
+        $tenantId = (int) auth()->user()->tenant_id;
 
         // Dynamic validation - if user exists, ignore their own email
         $emailRule = 'required|email';
@@ -142,7 +145,9 @@ class EmployeeCreateController extends Controller
             'contact' => 'required|digits:10|unique:users,contact,'.($user->id ?? 'NULL'),
             'password' => $user ? 'nullable|min:6|max:10|confirmed' : 'required|min:6|max:10|confirmed',
             'role' => 'required|in:employee,manager,admin,hr',
-        ]);
+            // typed Employee ID: required in manual mode, blank = auto (EmployeeIdService)
+            'custom_employee_id' => EmployeeIdService::rules($tenantId, $user?->id, EmployeeIdService::isManual($tenantId)),
+        ], [], ['custom_employee_id' => 'employee ID']);
 
         // Check if user already exists
         if ($user) {
@@ -160,7 +165,7 @@ class EmployeeCreateController extends Controller
             }
 
             $user->update($updateData);
-            $employeeId = $user->employee_id;
+            $employeeId = EmployeeIdService::assign($user, $validated['custom_employee_id'] ?? null);
         } else {
             // Create new user
             $user = User::create([
@@ -172,9 +177,7 @@ class EmployeeCreateController extends Controller
                 'status' => 0,
                 'role' => $validated['role'],
             ]);
-            $employeeId = \App\Services\User\EmployeeIdService::generate($user->tenant_id, $user->id);
-            $user->employee_id = $employeeId;
-            $user->save();
+            $employeeId = EmployeeIdService::assign($user, $validated['custom_employee_id'] ?? null);
         }
 
         // Save profile photo if uploaded
@@ -495,6 +498,15 @@ class EmployeeCreateController extends Controller
                 'message' => 'Error: '.$e->getMessage(),
             ], 500);
         }
+    }
+
+    /** Live "is this employee ID free?" check for the wizard and the edit form (admin / HR). */
+    public function checkEmployeeId(Request $request)
+    {
+        $ignore = $request->integer('ignore') ?: null;
+        $problem = EmployeeIdService::problem((int) auth()->user()->tenant_id, (string) $request->query('id'), $ignore);
+
+        return response()->json(['ok' => $problem === null, 'message' => $problem ?? 'Available']);
     }
 
     /**

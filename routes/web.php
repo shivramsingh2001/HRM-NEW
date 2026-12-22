@@ -277,6 +277,8 @@ Route::group(['middleware' => ['tenant']], function () {
                 Route::post('/show/{id}/policies/{section}', 'savePolicy')->name('profile.policy');
             });
             Route::get('/load-data', [\App\Http\Controllers\User\EmployeeCreateController::class, 'loadSavedData'])->name('load.data');
+            // Live check of a typed Employee ID (wizard step 1 + edit) — EmployeeIdService::problem()
+            Route::get('/id-check', [\App\Http\Controllers\User\EmployeeCreateController::class, 'checkEmployeeId'])->name('id-check')->middleware('role:admin,hr');
 
             Route::get('/export/excel', [UserController::class, 'exportExcel'])->name('export.excel');
             Route::get('/export/pdf', [UserController::class, 'exportPDF'])->name('export.pdf');

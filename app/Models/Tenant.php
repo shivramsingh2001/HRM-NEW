@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
  * @property string|null $logo
  * @property string|null $timezone
  * @property string $status active / trial / suspended / …
+ * @property string|null $employee_id_prefix
+ * @property string $employee_id_mode auto / manual (2026-12-16, EmployeeIdService)
  * @property array<int, string>|null $default_weekoff_days
  * @property array<string, list<int|string>>|null $default_weekoff_weeks day => weeks of the month (CompanyWeekOffService)
  */
@@ -52,6 +54,7 @@ class Tenant extends Model
         'leaves',
         'notice_period',
         'employee_id_prefix',
+        'employee_id_mode', // 'auto' | 'manual' (2026-12-16) — see EmployeeIdService
         'late_halfday_enabled',
         'monthly_late_allowance',
         'custom_shifts_enabled',

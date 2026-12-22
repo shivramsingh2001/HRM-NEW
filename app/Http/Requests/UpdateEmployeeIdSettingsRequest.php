@@ -16,6 +16,8 @@ class UpdateEmployeeIdSettingsRequest extends FormRequest
     {
         return [
             'employee_id_prefix' => ['required', 'string', 'regex:/^[A-Za-z]{2}$/'],
+            // Auto-generate (default) or the company types its own IDs (2026-12-16)
+            'employee_id_mode' => ['sometimes', 'in:auto,manual'],
         ];
     }
 

@@ -106,6 +106,14 @@
             margin-top: 4px;
         }
 
+        .eid-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .eid-mode__opt { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1.5px solid #e2e8f0;
+            border-radius: 8px; cursor: pointer; margin: 0; }
+        .eid-mode__opt:has(input:checked) { border-color: var(--primary, #0D6EFD); background: #EFF6FF; }
+        .eid-mode__opt input { margin-top: 3px; accent-color: var(--primary, #0D6EFD); }
+        .eid-mode__opt strong { display: block; font-size: 12px; color: #0f172a; }
+        .eid-mode__opt small { display: block; font-size: 10.5px; color: #64748b; line-height: 1.35; }
+
         .eid-row {
             display: flex;
             align-items: flex-end;
@@ -263,15 +271,19 @@
                     <div class="wf-card__head">
                         <h5 class="wf-card__title">
                             <i class="feather-hash"></i>
-                            Employee ID Prefix
+                            Employee ID Format
                         </h5>
                         <p class="wf-card__desc">
-                            The 2-letter code added in front of every new employee's auto-generated ID
-                            (e.g. <strong>SH</strong>000123).
+                            Auto-generate IDs (prefix + number, e.g. <strong>SH</strong>000123) or type your
+                            company's own IDs when adding an employee.
                         </p>
                     </div>
                     <div class="wf-card__body">
                         <div class="info-list">
+                            <div class="info-row">
+                                <span class="info-row__label">ID entry</span>
+                                <span class="info-row__value">{{ ($employeeIdMode ?? 'auto') === 'manual' ? 'Enter manually' : 'Auto-generate' }}</span>
+                            </div>
                             <div class="info-row">
                                 <span class="info-row__label">Current prefix</span>
                                 <span class="info-row__value">{{ $tenant->employee_id_prefix ?? $defaultPrefix }}</span>
@@ -943,15 +955,32 @@
 @section('create-modal')
 
         {{-- Employee ID Prefix --}}
-        <x-ui.modal id="employeeIdPrefixModal" title="Employee ID Prefix">
+        <x-ui.modal id="employeeIdPrefixModal" title="Employee ID Format">
             <form action="{{ route('employee-id-settings.update') }}" method="POST">
                 @csrf
                 @method('PUT')
 
+                {{-- How IDs are given (2026-12-16). Changing it never changes existing IDs. --}}
+                @php $eidMode = old('employee_id_mode', $employeeIdMode ?? 'auto'); @endphp
+                <label class="field-label"><i class="feather-sliders"></i> ID entry</label>
+                <div class="eid-mode mb-2">
+                    <label class="eid-mode__opt">
+                        <input type="radio" name="employee_id_mode" value="auto" {{ $eidMode !== 'manual' ? 'checked' : '' }}>
+                        <span><strong>Auto-generate</strong><small>Prefix + number. HR can still type an ID when adding someone.</small></span>
+                    </label>
+                    <label class="eid-mode__opt">
+                        <input type="radio" name="employee_id_mode" value="manual" {{ $eidMode === 'manual' ? 'checked' : '' }}>
+                        <span><strong>Enter manually</strong><small>Your own IDs (e.g. 1045, KR-045). Required when adding an employee.</small></span>
+                    </label>
+                </div>
+                <div class="field-hint mb-3">
+                    Recruitment onboarding and biometric auto-create always use the prefix. Existing IDs are not changed.
+                </div>
+
                 <div class="eid-row">
                     <div>
                         <label for="employee_id_prefix" class="field-label">
-                            <i class="feather-type"></i> Prefix (2 letters)
+                            <i class="feather-type"></i> Prefix for auto IDs (2 letters)
                         </label>
                         <input type="text" class="field-input" id="employee_id_prefix" name="employee_id_prefix"
                             maxlength="2" pattern="[A-Za-z]{2}" required

@@ -71,6 +71,17 @@
                 </div>
             </div>
 
+            @php $empIdManual = \App\Services\User\EmployeeIdService::isManual((int) auth()->user()->tenant_id); @endphp
+            {{-- Employee ID (manual employee ID plan, phase 2): add mode only; blank = auto in auto mode --}}
+            <div class="form-group" id="employeeIdFieldWrapper">
+                <label class="form-label">Employee ID @if ($empIdManual)<span class="required">*</span>@endif</label>
+                <input type="text" class="form-control js-employee-id-input" name="custom_employee_id" maxlength="20"
+                    autocomplete="off" data-required="{{ $empIdManual ? '1' : '0' }}"
+                    data-check-url="{{ route('employee.id-check') }}"
+                    placeholder="{{ $empIdManual ? 'e.g. EMP-101' : 'Leave blank to create one automatically' }}">
+                <small class="form-text js-employee-id-status text-muted">Letters, numbers, - _ or /, up to 20. Employees log in to the app with this ID.</small>
+            </div>
+
             <div class="form-group">
                 <label class="form-label">Full Name <span class="required">*</span></label>
                 <input type="text" class="form-control" name="name" placeholder="Enter full name" required>
