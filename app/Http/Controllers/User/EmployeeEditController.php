@@ -329,14 +329,9 @@ class EmployeeEditController extends Controller
             'role' => 'required|in:employee,manager,admin,hr',
         ]);
 
-        $updateData = [
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'contact' => $validated['contact'],
-            'role' => $validated['role'],
-        ];
-
-        $user->update($updateData);
+        $user->update($validated); // name, email, contact, role
+        // Employee ID change (Admin / HR only; rules, audit, notify): EmployeeIdChangeService
+        \App\Services\User\EmployeeIdChangeService::apply(auth()->user(), $user, $request->input('custom_employee_id'), $request->boolean('notify_employee_id_change'));
 
         // Save profile photo if uploaded
         if (isset($filePaths['profile_photo'])) {

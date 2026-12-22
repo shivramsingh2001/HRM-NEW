@@ -71,15 +71,29 @@
                 </div>
             </div>
 
-            @php $empIdManual = \App\Services\User\EmployeeIdService::isManual((int) auth()->user()->tenant_id); @endphp
-            {{-- Employee ID (manual employee ID plan, phase 2): add mode only; blank = auto in auto mode --}}
-            <div class="form-group" id="employeeIdFieldWrapper">
-                <label class="form-label">Employee ID @if ($empIdManual)<span class="required">*</span>@endif</label>
+            @php
+                $empIdManual = \App\Services\User\EmployeeIdService::isManual((int) auth()->user()->tenant_id);
+                $canChangeEmpId = \App\Services\User\EmployeeIdChangeService::canChange(auth()->user());
+            @endphp
+            {{-- Employee ID (manual employee ID plan): add = phase 2 (blank = auto in auto mode);
+                 edit = phase 3 (Admin / HR can change it, read-only for others) --}}
+            <div class="form-group" id="employeeIdFieldWrapper" data-can-change="{{ $canChangeEmpId ? '1' : '0' }}">
+                <label class="form-label">Employee ID <span class="required js-employee-id-star @unless ($empIdManual) d-none @endunless">*</span></label>
                 <input type="text" class="form-control js-employee-id-input" name="custom_employee_id" maxlength="20"
                     autocomplete="off" data-required="{{ $empIdManual ? '1' : '0' }}"
                     data-check-url="{{ route('employee.id-check') }}"
+                    data-add-placeholder="{{ $empIdManual ? 'e.g. EMP-101' : 'Leave blank to create one automatically' }}"
                     placeholder="{{ $empIdManual ? 'e.g. EMP-101' : 'Leave blank to create one automatically' }}">
                 <small class="form-text js-employee-id-status text-muted">Letters, numbers, - _ or /, up to 20. Employees log in to the app with this ID.</small>
+                {{-- edit mode, shown only when the ID was changed --}}
+                <div class="alert alert-warning py-2 px-3 mt-2 mb-0 small d-none" id="employeeIdChangeNote">
+                    <div class="js-employee-id-change-text"></div>
+                    <div class="form-check mt-1 mb-0">
+                        <input class="form-check-input" type="checkbox" name="notify_employee_id_change" value="1"
+                            id="notifyEmployeeIdChange" checked>
+                        <label class="form-check-label" for="notifyEmployeeIdChange">Tell the employee (app notification and email)</label>
+                    </div>
+                </div>
             </div>
 
             <div class="form-group">

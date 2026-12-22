@@ -51,6 +51,10 @@ class EmployeeIdManualModeTest extends TestCase
             DB::table('audit_logs')->where('entity_type', 'users')->whereIn('entity_id', $wizard)->delete();
             DB::table('users')->whereIn('id', $wizard)->delete();
         }
+        if ($this->createdUsers) { // phase 3 edits go through the model: audit rows + biometric roster sync
+            DB::table('audit_logs')->where('entity_type', 'users')->whereIn('entity_id', $this->createdUsers)->delete();
+            DB::table('biometric_enrollments')->whereIn('user_id', $this->createdUsers)->delete();
+        }
         DB::table('users')->whereIn('id', $this->createdUsers)->delete();
         DB::table('tenants')->where('id', $this->admin->tenant_id)
             ->update(['employee_id_mode' => $this->originalMode ?? 'auto', 'employee_id_prefix' => $this->originalPrefix]);
@@ -289,5 +293,104 @@ class EmployeeIdManualModeTest extends TestCase
 
         $this->setMode('auto');
         $page('employee.create')->assertOk()->assertSee('Leave blank to create one automatically');
+    }
+
+    // ------------------------------------------------------------- phase 3: Edit Employee
+
+    /** POST the edit drawer's step 1 for $userId as $actor (default the admin). */
+    private function editStep1(int $userId, array $o = [], ?User $actor = null)
+    {
+        $u = DB::table('users')->where('id', $userId)->first();
+
+        return $this->actingAs($actor ?? $this->admin)->withSession(['tenant_id' => $this->admin->tenant_id])
+            ->postJson(route('employee.update.step', ['id' => encrypt($userId)]), $o + [
+                'step' => 1, 'name' => $u->name, 'email' => $u->email, 'contact' => $u->contact, 'role' => $u->role,
+            ]);
+    }
+
+    public function test_admin_changes_an_employee_id_audited_notified_and_login_follows(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $old = 'ZQE-' . random_int(10000, 99999);
+        $new = 'ZQF-' . random_int(10000, 99999);
+        $id = $this->makeUser($this->admin->tenant_id, $old);
+
+        $this->editStep1($id, ['custom_employee_id' => $new, 'notify_employee_id_change' => '1'])->assertOk()->assertJsonPath('success', true);
+
+        $this->assertSame($new, DB::table('users')->where('id', $id)->value('employee_id'));
+        $audit = DB::table('audit_logs')->where('entity_type', 'users')->where('entity_id', $id)
+            ->where('new_values', 'like', '%' . $new . '%')->first();
+        $this->assertNotNull($audit, 'the change is in the audit log');
+        $this->assertStringContainsString($old, (string) $audit->old_values);
+
+        $user = User::withoutGlobalScopes()->find($id);
+        \Illuminate\Support\Facades\Notification::assertSentTo($user, \App\Notifications\EmployeeIdChangedNotification::class,
+            fn ($n, array $channels) => $n->oldId === $old && $n->newId === $new && in_array('mail', $channels, true));
+
+        // mobile login looks the employee up by employee_id (company-scoped)
+        session(['tenant_id' => $this->admin->tenant_id]);
+        $repo = app(\App\Repositories\AuthRepository::class);
+        $this->assertSame($id, optional($repo->findByEmployeeId($new))->id);
+        $this->assertNull($repo->findByEmployeeId($old));
+    }
+
+    public function test_edit_without_notify_or_unchanged_id_sends_nothing(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $old = 'ZQG-' . random_int(10000, 99999);
+        $id = $this->makeUser($this->admin->tenant_id, $old);
+
+        $this->editStep1($id, ['custom_employee_id' => $old, 'notify_employee_id_change' => '1'])->assertOk();
+        $this->editStep1($id)->assertOk(); // field not sent at all (older page) → ID kept
+        $this->assertSame($old, DB::table('users')->where('id', $id)->value('employee_id'));
+
+        $this->editStep1($id, ['custom_employee_id' => $old . 'N'])->assertOk(); // box unticked
+        $this->assertSame($old . 'N', DB::table('users')->where('id', $id)->value('employee_id'));
+        \Illuminate\Support\Facades\Notification::assertNothingSent();
+    }
+
+    public function test_edit_refuses_a_taken_or_bad_id_and_changes_nothing(): void
+    {
+        $taken = 'ZQH-' . random_int(10000, 99999);
+        $this->makeUser($this->admin->tenant_id, $taken);
+        $mine = 'ZQI-' . random_int(10000, 99999);
+        $id = $this->makeUser($this->admin->tenant_id, $mine);
+
+        $msg = $this->editStep1($id, ['custom_employee_id' => strtolower($taken), 'name' => 'EID Test renamed'])
+            ->assertStatus(422)->json('errors.custom_employee_id.0');
+        $this->assertStringContainsString('already used by', $msg);
+        $this->editStep1($id, ['custom_employee_id' => 'bad id'])->assertStatus(422)->assertJsonValidationErrors('custom_employee_id');
+
+        $row = DB::table('users')->where('id', $id)->first();
+        $this->assertSame($mine, $row->employee_id);
+        $this->assertStringStartsWith('EID Test eid', $row->name, 'the whole step was rolled back');
+    }
+
+    public function test_only_admin_or_hr_can_change_an_id(): void
+    {
+        $this->assertTrue(\App\Services\User\EmployeeIdChangeService::canChange($this->admin));
+        $manager = User::withoutGlobalScopes()->where('tenant_id', $this->admin->tenant_id)->where('role', 'manager')->where('status', 1)->first()
+            ?? new User(['role' => 'manager']);
+        $this->assertFalse(\App\Services\User\EmployeeIdChangeService::canChange($manager));
+
+        $old = 'ZQJ-' . random_int(10000, 99999);
+        $id = $this->makeUser($this->admin->tenant_id, $old);
+        $employee = User::withoutGlobalScopes()->find($id);
+        try {
+            \App\Services\User\EmployeeIdChangeService::apply($manager, $employee, 'ZQK-1', true);
+            $this->fail('a manager must not change an employee ID');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertSame('Only Admin or HR can change an employee ID.', $e->errors()['custom_employee_id'][0]);
+        }
+        // sending the same ID back (read-only field) is fine for anyone
+        $this->assertFalse(\App\Services\User\EmployeeIdChangeService::apply($manager, $employee, $old, true));
+        $this->assertSame($old, DB::table('users')->where('id', $id)->value('employee_id'));
+    }
+
+    public function test_edit_drawer_has_the_change_note_and_notify_box(): void
+    {
+        $this->actingAs($this->admin)->withSession(['tenant_id' => $this->admin->tenant_id])->get(route('employee.index'))
+            ->assertOk()->assertSee('id="employeeIdChangeNote"', false)->assertSee('name="notify_employee_id_change"', false)
+            ->assertSee('data-can-change="1"', false)->assertSee("employeeIdFieldMode('edit')", false);
     }
 }

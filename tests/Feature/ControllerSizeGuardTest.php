@@ -96,7 +96,7 @@ class ControllerSizeGuardTest extends TestCase
         'app/Http/Controllers/Team/AttendanceSummaryController.php' => [574, 177],
         'app/Http/Controllers/Team/TeamController.php' => [248, 55],
         'app/Http/Controllers/Team/TeamMemberController.php' => [507, 151],
-        'app/Http/Controllers/User/EmployeeEditController.php' => [621, 170],
+        'app/Http/Controllers/User/EmployeeEditController.php' => [616, 170],
         'app/Http/Controllers/User/EmployeeProfileActionController.php' => [587, 88],
         'app/Http/Controllers/User/UserController.php' => [306, 196],
     ];

@@ -1861,6 +1861,39 @@
         @include('client.user.partials.employee-id-check-js')
         EmployeeIdField.bind(() => wizardUserId);
 
+        // Employee ID in edit mode (manual employee ID plan, phase 3): Admin / HR can change it
+        const $empIdInput = () => $('#employeeForm .js-employee-id-input');
+        function employeeIdFieldMode(mode) {
+            const $wrap = $('#employeeIdFieldWrapper');
+            const $input = $empIdInput();
+            if ($input.data('add-required') === undefined) {
+                $input.data('add-required', $input.attr('data-required'));
+            }
+            const edit = mode === 'edit';
+            const required = edit ? '1' : $input.data('add-required');
+            $input.attr('data-required', required).data('required', required)
+                .prop('readonly', edit && $wrap.data('can-change') != 1)
+                .attr('placeholder', edit ? '' : $input.data('add-placeholder'))
+                .removeData('original');
+            $wrap.find('.js-employee-id-star').toggleClass('d-none', required != 1);
+            $('#notifyEmployeeIdChange').prop('checked', true);
+            $('#employeeIdChangeNote').addClass('d-none');
+        }
+        function employeeIdChange() {
+            const $input = $empIdInput();
+            const from = $input.data('original') || '';
+            const to = ($input.val() || '').trim();
+            return wizardMode === 'edit' && from && to && to !== from ? { from: from, to: to } : null;
+        }
+        function refreshEmployeeIdNote() {
+            const change = employeeIdChange();
+            const name = ($('#employeeForm input[name="name"]').val() || 'The employee').trim();
+            $('#employeeIdChangeNote').toggleClass('d-none', !change)
+                .find('.js-employee-id-change-text')
+                .text(change ? `${name} must log in to the mobile app with ${change.to} from now on (was ${change.from}).` : '');
+        }
+        $(document).on('input', '#employeeForm .js-employee-id-input', refreshEmployeeIdNote);
+
         const editUpdateStepUrlTemplate = "{{ route('employee.update.step', ['id' => '__ID__']) }}";
         const editCompleteUpdateUrlTemplate = "{{ route('employee.complete.update', ['id' => '__ID__']) }}";
         const defaultAvatarUrl = "{{ asset('assets/images/avatar/1.png') }}";
@@ -1916,6 +1949,7 @@
             $('#employeeDrawerLabel').text('Add Employee');
             $('#statusFieldWrapper').addClass('d-none');
             $('#employeeIdFieldWrapper').removeClass('d-none');
+            employeeIdFieldMode('add');
             $('#passwordRow').removeClass('d-none');
             $('#submitBtnLabel').text('Submit');
             getDrawerInstance().show();
@@ -1927,7 +1961,8 @@
             editEncryptedId = encryptedId;
             $('#employeeDrawerLabel').text('Edit Employee');
             $('#statusFieldWrapper').removeClass('d-none');
-            $('#employeeIdFieldWrapper').addClass('d-none'); // editing an ID comes in phase 3
+            $('#employeeIdFieldWrapper').removeClass('d-none');
+            employeeIdFieldMode('edit');
             $('#passwordRow').addClass('d-none');
             $('#submitBtnLabel').text('Save Changes');
             getDrawerInstance().show();
@@ -2217,6 +2252,13 @@
                         showError(empId, empIdProblem);
                         isValid = false;
                     }
+                } else if (employeeIdChange() || !($empIdInput().val() || '').trim()) {
+                    // edit mode: a changed (or emptied) employee ID must still be valid and free
+                    const empIdProblem = EmployeeIdField.validate($empIdInput());
+                    if (empIdProblem) {
+                        showError($empIdInput(), empIdProblem);
+                        isValid = false;
+                    }
                 }
             }
 
@@ -2339,6 +2381,10 @@
         }
 
         function saveStep(step, callback) {
+            const idChange = step === 1 ? employeeIdChange() : null;
+            if (idChange && !confirm(`Change the employee ID from ${idChange.from} to ${idChange.to}?\n\nThe employee must log in to the mobile app with ${idChange.to} from now on.`)) {
+                return;
+            }
             if (step === 6) {
                 saveSalaryStep(callback);
                 return;
@@ -2388,6 +2434,11 @@
                             employeeId = response.employee_id;
                             $('#employee_id').val(employeeId);
                             EmployeeIdField.setSaved($('#employeeForm .js-employee-id-input'), employeeId);
+                        }
+                        if (wizardMode === 'edit' && step === 1 && employeeIdChange()) {
+                            // the new ID is saved: it is now the one to compare against
+                            $empIdInput().data('original', $empIdInput().val().trim());
+                            refreshEmployeeIdNote();
                         }
                         if (response.user_id) {
                             wizardUserId = response.user_id;
@@ -2478,6 +2529,10 @@
                 $('#employeeForm input[name="contact"]').val(data.user.contact);
                 $('#employeeForm select[name="role"]').val(data.user.role);
                 $('#employeeForm select[name="status"]').val(String(data.user.status));
+                if (wizardMode === 'edit') {
+                    $empIdInput().val(data.user.employee_id || '').data('original', data.user.employee_id || '');
+                    refreshEmployeeIdNote();
+                }
             }
 
             if (data.basic) {
