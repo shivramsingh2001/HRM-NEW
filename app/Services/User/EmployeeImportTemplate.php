@@ -9,7 +9,8 @@ use App\Support\Spreadsheet\SpreadsheetWriter;
  * dropdowns for the fixed choices), a "How to fill" sheet and a hidden "Lists"
  * sheet with the options. The dropdowns show names; the import maps a name
  * (or a typed id/code) back to the id/code the wizard stores.
- * State follows the chosen country and City follows the chosen state.
+ * State follows the chosen country and City follows the chosen state. Number-like columns
+ * (mobile, Aadhaar, account number, date of birth …) are Text cells, so Excel keeps them as typed.
  */
 class EmployeeImportTemplate
 {
@@ -42,7 +43,18 @@ class EmployeeImportTemplate
         'pin_code' => 'Pin Code',
         'permanent_address' => 'Permanent Address',
         'current_address' => 'Current Address',
+        'bank_name' => 'Bank Name',
+        'account_number' => 'Account Number',
+        'ifsc' => 'IFSC',
+        'branch_name' => 'Branch Name',
+        'uan_no' => 'UAN No',
+        'pf_no' => 'PF No',
+        'esic_no' => 'ESIC No',
     ];
+
+    /** Columns kept as Text: long numbers lose digits and dates get re-read by locale otherwise. */
+    private const TEXT = ['employee_id', 'contact', 'alternate_phone', 'dob', 'aadhaar_no', 'pin_code',
+        'account_number', 'uan_no', 'pf_no', 'esic_no'];
 
     /** Dropdown rows: the data rows the import accepts (header = row 1). */
     private const LAST_ROW = EmployeeImportService::MAX_ROWS + 1;
@@ -66,6 +78,7 @@ class EmployeeImportTemplate
             'hidden' => ['Lists'],
             'names' => $names,
             'dropdowns' => ['Employees' => $this->dropdowns()],
+            'text' => ['Employees' => array_keys(array_intersect(array_keys(self::COLUMNS), self::TEXT))],
         ]);
     }
 
@@ -179,6 +192,13 @@ class EmployeeImportTemplate
             'pin_code' => '',
             'permanent_address' => '',
             'current_address' => '',
+            'bank_name' => '',
+            'account_number' => '',
+            'ifsc' => '',
+            'branch_name' => '',
+            'uan_no' => '',
+            'pf_no' => '',
+            'esic_no' => '',
         ];
 
         return array_map(fn ($field) => $sample[$field], array_keys(self::COLUMNS));
@@ -206,6 +226,10 @@ class EmployeeImportTemplate
             ['Language 1 / Language 2', 'No', 'Pick from the list.'],
             ['Country / State / City', 'No', 'Pick the country, then the state, then the city (the lists follow your choice).'],
             ['Pin Code', 'No', '6 digits.'],
+            ['Bank Name / Branch Name', 'No', '3 to 255 characters.'],
+            ['Account Number', 'No', 'Up to 20 characters, not used by another employee.'],
+            ['IFSC', 'No', '6 to 11 characters, e.g. SBIN0001234.'],
+            ['UAN No / PF No / ESIC No', 'No', 'UAN 3-20, PF up to 20, ESIC 6-20 characters.'],
             ['', '', ''],
             ['Notes', '', 'One row per employee, at most '.EmployeeImportService::MAX_ROWS.' rows. Delete the sample row before uploading.'],
             ['', '', 'Nothing is imported if any row has a problem; the problems are listed by row number.'],

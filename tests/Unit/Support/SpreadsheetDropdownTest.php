@@ -144,4 +144,18 @@ class SpreadsheetDropdownTest extends TestCase
         $this->expectExceptionMessage($message);
         (new SpreadsheetWriter())->write(['Employees' => [['Name']], 'Lists' => [['x']]], $options);
     }
+
+    public function test_text_columns_get_the_text_style(): void
+    {
+        $path = $this->files[] = (new SpreadsheetWriter())->write(['A' => [['Name', 'Account'], ['x', '0012345678901234567']]], ['text' => ['A' => [1]]]);
+        $sheet = $this->part($path, 'xl/worksheets/sheet1.xml');
+        $cols = $sheet->xpath('//m:cols/m:col');
+        $this->assertSame(['', '2'], [(string) $cols[0]['style'], (string) $cols[1]['style']]);
+        $this->assertSame('2', (string) $sheet->xpath('//m:c[@r="B2"]')[0]['s']);
+        $this->assertSame('1', (string) $sheet->xpath('//m:c[@r="B1"]')[0]['s']); // header stays bold
+        $this->assertSame([['Name', 'Account'], ['x', '0012345678901234567']], (new SpreadsheetReader())->readXlsx($path));
+
+        $this->expectExceptionMessage('Unknown sheet: Nope');
+        (new SpreadsheetWriter())->write(['A' => [['x']]], ['text' => ['Nope' => [0]]]);
+    }
 }

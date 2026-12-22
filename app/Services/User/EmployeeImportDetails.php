@@ -3,6 +3,7 @@
 namespace App\Services\User;
 
 use App\Models\User;
+use App\Models\UserBankDetail;
 use App\Models\UserBasicDetail;
 use App\Models\UserLocation;
 use Carbon\Carbon;
@@ -11,15 +12,15 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * Checks the non-login columns of one "Import Employees" row (role, wizard step 2
- * personal details, step 4 address) and turns what was typed or picked into the
+ * personal details, step 4 address, step 5 bank details) and turns what was typed or picked into the
  * values the Add Employee wizard stores:
  *  - a name or an id/code is accepted (case, spaces and "&"/"and" ignored); the id/code is kept,
  *    messages always name the option;
  *  - State must belong to Country and City to State; a blank Country / State is filled
  *    in from the state / city when that is unambiguous (a city name used in two states needs State).
  * Same format rules as the wizard; personal email must be new (as in the wizard),
- * Aadhaar / PAN must not belong to another employee of the company.
- * save() then writes user_basic_details + user_locations for the new employee.
+ * Aadhaar / PAN / account number must not belong to another employee of the company.
+ * save() then writes user_basic_details + user_locations + user_bank_details for the new employee.
  */
 class EmployeeImportDetails
 {
@@ -49,12 +50,21 @@ class EmployeeImportDetails
         'pincode' => 'pin_code', 'pin' => 'pin_code', 'postalcode' => 'pin_code', 'zipcode' => 'pin_code', 'zip' => 'pin_code',
         'permanentaddress' => 'permanent_address',
         'currentaddress' => 'current_address', 'address' => 'current_address', 'presentaddress' => 'current_address',
+        'bankname' => 'bank_name', 'bank' => 'bank_name',
+        'accountnumber' => 'account_number', 'accountno' => 'account_number', 'bankaccountnumber' => 'account_number',
+        'bankaccountno' => 'account_number', 'acno' => 'account_number', 'accno' => 'account_number',
+        'ifsc' => 'ifsc', 'ifsccode' => 'ifsc',
+        'branchname' => 'branch_name', 'bankbranch' => 'branch_name', 'bankbranchname' => 'branch_name', // not plain "Branch" (office branch)
+        'uanno' => 'uan_no', 'uan' => 'uan_no', 'uannumber' => 'uan_no',
+        'pfno' => 'pf_no', 'pf' => 'pf_no', 'pfnumber' => 'pf_no',
+        'esicno' => 'esic_no', 'esic' => 'esic_no', 'esino' => 'esic_no', 'esicnumber' => 'esic_no',
     ];
 
     public const FIELDS = [
         'role', 'personal_email', 'alternate_phone', 'gender', 'dob', 'blood_group', 'marital_status',
         'father_name', 'mother_name', 'aadhaar_no', 'pan_no', 'passport_number', 'language_1', 'language_2',
         'nationality', 'about', 'country', 'state', 'city', 'pin_code', 'permanent_address', 'current_address',
+        'bank_name', 'account_number', 'ifsc', 'branch_name', 'uan_no', 'pf_no', 'esic_no',
     ];
 
     public function __construct(private EmployeeImportOptions $options = new EmployeeImportOptions())
@@ -69,7 +79,8 @@ class EmployeeImportDetails
     {
         $messages = [];
         $row['pan_no'] = strtoupper($row['pan_no']);
-        foreach (['alternate_phone', 'aadhaar_no', 'pin_code'] as $f) {
+        $row['ifsc'] = strtoupper($row['ifsc']);
+        foreach (['alternate_phone', 'aadhaar_no', 'pin_code', 'account_number', 'uan_no', 'pf_no', 'esic_no'] as $f) {
             if (preg_match('/^\d+\.0+$/', $row[$f])) { // Excel number "110001.0"
                 $row[$f] = strstr($row[$f], '.', true);
             }
@@ -88,6 +99,14 @@ class EmployeeImportDetails
             'pin_code' => 'nullable|digits:6',
             'permanent_address' => 'nullable|max:1000',
             'current_address' => 'nullable|max:255',
+            // wizard step 5 (bank details)
+            'bank_name' => 'nullable|min:3|max:255',
+            'account_number' => 'nullable|max:20',
+            'ifsc' => 'nullable|min:6|max:11',
+            'branch_name' => 'nullable|min:3|max:255',
+            'uan_no' => 'nullable|min:3|max:20',
+            'pf_no' => 'nullable|max:20',
+            'esic_no' => 'nullable|min:6|max:20',
         ], [], array_intersect_key(EmployeeImportTemplate::COLUMNS, array_flip(self::FIELDS)));
         $bad = $v->errors();
         array_push($messages, ...$bad->all());
@@ -131,7 +150,7 @@ class EmployeeImportDetails
 
     /**
      * Saves a checked row's personal details and address for a new employee, the same
-     * columns wizard steps 2 and 4 write (both rows are always created, as the wizard does).
+     * columns wizard steps 2, 4 and 5 write (the rows are always created, as the wizard does).
      *
      * @param array<string,mixed> $values from check()
      */
@@ -163,6 +182,16 @@ class EmployeeImportDetails
             'permanent_address' => $values['permanent_address'],
             'address' => $values['current_address'],
             'pincode' => $values['pin_code'],
+        ])->save();
+
+        (new UserBankDetail())->forceFill($tenant + [
+            'bank_name' => $values['bank_name'],
+            'account_number' => $values['account_number'],
+            'ifsc' => $values['ifsc'],
+            'branch_name' => $values['branch_name'],
+            'uan_no' => $values['uan_no'],
+            'pf_no' => $values['pf_no'],
+            'esi_no' => $values['esic_no'], // the wizard's column name
         ])->save();
     }
 
@@ -353,8 +382,8 @@ class EmployeeImportDetails
     }
 
     /**
-     * Personal email already saved (any company, as in the wizard); Aadhaar / PAN of another
-     * employee of this company. Fields that already failed a format check are skipped.
+     * Personal email already saved (any company, as in the wizard); Aadhaar / PAN / bank account
+     * number of another employee of this company. Fields that already failed a format check are skipped.
      *
      * @param array<string,mixed> $out
      * @param array<int,string> $skip
@@ -367,11 +396,12 @@ class EmployeeImportDetails
             && DB::table('user_basic_details')->whereNull('deleted_at')->where('personal_email', $out['personal_email'])->exists()) {
             $problems[] = 'Personal Email is already used by another employee.';
         }
-        foreach (['aadhaar_no' => 'Aadhaar No', 'pan_no' => 'PAN No'] as $field => $label) {
+        foreach (['aadhaar_no' => 'Aadhaar No', 'pan_no' => 'PAN No', 'account_number' => 'Account Number'] as $field => $label) {
             if ($out[$field] === null || in_array($field, $skip, true)) {
                 continue;
             }
-            $holder = DB::table('user_basic_details as b')->join('users as u', 'u.id', '=', 'b.user_id')
+            $table = $field === 'account_number' ? 'user_bank_details' : 'user_basic_details';
+            $holder = DB::table($table.' as b')->join('users as u', 'u.id', '=', 'b.user_id')
                 ->where('b.tenant_id', $tenantId)->where('u.tenant_id', $tenantId)
                 ->whereNull('b.deleted_at')
                 ->where('b.'.$field, $out[$field])->first(['u.name', 'u.employee_id']);

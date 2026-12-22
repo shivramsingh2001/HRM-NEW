@@ -36,8 +36,12 @@ class EmployeeImportDetailsTest extends TestCase
     protected function tearDown(): void
     {
         $ids = User::withoutGlobalScopes()->where('email', 'like', "%.{$this->tag}@phpunit.test")->pluck('id');
+        $ids = $ids->merge(User::withoutGlobalScopes()->where('email', "wizard.{$this->tag}@example.test")->pluck('id'));
         DB::table('user_basic_details')->whereIn('user_id', $ids)->delete();
         DB::table('user_locations')->whereIn('user_id', $ids)->delete();
+        DB::table('user_bank_details')->whereIn('user_id', $ids)->delete();
+        DB::table('biometric_enrollments')->whereIn('user_id', $ids)->delete(); // wizard-made user: roster sync
+        DB::table('user_weekoffs')->whereIn('user_id', $ids)->delete();
         DB::table('audit_logs')->where(fn ($q) => $q->whereIn('subject_user_id', $ids)
             ->orWhere(fn ($q) => $q->where('entity_type', 'users')->whereIn('entity_id', $ids)))->delete();
         User::withoutGlobalScopes()->whereIn('id', $ids)->forceDelete();
@@ -276,6 +280,8 @@ class EmployeeImportDetailsTest extends TestCase
             'passport_number' => 'Z1234567', 'language_1' => $lang->name, 'nationality' => '', 'about' => 'Imported by a test',
             'country' => '', 'state' => $st->name, 'city' => $st->city, 'pin_code' => '110001',
             'permanent_address' => 'House 1, Village Road', 'current_address' => 'Flat 2, City Road',
+            'bank_name' => 'State Bank of India', 'account_number' => '12345678901234567890', 'ifsc' => 'sbin0001234',
+            'branch_name' => 'Main Branch', 'uan_no' => '100200300400', 'pf_no' => 'DLCPM0012345', 'esic_no' => '3100123456',
         ]);
         $plain = ['Name', 'Email', 'Mobile No', 'Password'];
 
@@ -302,11 +308,16 @@ class EmployeeImportDetailsTest extends TestCase
         $this->assertSame([(int) $st->country_code, (int) $st->state_code, (int) $st->city_code, '110001', 'House 1, Village Road', 'Flat 2, City Road'],
             [(int) $loc->country, (int) $loc->state, (int) $loc->city, $loc->pincode, $loc->permanent_address, $loc->address]);
 
+        $bank = DB::table('user_bank_details')->where('user_id', $user->id)->first();
+        $this->assertSame(['State Bank of India', '12345678901234567890', 'SBIN0001234', 'Main Branch', '100200300400', 'DLCPM0012345', '3100123456'],
+            [$bank->bank_name, $bank->account_number, $bank->ifsc, $bank->branch_name, $bank->uan_no, $bank->pf_no, $bank->esi_no]);
+        $this->assertSame((int) $this->admin->tenant_id, (int) $bank->tenant_id);
+
         // the audit log tags every saved row as an import
         $sources = DB::table('audit_logs')->where('subject_user_id', $user->id)
-            ->whereIn('entity_type', ['users', 'user_basic_details', 'user_locations'])->where('action', 'like', '%.created')->pluck('source', 'entity_type');
+            ->whereIn('entity_type', ['users', 'user_basic_details', 'user_locations', 'user_bank_details'])->where('action', 'like', '%.created')->pluck('source', 'entity_type');
         $this->assertSame(['import'], array_values(array_unique($sources->all())));
-        $this->assertEqualsCanonicalizing(['users', 'user_basic_details', 'user_locations'], $sources->keys()->all());
+        $this->assertEqualsCanonicalizing(['users', 'user_basic_details', 'user_locations', 'user_bank_details'], $sources->keys()->all());
 
         // and a 4-column file still works: role employee, empty details like a wizard that skipped steps 2 and 4
         $this->actingAs($this->admin)->postJson(route('employee.import'), ['file' => $this->csv([$plain,
@@ -317,6 +328,7 @@ class EmployeeImportDetailsTest extends TestCase
         $this->assertSame(['Indian', '[]', null, null], [$b->nationality, $b->language, $b->gender, $b->aadhaar_no]);
         $l = DB::table('user_locations')->where('user_id', $plainUser->id)->first();
         $this->assertSame([null, null, null], [$l->country, $l->state, $l->city]);
+        $this->assertNull(DB::table('user_bank_details')->where('user_id', $plainUser->id)->value('account_number'));
     }
 
     public function test_a_failed_file_saves_no_details(): void
@@ -350,5 +362,81 @@ class EmployeeImportDetailsTest extends TestCase
         [$out, $problems] = $this->details->check($sample, (int) $this->admin->tenant_id);
         $this->assertSame([], array_values(array_filter($problems, fn ($p) => ! str_contains($p, "Personal Email"))));
         $this->assertNotNull($out["city"]);
+    }
+
+    public function test_bank_columns_are_checked(): void
+    {
+        [, $problems] = $this->check(['bank_name' => 'SB', 'ifsc' => 'SBI1', 'branch_name' => 'X', 'uan_no' => '12', 'esic_no' => '123',
+            'account_number' => str_repeat('1', 21), 'pf_no' => str_repeat('P', 21)]);
+        $text = implode(' | ', $problems);
+        foreach (['Bank Name', 'Account Number', 'IFSC', 'Branch Name', 'UAN No', 'PF No', 'ESIC No'] as $label) {
+            $this->assertStringContainsString($label, $text);
+        }
+        $this->assertCount(7, $problems);
+
+        // Excel number "<n>.0" → "<n>"; IFSC upper-cased (a number no employee has)
+        $n = (string) random_int(10000000000, 99999999999);
+        [$out, $problems] = $this->check(['account_number' => $n.'.0', 'ifsc' => 'hdfc0000123']);
+        $this->assertSame([], $problems);
+        $this->assertSame([$n, 'HDFC0000123'], [$out['account_number'], $out['ifsc']]);
+    }
+
+    public function test_account_number_of_another_employee_or_repeated_is_refused(): void
+    {
+        $holder = $this->employeeWithAadhaar((string) random_int(100000000000, 999999999999));
+        $account = (string) random_int(10000000000, 99999999999);
+        DB::table('user_bank_details')->insert(['user_id' => $holder->id, 'tenant_id' => $this->admin->tenant_id,
+            'account_number' => $account, 'created_at' => now(), 'updated_at' => now()]);
+
+        [, $problems] = $this->check(['account_number' => $account]);
+        $this->assertSame(["Account Number is already used by Aadhaar Holder ({$holder->employee_id})."], $problems);
+
+        $fresh = (string) random_int(10000000000, 99999999999);
+        $rows = [
+            ['Name', 'Email', 'Mobile No', 'Password', 'A/c No'],
+            ['Bank One', "b1.{$this->tag}@phpunit.test", $this->mobile(), 'secret1', $fresh],
+            ['Bank Two', "b2.{$this->tag}@phpunit.test", $this->mobile(), 'secret1', $fresh],
+        ];
+        $errors = $this->actingAs($this->admin)->postJson(route('employee.import'), ['file' => $this->csv($rows)])->assertStatus(422)->json('errors');
+        $this->assertSame([['row' => 3, 'messages' => ['Account Number is repeated in row 2.']]], $errors);
+    }
+
+    public function test_template_has_bank_columns_and_text_cells_for_numbers(): void
+    {
+        $path = app(\App\Services\User\EmployeeImportTemplate::class)->build((int) $this->admin->tenant_id);
+        try {
+            $zip = new \ZipArchive();
+            $zip->open($path);
+            $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+            $styles = (string) $zip->getFromName('xl/styles.xml');
+            $zip->close();
+            $header = (new \App\Support\Spreadsheet\SpreadsheetReader())->readXlsx($path)[0];
+        } finally {
+            @unlink($path);
+        }
+        $this->assertSame(['Bank Name', 'Account Number', 'IFSC', 'Branch Name', 'UAN No', 'PF No', 'ESIC No'], array_slice($header, -7));
+        $this->assertStringContainsString('<xf numFmtId="49"', $styles);
+        $col = fn (string $h) => array_search($h, $header, true) + 1; // <col min/max> are 1-based
+        foreach (['Mobile No', 'Aadhaar No', 'Account Number', 'Date of Birth', 'Pin Code'] as $h) {
+            $this->assertStringContainsString('<col min="'.$col($h).'" max="'.$col($h).'" width="24" style="2"', $sheet, $h);
+        }
+        $this->assertStringContainsString('<col min="'.$col('Name').'" max="'.$col('Name').'" width="24" customWidth', $sheet);
+    }
+
+    public function test_add_employee_wizard_now_saves_uan_and_pf(): void
+    {
+        $session = ['tenant_id' => $this->admin->tenant_id];
+        $step1 = $this->actingAs($this->admin)->withSession($session)->postJson(route('employee.save.step'), [
+            'step' => 1, 'name' => 'Wizard Bank', 'email' => "wizard.{$this->tag}@example.test", 'contact' => $this->mobile(),
+            'password' => 'secret12', 'password_confirmation' => 'secret12', 'role' => 'employee',
+        ])->assertOk()->json();
+
+        $this->actingAs($this->admin)->withSession($session + ['employee_id' => $step1['employee_id']])->postJson(route('employee.save.step'), [
+            'step' => 5, 'employee_id' => $step1['employee_id'], 'bank_name' => 'State Bank', 'account_number' => '1234567890',
+            'ifsc' => 'SBIN0001234', 'branch_name' => 'Main', 'uan_no' => '100200300400', 'pf_no' => 'DLCPM0012345', 'esic_no' => '3100123456',
+        ])->assertOk();
+
+        $bank = DB::table('user_bank_details')->where('user_id', $step1['user_id'])->first();
+        $this->assertSame(['100200300400', 'DLCPM0012345', '3100123456'], [$bank->uan_no, $bank->pf_no, $bank->esi_no]);
     }
 }

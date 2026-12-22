@@ -16,12 +16,14 @@ use ZipArchive;
  *  - dropdowns: sheet name => [['range' => 'C2:C1000', 'source' => ..., 'error' => ...]]
  *               source = array of values (short fixed list) or a formula / named range,
  *               e.g. 'Roles' or 'INDIRECT("City_"&B2)'. Only listed values are accepted.
+ *  - text:      sheet name => 0-based column indexes formatted as Text, so Excel keeps what is
+ *               typed (long numbers such as account numbers, leading zeros, dates as written).
  */
 class SpreadsheetWriter
 {
     /**
      * @param array<string,array<int,array<int,string|int|float|null>>> $sheets sheet name => rows (first row = header)
-     * @param array{hidden?:string[], names?:array<string,string>, dropdowns?:array<string,array<int,array{range:string, source:string|string[], error?:string}>>} $options
+     * @param array{hidden?:string[], names?:array<string,string>, dropdowns?:array<string,array<int,array{range:string, source:string|string[], error?:string}>>, text?:array<string,array<int,int>>} $options
      * @return string path of a temporary .xlsx file (caller deletes it)
      */
     public function write(array $sheets, array $options = []): string
@@ -30,7 +32,8 @@ class SpreadsheetWriter
         $hidden = $options['hidden'] ?? [];
         $definedNames = $options['names'] ?? [];
         $dropdowns = $options['dropdowns'] ?? [];
-        $this->checkOptions($names, $hidden, $definedNames, $dropdowns);
+        $text = $options['text'] ?? [];
+        $this->checkOptions($names, $hidden, $definedNames, $dropdowns + array_fill_keys(array_keys($text), []));
 
         $path = tempnam(sys_get_temp_dir(), 'xlsx');
         $zip = new ZipArchive();
@@ -51,12 +54,13 @@ class SpreadsheetWriter
             .'<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
             .'<borders count="1"><border/></borders>'
             .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            .'<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-            .'<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+            .'<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            .'<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+            .'<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' // 2 = Text
             .'</styleSheet>');
 
         foreach ($names as $i => $name) {
-            $zip->addFromString('xl/worksheets/sheet'.($i + 1).'.xml', $this->sheet($sheets[$name], $dropdowns[$name] ?? []));
+            $zip->addFromString('xl/worksheets/sheet'.($i + 1).'.xml', $this->sheet($sheets[$name], $dropdowns[$name] ?? [], $text[$name] ?? []));
         }
         $zip->close();
 
@@ -169,21 +173,31 @@ class SpreadsheetWriter
     /**
      * @param array<int,array<int,string|int|float|null>> $rows
      * @param array<int,array<string,mixed>> $dropdowns
+     * @param array<int,int> $text column indexes formatted as Text
      */
-    private function sheet(array $rows, array $dropdowns = []): string
+    private function sheet(array $rows, array $dropdowns = [], array $text = []): string
     {
         $width = max(1, ...array_map('count', $rows ?: [[]]));
+        $cols = '';
+        if ($text) {
+            for ($c = 1; $c <= $width; $c++) {
+                $style = in_array($c - 1, $text, true) ? ' style="2"' : '';
+                $cols .= '<col min="'.$c.'" max="'.$c.'" width="24"'.$style.' customWidth="1"/>';
+            }
+        } else {
+            $cols = '<col min="1" max="'.$width.'" width="24" customWidth="1"/>';
+        }
         $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            .'<cols><col min="1" max="'.$width.'" width="24" customWidth="1"/></cols><sheetData>';
+            .'<cols>'.$cols.'</cols><sheetData>';
 
         foreach (array_values($rows) as $r => $cells) {
             $rowNo = $r + 1;
             $xml .= '<row r="'.$rowNo.'">';
             foreach (array_values($cells) as $c => $value) {
-                $style = $r === 0 ? ' s="1"' : '';
-                $text = htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
-                $xml .= '<c r="'.self::column($c).$rowNo.'" t="inlineStr"'.$style.'><is><t xml:space="preserve">'.$text.'</t></is></c>';
+                $style = $r === 0 ? ' s="1"' : (in_array($c, $text, true) ? ' s="2"' : '');
+                $escaped = htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+                $xml .= '<c r="'.self::column($c).$rowNo.'" t="inlineStr"'.$style.'><is><t xml:space="preserve">'.$escaped.'</t></is></c>';
             }
             $xml .= '</row>';
         }

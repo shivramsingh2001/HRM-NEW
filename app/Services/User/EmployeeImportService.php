@@ -59,7 +59,7 @@ class EmployeeImportService
         }
 
         $errors = [];
-        $seen = ['email' => [], 'contact' => [], 'employee_id' => [], 'personal_email' => [], 'aadhaar_no' => [], 'pan_no' => []];
+        $seen = ['email' => [], 'contact' => [], 'employee_id' => [], 'personal_email' => [], 'aadhaar_no' => [], 'pan_no' => [], 'account_number' => []];
         $details = []; // row => role / personal / address values to store
         $manual = EmployeeIdService::isManual($tenantId);
 
@@ -79,7 +79,7 @@ class EmployeeImportService
             array_push($messages, ...$detailProblems);
 
             $repeats = ['email' => 'Email', 'contact' => 'Mobile no', 'employee_id' => 'Employee ID',
-                'personal_email' => 'Personal Email', 'aadhaar_no' => 'Aadhaar No', 'pan_no' => 'PAN No'];
+                'personal_email' => 'Personal Email', 'aadhaar_no' => 'Aadhaar No', 'pan_no' => 'PAN No', 'account_number' => 'Account Number'];
             foreach ($repeats as $field => $label) {
                 $key = strtolower((string) $row[$field]);
                 if ($key === '') {

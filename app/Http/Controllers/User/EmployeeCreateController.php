@@ -380,9 +380,10 @@ class EmployeeCreateController extends Controller
             'account_number' => 'nullable|max:20',
             'branch_name' => 'nullable|min:3|max:255',
             'salary' => 'nullable|numeric',
+            // same as the edit step: without these two rules UAN / PF were never saved
+            'uan_no' => 'nullable|min:3|max:20',
+            'pf_no' => 'nullable|max:20',
             'esic_no' => 'nullable|min:6|max:20',
-            'branch_name' => 'nullable|min:3|max:255',
-            'salary' => 'nullable|numeric',
         ];
 
         // IFSC validation (not unique, just format)
