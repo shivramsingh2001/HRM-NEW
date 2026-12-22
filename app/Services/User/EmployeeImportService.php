@@ -29,9 +29,14 @@ class EmployeeImportService
         'mobileno' => 'contact', 'mobile' => 'contact', 'mobilenumber' => 'contact',
         'contact' => 'contact', 'contactno' => 'contact', 'phone' => 'contact', 'phoneno' => 'contact',
         'password' => 'password',
+        // optional (manual employee ID plan, phase 4): blank = auto ID; required when the company types IDs
+        'employeeid' => 'employee_id', 'empid' => 'employee_id', 'employeecode' => 'employee_id', 'empcode' => 'employee_id',
     ];
 
-    private const FIELDS = ['name', 'email', 'contact', 'password'];
+    /** Columns every file must have. */
+    private const REQUIRED = ['name', 'email', 'contact', 'password'];
+
+    private const FIELDS = ['name', 'email', 'contact', 'password', 'employee_id'];
 
     public function __construct(private SpreadsheetReader $reader = new SpreadsheetReader())
     {
@@ -51,7 +56,8 @@ class EmployeeImportService
         }
 
         $errors = [];
-        $seen = ['email' => [], 'contact' => []];
+        $seen = ['email' => [], 'contact' => [], 'employee_id' => []];
+        $manual = EmployeeIdService::isManual($tenantId);
 
         foreach ($rows as $rowNo => $row) {
             $v = Validator::make($row, [
@@ -62,8 +68,11 @@ class EmployeeImportService
             ], [], ['contact' => 'mobile no']);
 
             $messages = $v->fails() ? $v->errors()->all() : [];
+            if ($problem = $this->employeeIdProblem($row['employee_id'], $tenantId, $manual)) {
+                $messages[] = $problem;
+            }
 
-            foreach (['email' => 'Email', 'contact' => 'Mobile no'] as $field => $label) {
+            foreach (['email' => 'Email', 'contact' => 'Mobile no', 'employee_id' => 'Employee ID'] as $field => $label) {
                 $key = strtolower((string) $row[$field]);
                 if ($key === '') {
                     continue;
@@ -86,10 +95,11 @@ class EmployeeImportService
 
         // Audit log: every row this import writes is tagged source = import.
         app(\App\Services\Audit\AuditContext::class)->usingSource('import', fn () => DB::transaction(function () use ($rows, $tenantId) {
+            $autoId = [];
             foreach ($rows as $row) {
                 $user = (new User())->forceFill([
                     'name' => $row['name'],
-                    'employee_id' => null,
+                    'employee_id' => $row['employee_id'] !== '' ? $row['employee_id'] : null, // typed ID kept as written
                     'email' => $row['email'],
                     'contact' => $row['contact'],
                     'password' => Hash::make($row['password']),
@@ -98,19 +108,35 @@ class EmployeeImportService
                     'tenant_id' => $tenantId,
                 ]);
                 $user->save();
+                if ($row['employee_id'] === '') {
+                    $autoId[] = $user;
+                }
+            }
 
-                // Same two-step as the Add Employee wizard: the id needs the new user id.
-                $user->employee_id = EmployeeIdService::generate($tenantId, $user->id);
-                $user->save();
+            // Auto IDs (they need the new user id) only after every typed ID is saved, so an
+            // auto ID never takes one typed further down the file (generate() skips taken IDs).
+            foreach ($autoId as $user) {
+                EmployeeIdService::assign($user, null);
             }
         }));
 
         return ['created' => count($rows), 'errors' => []];
     }
 
+    /** Null when the row's Employee ID is fine (blank allowed in auto mode), else the message. */
+    private function employeeIdProblem(string $id, int $tenantId, bool $manual): ?string
+    {
+        if ($id === '') {
+            return $manual ? 'Employee ID is required (your company enters employee IDs manually).' : null;
+        }
+
+        return EmployeeIdService::problem($tenantId, $id);
+    }
+
     /**
      * Data rows keyed by their sheet row number (header = row 1), each with
-     * name/email/contact/password strings. Blank rows are skipped.
+     * name/email/contact/password/employee_id strings (employee_id '' when the column is absent).
+     * Blank rows are skipped.
      *
      * @return array<int,array<string,string>>
      */
@@ -131,8 +157,8 @@ class EmployeeImportService
                 $map[$col] = self::HEADERS[$key];
             }
         }
-        if (count($map) < count(self::FIELDS)) {
-            throw new RuntimeException('Header row must have the columns: Name, Email, Mobile No, Password.');
+        if (array_diff(self::REQUIRED, $map)) {
+            throw new RuntimeException('Header row must have the columns: Name, Email, Mobile No, Password (Employee ID is optional).');
         }
 
         $rows = [];
@@ -147,6 +173,10 @@ class EmployeeImportService
             // Excel stores numbers like 9876543210 as "9876543210" or "9.87654321E9".
             if (is_numeric($row['contact'])) {
                 $row['contact'] = number_format((float) $row['contact'], 0, '', '');
+            }
+            // a numeric ID typed in Excel can arrive as "1045.0"
+            if (preg_match('/^\d+\.0+$/', $row['employee_id'])) {
+                $row['employee_id'] = strstr($row['employee_id'], '.', true);
             }
             $rows[$i + 2] = $row;
         }

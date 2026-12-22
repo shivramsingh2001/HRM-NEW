@@ -51,11 +51,14 @@ class EmployeeImportController extends Controller
      */
     public function importTemplate()
     {
-        return response()->streamDownload(function () {
+        // Employee ID column: sample filled in when the company types IDs, blank (= auto) otherwise
+        $sampleId = \App\Services\User\EmployeeIdService::isManual((int) auth()->user()->tenant_id) ? 'EMP-101' : '';
+
+        return response()->streamDownload(function () use ($sampleId) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Name', 'Email', 'Mobile No', 'Password']);
-            fputcsv($out, ['Rahul Sharma', 'rahul.sharma@example.com', '9876543210', 'Pass@123']);
+            fputcsv($out, ['Employee ID', 'Name', 'Email', 'Mobile No', 'Password']);
+            fputcsv($out, [$sampleId, 'Rahul Sharma', 'rahul.sharma@example.com', '9876543210', 'Pass@123']);
             fclose($out);
         }, 'employee_import_template.csv', ['Content-Type' => 'text/csv']);
     }

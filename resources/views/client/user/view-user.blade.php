@@ -1385,7 +1385,13 @@
             @csrf
             <p class="fs-12 text-muted mb-2">
                 Upload an Excel (.xlsx) or CSV file with the columns
-                <strong>Name, Email, Mobile No, Password</strong>. Employee IDs are generated automatically.
+                <strong>Name, Email, Mobile No, Password</strong>
+                @if (\App\Services\User\EmployeeIdService::isManual((int) auth()->user()->tenant_id))
+                    and <strong>Employee ID</strong> (required — your company enters employee IDs manually).
+                @else
+                    and an optional <strong>Employee ID</strong> column — leave it blank and an ID is created automatically.
+                @endif
+                Nothing is imported if any row has a problem.
             </p>
             <a href="{{ route('employee.import.template') }}" class="fs-12 d-inline-block mb-3">
                 <i class="feather-download me-1"></i>Download sample file
