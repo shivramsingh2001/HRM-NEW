@@ -4,7 +4,9 @@
 namespace App\Services;
 
 use App\Models\Expense;
+use App\Models\ExpenseGroup;
 use App\Models\User;
+use App\Notifications\ExpenseGroupNotification;
 use App\Notifications\ExpenseSubmittedNotification;
 use App\Notifications\ExpenseStatusChangedNotification;
 use Illuminate\Support\Facades\Log;
@@ -173,6 +175,94 @@ class ExpenseNotificationService
             ]);
             return false;
         }
+    }
+
+    /**
+     * A multi-line claim was submitted — ONE notification (push + in-app) to the same people a
+     * single expense notifies (reporting heads, HR, admin), instead of one per line.
+     */
+    public function notifyGroupSubmitted(ExpenseGroup $group): bool
+    {
+        try {
+            $employee = $group->user;
+            $recipients = $employee ? $this->getExpenseSubmittedRecipients($employee->id) : [];
+            if (empty($recipients)) {
+                return false;
+            }
+
+            $title = '💰 New Expense Claim Submitted';
+            $body = $employee->name . ' submitted claim ' . $group->group_number . ': ' . $this->groupSize($group)
+                . ', total ₹' . number_format((float) $group->total_amount, 2);
+            $data = $this->groupData($group, 'expense_submitted') + ['employee_id' => $employee->id, 'employee_name' => $employee->name];
+
+            foreach ($recipients as $recipient) {
+                $this->sendNotification($recipient, $title, $body, $data + ['recipient_role' => $recipient->role]);
+                $recipient->notify(new ExpenseGroupNotification($group, $title, $body, $data + ['recipient_role' => $recipient->role]));
+            }
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error('Failed to send expense claim notifications', ['error' => $e->getMessage(), 'group_id' => $group->id]);
+
+            return false;
+        }
+    }
+
+    /**
+     * Lines of a claim were approved or rejected together (or raised approved by Admin / HR) —
+     * ONE notification to the employee.
+     *
+     * @param  int  $count  how many lines this decision covered
+     */
+    public function notifyGroupDecided(ExpenseGroup $group, string $status, int $count, ?string $remarks = null): bool
+    {
+        try {
+            $employee = $group->user;
+            if (! $employee) {
+                return false;
+            }
+
+            $approved = $status === 'approved';
+            $title = $approved ? '✅ Expense Claim Approved' : '❌ Expense Claim Rejected';
+            $body = 'Your claim ' . $group->group_number . ': ' . $count . ' of ' . $this->groupSize($group)
+                . ' ' . ($approved ? 'approved' : 'rejected') . '.';
+            if ($remarks) {
+                $body .= ($approved ? ' Remarks: ' : ' Reason: ') . $remarks;
+            }
+            $data = $this->groupData($group, $approved ? 'expense_approved' : 'expense_rejected')
+                + ['status' => $approved ? 'approved' : 'rejected', 'remarks' => $remarks, 'decided_count' => $count];
+
+            $this->sendNotification($employee, $title, $body, $data);
+            $employee->notify(new ExpenseGroupNotification($group, $title, $body, $data));
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error('Failed to send expense claim decision notification', ['error' => $e->getMessage(), 'group_id' => $group->id]);
+
+            return false;
+        }
+    }
+
+    private function groupSize(ExpenseGroup $group): string
+    {
+        return $group->items_count . ' ' . ($group->items_count === 1 ? 'expense' : 'expenses');
+    }
+
+    /** @return array<string, mixed> */
+    private function groupData(ExpenseGroup $group, string $type): array
+    {
+        $first = Expense::where('expense_group_id', $group->id)->orderBy('id')->first();
+
+        return [
+            'type' => $type,
+            'group_id' => $group->id,
+            'group_number' => $group->group_number,
+            'items' => $group->items_count,
+            'amount' => (string) $group->total_amount,
+            // existing screens / the app open an expense: the claim's first line
+            'expense_id' => $first?->id,
+            'expense_number' => $first ? $first->expense_number : 'N/A',
+        ];
     }
 
     /**
