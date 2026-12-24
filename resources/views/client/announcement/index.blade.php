@@ -399,6 +399,7 @@ $role = $user->role;
                                         </div>
                                     </div>
 
+                                    {{-- "Require acknowledgment" hidden on request (2026-12-22): new announcements save acknowledge = 0.
                                     <div class="col-md-6 mb-3">
                                         <div class="form-check">
                                             <input class="form-check-input" type="checkbox" name="acknowledge"
@@ -409,6 +410,7 @@ $role = $user->role;
                                             <small class="text-danger error-text acknowledge_error"></small>
                                         </div>
                                     </div>
+                                    --}}
 
                                     <div class="col-md-6 mb-3">
                                         <div class="form-group">
@@ -502,6 +504,8 @@ $role = $user->role;
                                         </div>
                                     </div>
 
+                                    {{-- "Require acknowledgment" hidden on request (2026-12-22). The hidden checkbox below keeps an
+                                         existing announcement's value when it is edited (update() sets 0 when the field is missing).
                                     <div class="col-md-6 mb-3">
                                         <div class="form-check">
                                             <input class="form-check-input" type="checkbox" name="acknowledge"
@@ -512,6 +516,8 @@ $role = $user->role;
                                             <small class="text-danger error-text edit_acknowledge_error"></small>
                                         </div>
                                     </div>
+                                    --}}
+                                    <input type="checkbox" class="d-none" name="acknowledge" id="edit_acknowledge" value="1" tabindex="-1" aria-hidden="true">
 
                                     <div class="col-md-6 mb-3">
                                         <div class="form-group">
