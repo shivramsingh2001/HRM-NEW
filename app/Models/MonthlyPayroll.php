@@ -185,6 +185,14 @@ class MonthlyPayroll extends Model
         return $query->where('payment_status', 'paid');
     }
 
+    /** Paid without a bank reference: payslips paid before one became required (cash never has one). */
+    public function isPaidWithoutReference(): bool
+    {
+        return $this->payment_status === 'paid'
+            && blank($this->transaction_reference)
+            && ! in_array($this->payment_mode, \App\Services\Payroll\SalaryPaymentService::MODES_WITHOUT_REFERENCE, true);
+    }
+
     // Accessors
     public function getFormattedNetPayableAttribute()
     {

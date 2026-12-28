@@ -53,6 +53,7 @@ class ExpensePayrollRouteController extends Controller
             $query = Expense::with(['user:id,name,employee_id', 'expenseType:id,name,parent_id', 'expenseType.parent:id,name'])->payable()
                 ->where('requirement_type', Expense::TYPE_REIMBURSEMENT)->where('paid_amount', 0);
             $this->applyScope($query, 'user_id', $user, 'expenses', 'manage');
+            app(\App\Services\Finance\ExpenseFinanceGate::class)->limitForPayroll($query, (int) $user->tenant_id);
             $waiting = $query->orderBy('id')->limit(300)->get();
         }
 

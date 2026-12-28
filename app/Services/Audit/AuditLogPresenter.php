@@ -19,7 +19,7 @@ class AuditLogPresenter
 {
     public const MODULE_LABELS = [
         'employee' => 'Employee', 'employee_job' => 'Employee · Job', 'employee_personal' => 'Employee · Personal',
-        'employee_bank' => 'Employee · Bank', 'employee_address' => 'Employee · Address', 'company_settings' => 'Company Policies',
+        'employee_bank' => 'Employee · Bank', 'employee_address' => 'Employee · Address', 'company_settings' => 'Company Policies', 'finance_member' => 'Finance Team',
         'auth' => 'Login & security', 'attendance' => 'Attendance', 'shift' => 'Shift', 'payroll' => 'Payroll',
         'overtime_request' => 'Overtime', 'expenses' => 'Expenses', 'requests' => 'Requests (WFH / Travel)',
         'branch' => 'Branch', 'biometric_device' => 'Biometric Terminal', 'tenant' => 'Company (Super Admin)',

@@ -29,6 +29,7 @@ class AuditCoverageGuardTest extends TestCase
         'Task' => 'tasks', 'Project' => 'projects', 'Meeting' => 'meetings', 'JobOpening' => 'job_openings',
         'Candidate' => 'candidates', 'JobApplication' => 'job_applications', 'Interview' => 'interviews',
         'JobOffer' => 'job_offers', 'Announcement' => 'announcements', 'Loan' => 'loans', 'OvertimeRequest' => 'overtime_requests',
+        'FinanceMember' => 'finance_members',
     ];
 
     /**

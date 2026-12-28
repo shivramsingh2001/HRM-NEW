@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * route as the schedule owner — same controller, same filters, same file the
  * Export button downloads (technique shared with `reports:snapshot`).
  *
- * The route's `role:` / `feature:` / `permission:` middleware is run in front
+ * The route's `role:` / `feature:` / `permission:` / `finance:` middleware is run in front
  * of the controller, so the owner gets exactly the access they have on screen.
  * The session/CSRF/auth/tenant web middleware is replaced by setting the same
  * state by hand (logged-in user, `current_tenant`, `session('tenant_id')`).
@@ -35,7 +35,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ReportFileGenerator
 {
-    private const GATE_MIDDLEWARE = ['role', 'feature', 'permission'];
+    private const GATE_MIDDLEWARE = ['role', 'feature', 'permission', 'finance'];
 
     /**
      * @return array{content: string, filename: string, mime: string, period_label: string}

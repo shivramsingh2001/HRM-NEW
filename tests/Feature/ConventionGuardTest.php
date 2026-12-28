@@ -56,7 +56,6 @@ class ConventionGuardTest extends TestCase
         'app/Http/Controllers/Loan/LoanController.php' => 7,
         'app/Http/Controllers/Mom/MeetingMinuteController.php' => 1,
         'app/Http/Controllers/Payroll/MonthlyPayrollController.php' => 2,
-        'app/Http/Controllers/Payroll/MonthlyPayrollStatusController.php' => 1,
         'app/Http/Controllers/Payroll/PayrollBonusController.php' => 1,
         'app/Http/Controllers/Payroll/PayrollComponentController.php' => 1,
         'app/Http/Controllers/Payroll/PayrollEmployeeStructureController.php' => 1,

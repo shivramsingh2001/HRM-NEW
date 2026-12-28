@@ -466,6 +466,7 @@ class PaymentController extends Controller
             ->whereIn('requirement_type', $types);
 
         $this->applyScope($query, 'user_id', $authUser, 'expenses', 'manage');
+        app(\App\Services\Finance\ExpenseFinanceGate::class)->limitPayable($query, $authUser);
 
         if ($userId) {
             $query->where('user_id', $userId);

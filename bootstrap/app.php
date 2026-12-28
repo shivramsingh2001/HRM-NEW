@@ -53,6 +53,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'field.tracking' => \App\Http\Middleware\EnsureFieldTrackingEnabled::class,
             'feature' => \App\Http\Middleware\EnsureFeatureEnabled::class,
             'permission' => \App\Http\Middleware\EnsurePermission::class,
+            'finance' => \App\Http\Middleware\EnsureFinanceAccess::class,
             // Tier 2 / public API
             'apiv1' => \App\Http\Middleware\ApiV1::class,
             'apikey' => \App\Http\Middleware\ResolveApiClient::class,

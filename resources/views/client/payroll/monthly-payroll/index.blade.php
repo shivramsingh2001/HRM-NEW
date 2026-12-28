@@ -986,6 +986,12 @@
                                             class="feather-{{ $payroll->payment_status == 'paid' ? 'check' : ($payroll->payment_status == 'pending' ? 'clock' : 'circle') }}"></i>
                                         {{ ucfirst($payroll->payment_status) }}
                                     </span>
+                                    @if ($review = $financeReviews[$payroll->id] ?? null)
+                                        <div class="employee-id">Finance: {{ $review->statusText() }}</div>
+                                    @endif
+                                    @if ($payroll->isPaidWithoutReference())
+                                        <div class="employee-id">No reference</div>
+                                    @endif
                                 </td>
                                 <td>
                                     @if ($payroll->payment_date)
@@ -1015,7 +1021,7 @@
                                         @endif
                                         @if (in_array($payroll->payment_status, ['pending', 'processed']))
                                             <button type="button" class="btn-action"
-                                                onclick="showStatusModal({{ $payroll->id }}, '{{ $payroll->payment_status }}')"
+                                                onclick="showStatusModal({{ $payroll->id }}, '{{ $payroll->payment_status }}', {{ $financeStart && $payroll->payroll_month >= $financeStart ? 'true' : 'false' }})"
                                                 title="Update Status">
                                                 <i class="feather-toggle-right"></i>
                                             </button>
@@ -1080,25 +1086,40 @@
                                 <option value="cancelled">Cancelled</option>
                             </select>
                         </div>
-                        <div class="form-group mb-3" id="paymentDetails" style="display: none;">
-                            <label class="form-label">Payment Date</label>
-                            <input type="date" name="payment_date" class="form-control" value="{{ date('Y-m-d') }}">
-                            <label class="form-label mt-3">Payment Mode</label>
-                            <select name="payment_mode" class="form-select">
-                                <option value="">Select Mode</option>
-                                <option value="Bank Transfer">Bank Transfer</option>
-                                <option value="Cheque">Cheque</option>
-                                <option value="Cash">Cash</option>
-                                <option value="Online">Online</option>
-                            </select>
-                            <label class="form-label mt-3">Transaction Reference</label>
-                            <input type="text" name="transaction_reference" class="form-control"
-                                placeholder="Cheque/Transaction No.">
-                        </div>
+                        @include('client.payroll.monthly-payroll.partials._payment-fields')
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                         <button type="submit" class="btn btn-primary">Update Status</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bulk "Mark as Paid": one date / mode / reference for the whole payment -->
+    <div class="modal fade" id="bulkPaidModal" tabindex="-1" aria-labelledby="bulkPaidModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="bulkPaidModalLabel">
+                        <i class="feather-credit-card me-2"></i>
+                        Mark <span id="bulkPaidCount">0</span> payslip(s) as Paid
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="bulkPaidForm" method="POST" action="{{ route('monthly-payrolls.bulk-update') }}">
+                    @csrf
+                    <input type="hidden" name="payment_status" value="paid">
+                    <div class="js-bulk-ids"></div>
+                    <div class="modal-body">
+                        <p class="text-muted" style="font-size: 12px;">These details are saved on every selected payslip.
+                            Payslips that are already paid or cancelled are skipped.</p>
+                        @include('client.payroll.monthly-payroll.partials._payment-fields')
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Mark as Paid</button>
                     </div>
                 </form>
             </div>
@@ -1110,6 +1131,8 @@
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script src="{{ asset('assets/js/salary-payment-fields.js') }}?v={{ filemtime(public_path('assets/js/salary-payment-fields.js')) }}"></script>
 
     <script>
         toastr.options = {
@@ -1167,14 +1190,6 @@
 
             updateSelectedCount();
 
-            $('#payment_status').change(function() {
-                if ($(this).val() == 'paid') {
-                    $('#paymentDetails').slideDown(200);
-                } else {
-                    $('#paymentDetails').slideUp(200);
-                }
-            }).trigger('change');
-
             $(document).click(function(event) {
                 if (!$(event.target).closest('.bulk-actions-dropdown').length) {
                     $('#bulkMenu').removeClass('show');
@@ -1203,14 +1218,25 @@
             $('#bulkMenu').toggleClass('show');
         }
 
-        function showStatusModal(id, currentStatusValue) {
+        // byFinance: Finance pays this month's salaries, so HR can't choose "Paid".
+        function showStatusModal(id, currentStatusValue, byFinance) {
+            $('#payment_status option[value="paid"]').prop('hidden', byFinance).prop('disabled', byFinance);
             currentPayrollId = id;
             currentStatus = currentStatusValue;
             $('#payment_status').val(currentStatusValue);
-            $('#payment_status').trigger('change');
+            refreshSalaryPaymentFields(document.getElementById('statusForm'));
             let url = "{{ route('monthly-payrolls.status', ':id') }}".replace(':id', id);
             $('#statusForm').attr('action', url);
             $('#statusModal').modal('show');
+        }
+
+        // Real ids[] hidden inputs (not a JSON-encoded string) so Laravel
+        // parses `ids` as an actual array server-side.
+        function fillBulkIds(container, ids) {
+            container.empty();
+            ids.forEach(function(id) {
+                container.append($('<input>', {type: 'hidden', name: 'ids[]', value: id}));
+            });
         }
 
         function bulkUpdate(status, event) {
@@ -1223,15 +1249,15 @@
                 toastr.error('Please select at least one record to update');
                 return;
             }
+            if (status === 'paid') {
+                fillBulkIds($('#bulkPaidForm .js-bulk-ids'), selectedIds);
+                $('#bulkPaidCount').text(selectedIds.length);
+                $('#bulkPaidModal').modal('show');
+                return;
+            }
             let statusText = status.charAt(0).toUpperCase() + status.slice(1);
             if (confirm(`Are you sure you want to mark ${selectedIds.length} record(s) as ${statusText}?`)) {
-                // Real ids[] hidden inputs (not a JSON-encoded string) so
-                // Laravel parses `ids` as an actual array server-side,
-                // matching the controller's 'ids' => 'required|array' rule.
-                const container = $('#bulkIdsContainer').empty();
-                selectedIds.forEach(function(id) {
-                    container.append($('<input>', {type: 'hidden', name: 'ids[]', value: id}));
-                });
+                fillBulkIds($('#bulkIdsContainer'), selectedIds);
                 $('#bulkStatus').val(status);
                 $('#bulkForm').attr('action', '{{ route('monthly-payrolls.bulk-update') }}').submit();
             }
