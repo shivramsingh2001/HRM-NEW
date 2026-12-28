@@ -5,6 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\TenantTrait;
 
+/**
+ * @property int $user_id
+ * @property string|null $type office / field
+ * @property string|null $attendance_type
+ * @property string|null $employment_type
+ * @property string|null $joining_date
+ * @property string|null $leaving_date
+ */
 class UserJobDetail extends Model
 {
     use \App\Traits\Auditable; // audit log: field-level change history (docs/architecture.md)

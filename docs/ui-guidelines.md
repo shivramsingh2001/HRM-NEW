@@ -160,6 +160,10 @@ Actions there do not get a modal each. Any element with `data-p360-open="{form u
 
 Policy forms (Policies tab) reuse the same modal: `forms/policy.blade.php` renders any "one value per setting" section from `EmployeePolicyService::fields($section)` as rows of *custom checkbox · setting · company value · input* (the input is enabled only while its box is ticked — `forms/_policy-script.blade.php`); `forms/policy-leave.blade.php` does the same per leave type. To make a new company setting customisable per employee, add it to `EmployeePolicyService::FIELDS` / `LIMIT_FIELDS` and to `EmployeeProfileController::companyPolicy()` — the tab, form and validation follow automatically.
 
+## Selection bar with one button per action (2026-12-28)
+
+Employee list: ticking rows shows `#ltBulkBar` (light blue strip above the table): count, "Select all N matching" once the whole page is ticked, one small outline button per action, less used ones in a *More* dropdown, *Clear* on the right. Each button opens the same popup (`partials/bulk-edit.blade.php`) with only its own field, the current values of the chosen rows, and a save button that says how many ("Update 10 Employees"). The result replaces the form: counts plus the rows that failed, with the reason. Copy this for other lists that change several rows at once.
+
 ## Employee picker options (2026-10-06)
 
 Searchable employee selects in popups use select2 with `dropdownParent` set to the modal (without it the search box cannot be typed in) and a `templateResult` that renders each option as `.emp-opt`: round initials avatar, name (employee ID), email underneath. Used by `<x-on-behalf.modal>` (leave, expense, loan, regularization, overtime) and Leave Credit → Add Manual Credit (which adds a balance pill, `.emp-opt-balance`). Options carry `data-name`, `data-empid`, `data-email`. Hover is a light blue row (`#EFF6FF`); text colours do not change.

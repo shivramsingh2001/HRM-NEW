@@ -99,15 +99,7 @@ class EmployeeSettingsController extends Controller
 
             // Re-check server-side: the dropdown already hides a method the
             // plan doesn't include, but the endpoint must not trust the client.
-            // biometric_only = punches come only from the terminal; the mobile
-            // app's clock-in/out is blocked (Api\Attendance\AttendanceController).
-            $features = app(\App\Services\FeatureService::class);
-            $requiredFeature = match ($request->attendance_type) {
-                'face_verification' => 'attendance_face',
-                'biometric_only' => 'attendance_biometric',
-                default => 'attendance',
-            };
-            if (! $features->enabledForCurrentTenant($requiredFeature)) {
+            if (! app(\App\Services\Attendance\AttendanceMethods::class)->inPlan($request->attendance_type)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'That attendance method is not included in your current plan.',

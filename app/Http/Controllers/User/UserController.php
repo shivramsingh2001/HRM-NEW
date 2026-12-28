@@ -13,6 +13,7 @@ use App\Models\Country;
 use App\Models\Language;
 use App\Models\EmployementType;
 use App\Models\LeaveType;
+use App\Services\User\EmployeeListQuery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -26,19 +27,8 @@ class UserController extends Controller
     public function index(Request $request)
     {
         try {
-            // Get filter parameters
-            $search = $request->input('search');
-            $department = $request->input('department');
-            $designation = $request->input('designation');
-            $role = $request->input('role');
-            $status = $request->input('status');
-            $user_idnew = $request->input('user_id');
-
-            // Build the query
-            $query = User::leftJoin('user_basic_details', 'users.id', '=', 'user_basic_details.user_id')
-                ->leftJoin('user_job_details', 'users.id', '=', 'user_job_details.user_id')
-                ->leftJoin('departments', 'user_job_details.department', '=', 'departments.id')
-                ->leftJoin('designations', 'user_job_details.designation', '=', 'designations.id')
+            $query = app(EmployeeListQuery::class)->build($request->only(EmployeeListQuery::FILTERS))
+                ->leftJoin('user_basic_details', 'users.id', '=', 'user_basic_details.user_id')
                 ->leftJoin('user_bank_details', 'users.id', '=', 'user_bank_details.user_id')
                 ->leftJoin('user_locations', 'users.id', '=', 'user_locations.user_id')
                 ->select([
@@ -90,44 +80,7 @@ class UserController extends Controller
                     'user_locations.city',
                     'user_locations.pincode as pin_code',
                     'user_locations.permanent_address',
-                ])
-                ->where('users.role', '!=', 'admin');
-
-            // Apply search filter
-            if (!empty($search)) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('users.name', 'LIKE', "%{$search}%")
-                        ->orWhere('users.email', 'LIKE', "%{$search}%")
-                        ->orWhere('users.employee_id', 'LIKE', "%{$search}%")
-                        ->orWhere('users.contact', 'LIKE', "%{$search}%")
-                        ->orWhere('designations.name', 'LIKE', "%{$search}%")
-                        ->orWhere('departments.name', 'LIKE', "%{$search}%");
-                });
-            }
-
-            // Apply department filter
-            if (!empty($department)) {
-                $query->where('user_job_details.department', $department);
-            }
-            if (!empty($designation)) {
-                $query->where('user_job_details.designation', $designation);
-            }
-
-            // Apply role filter
-            if (!empty($role)) {
-                $query->where('users.role', $role);
-            }
-
-            // Apply status filter
-            if ($status !== null && $status !== '') {
-                $query->where('users.status', $status);
-            }
-            if ($user_idnew !== null && $user_idnew !== '') {
-                $query->where('users.id', $user_idnew);
-            }
-
-            // Order by name
-            $query->orderBy('users.name', 'ASC');
+                ]);
 
             // Get paginated results
             $users = $query->paginate(config('app.per_page'))->withQueryString();

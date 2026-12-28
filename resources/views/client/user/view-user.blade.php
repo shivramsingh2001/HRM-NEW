@@ -1172,31 +1172,57 @@
             <div class="col-lg-12">
                 <div class="card stretch stretch-full">
                     <div class="card-body p-0">
-                        @if (!empty($fieldTrackingEnabled) || $pushDevices->isNotEmpty())
-                            <div id="ltBulkBar" class="d-none align-items-center gap-2 px-3 py-2"
-                                 style="background:var(--primary-light);border-bottom:1px solid #c7d2fe;font-size:13px;">
+                        @php
+                            $canBulkEdit = in_array(auth()->user()->role, ['admin', 'hr'], true); // same rule as employee.bulk-update
+                            $canSelectRows = $canBulkEdit || !empty($fieldTrackingEnabled) || $pushDevices->isNotEmpty();
+                        @endphp
+                        @if ($canSelectRows)
+                            <div id="ltBulkBar" class="d-none flex-wrap align-items-center gap-2 px-3 py-2"
+                                 style="background:var(--primary-light);border-bottom:1px solid #dbeafe;font-size:13px;">
                                 <span id="ltBulkCount" class="fw-semibold">0 selected</span>
+                                @if ($canBulkEdit)
+                                    @if ($users->total() > $users->count())
+                                        <button type="button" class="btn btn-sm btn-link p-0 d-none" id="beSelectMatching" data-total="{{ $users->total() }}"
+                                            data-url="{{ route('employee.bulk-ids') }}">Select all {{ $users->total() }} matching</button>
+                                    @endif
+                                    @foreach (['reporting_head' => 'Reporting Head', 'department' => 'Department', 'designation' => 'Designation',
+                                        'work_location' => 'Work Type & Location', 'leave_types' => 'Leave Types', 'joining_date' => 'Joining Date'] as $action => $label)
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-bulk-edit="{{ $action }}">{{ $label }}</button>
+                                    @endforeach
+                                    <div class="dropdown">
+                                        <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">More</button>
+                                        <ul class="dropdown-menu">
+                                            @foreach (array_filter(['employment_type' => 'Employment Type',
+                                                'branch' => app(\App\Services\FeatureService::class)->enabledForCurrentTenant('branches') ? 'Branch' : null,
+                                                'attendance_type' => 'Attendance Type']) as $action => $label)
+                                                <li><button type="button" class="dropdown-item" data-bulk-edit="{{ $action }}">{{ $label }}</button></li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                @endif
                                 @if (!empty($fieldTrackingEnabled))
-                                    <button type="button" class="btn btn-sm btn-primary" onclick="bulkLocationTracking(1)">Enable tracking</button>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="bulkLocationTracking(0)">Disable tracking</button>
+                                    <span class="be-sep"></span>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary js-page-only" onclick="bulkLocationTracking(1)">Enable tracking</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary js-page-only" onclick="bulkLocationTracking(0)">Disable tracking</button>
                                 @endif
                                 @if ($pushDevices->isNotEmpty())
-                                    <select id="pushDeviceSelect" class="form-control form-control-sm" style="width:auto;display:inline-block;">
+                                    <span class="be-sep"></span>
+                                    <select id="pushDeviceSelect" class="form-control form-control-sm" style="width:auto;display:inline-block;" aria-label="Biometric device">
                                         @foreach ($pushDevices as $dev)
                                             <option value="{{ $dev->id }}">{{ $dev->name }}</option>
                                         @endforeach
                                     </select>
-                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="bulkPushToDevice()">Push to device</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary js-page-only" onclick="bulkPushToDevice()">Push to device</button>
                                 @endif
-                                <button type="button" class="btn btn-sm btn-link" onclick="ltClearSelection()">Clear</button>
+                                <button type="button" class="btn btn-sm btn-link p-0 ms-auto" onclick="ltClearSelection()">Clear</button>
                             </div>
                         @endif
                         <div class="table-responsive">
                             <table class="table" id="employeeList1">
                                 <thead>
                                     <tr>
-                                        @if (!empty($fieldTrackingEnabled) || $pushDevices->isNotEmpty())
-                                            <th style="width:28px"><input type="checkbox" id="ltSelectAll"></th>
+                                        @if ($canSelectRows)
+                                            <th style="width:28px"><input type="checkbox" id="ltSelectAll" aria-label="Select all on this page"></th>
                                         @endif
                                         <th width="50">#</th>
                                         <th>Employee</th>
@@ -1217,8 +1243,8 @@
                                 <tbody>
                                     @forelse($users as $user)
                                         <tr>
-                                            @if (!empty($fieldTrackingEnabled) || $pushDevices->isNotEmpty())
-                                                <td><input type="checkbox" class="lt-row-sel" value="{{ $user->id }}"></td>
+                                            @if ($canSelectRows)
+                                                <td><input type="checkbox" class="lt-row-sel" value="{{ $user->id }}" aria-label="Select {{ $user->name }}"></td>
                                             @endif
                                             <td>{{ $loop->iteration }}</td>
                                             <td>
@@ -1346,7 +1372,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="10" class="text-center py-5">
+                                            <td colspan="12" class="text-center py-5">
                                                 <div class="empty-state">
                                                     <i class="feather-users"></i>
                                                     <h4>No Employees Found</h4>
@@ -1412,9 +1438,14 @@
             </div>
         </form>
     </x-ui.modal>
+
+    @if (in_array(auth()->user()->role, ['admin', 'hr'], true))
+        @include('client.user.partials.bulk-edit')
+    @endif
 @endsection
 
 @section('script-area')
+    <script src="{{ asset('assets/js/employee-bulk-edit.js') }}?v={{ filemtime(public_path('assets/js/employee-bulk-edit.js')) }}"></script>
     <script>
         // Configure toastr
         toastr.options = {
@@ -1655,24 +1686,7 @@
             });
         }
 
-        function ltSelectedIds() {
-            return Array.from(document.querySelectorAll('.lt-row-sel:checked')).map(c => c.value);
-        }
-        function ltSyncBulkBar() {
-            const bar = document.getElementById('ltBulkBar');
-            if (!bar) return;
-            const n = ltSelectedIds().length;
-            bar.classList.toggle('d-none', n === 0);
-            bar.classList.toggle('d-flex', n > 0);
-            const c = document.getElementById('ltBulkCount');
-            if (c) c.textContent = `${n} selected`;
-        }
-        function ltClearSelection() {
-            document.querySelectorAll('.lt-row-sel:checked').forEach(c => (c.checked = false));
-            const all = document.getElementById('ltSelectAll');
-            if (all) all.checked = false;
-            ltSyncBulkBar();
-        }
+        // Row selection (ltSelectedIds, ltClearSelection) and bulk edit: public/assets/js/employee-bulk-edit.js
         function bulkLocationTracking(enabled) {
             const ids = ltSelectedIds();
             if (!ids.length) { toastr.info('Select employees first'); return; }
@@ -1716,17 +1730,6 @@
                 error: function () { toastr.error('Push failed. Please try again.'); }
             });
         }
-        document.addEventListener('DOMContentLoaded', function () {
-            const all = document.getElementById('ltSelectAll');
-            if (all) {
-                all.addEventListener('change', function () {
-                    document.querySelectorAll('.lt-row-sel').forEach(c => (c.checked = all.checked));
-                    ltSyncBulkBar();
-                });
-            }
-            document.querySelectorAll('.lt-row-sel').forEach(c => c.addEventListener('change', ltSyncBulkBar));
-        });
-
         // Update Attendance Type
         function updateAttendanceType(selectElement) {
             const userId = selectElement.getAttribute('data-user-id');

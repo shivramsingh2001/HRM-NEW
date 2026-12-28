@@ -291,6 +291,12 @@ Route::group(['middleware' => ['tenant']], function () {
             Route::post('/toggle-location-tracking', [\App\Http\Controllers\User\EmployeeSettingsController::class, 'toggleLocationTracking'])->name('toggle-location-tracking');
             Route::post('/bulk-location-tracking', [\App\Http\Controllers\User\EmployeeSettingsController::class, 'bulkLocationTracking'])->name('bulk-location-tracking');
             Route::post('/bulk-push-to-device', [\App\Http\Controllers\User\EmployeeSettingsController::class, 'bulkPushToDevice'])->name('bulk-push-to-device')->middleware('feature:attendance_biometric');
+            // Tick employees on the list → change one job field for all of them.
+            Route::middleware('role:admin,hr')->controller(\App\Http\Controllers\User\EmployeeBulkController::class)->group(function () {
+                Route::post('/bulk-update', 'update')->name('bulk-update');
+                Route::post('/bulk-values', 'values')->name('bulk-values');
+                Route::get('/bulk-ids', 'ids')->name('bulk-ids');
+            });
         });
 
         //Holiday Route

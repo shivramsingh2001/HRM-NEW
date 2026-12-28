@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\UserBasicDetail;
 use App\Services\Attendance\EmployeeAttendanceLocations;
 use App\Services\Payroll\PayrollStructureAssignmentService;
+use App\Services\User\EmployeeReportingHeads;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -61,38 +62,12 @@ trait EmployeeFormHelpers
     }
 
     /**
-     * Persist the full multiselect reporting-head set for an employee.
-     * The first id is treated as primary; returns the primary id (or null)
-     * so callers can keep user_job_details.reporting_head in sync for the
-     * ~100 existing single-head read call sites. Rejects self-reporting.
+     * Save the reporting heads (first = primary) and return the primary id for
+     * user_job_details.reporting_head.
      */
     private function syncReportingHeads(User $user, array $reportingHeadIds): ?int
     {
-        $reportingHeadIds = array_values(array_unique(array_filter(
-            $reportingHeadIds,
-            fn ($id) => (int) $id !== (int) $user->id
-        )));
-
-        // sync() writes pivot rows via a raw query, bypassing UserReportingHead's
-        // TenantTrait::creating() hook — tenant_id must be set explicitly here.
-        $syncData = [];
-        foreach ($reportingHeadIds as $index => $headId) {
-            $syncData[(int) $headId] = ['is_primary' => $index === 0, 'tenant_id' => $user->tenant_id];
-        }
-
-        // sync() writes the pivot without model events, so log the change here (audit log).
-        $before = $user->reportingHeads()->orderByDesc('user_reporting_heads.is_primary')->pluck('users.id')->map(fn ($id) => (int) $id)->all();
-        $user->reportingHeads()->sync($syncData);
-        $after = array_map('intval', $reportingHeadIds);
-        $sorted = fn (array $ids) => collect($ids)->sort()->values()->all();
-        if (($before[0] ?? null) !== ($after[0] ?? null) || $sorted($before) !== $sorted($after)) {
-            $actorId = \Illuminate\Support\Facades\Auth::id();
-            app(\App\Services\AuditLogger::class)->record($actorId ? 'tenant_user' : 'system', $actorId, (int) $user->tenant_id,
-                'employee.reporting_heads_changed', 'users', (int) $user->id,
-                ['reporting_heads' => $before], ['reporting_heads' => $after], ['subject_user_id' => (int) $user->id]);
-        }
-
-        return $reportingHeadIds[0] ?? null;
+        return app(EmployeeReportingHeads::class)->sync($user, $reportingHeadIds);
     }
 
     /**

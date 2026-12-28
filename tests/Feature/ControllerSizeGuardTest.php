@@ -98,7 +98,7 @@ class ControllerSizeGuardTest extends TestCase
         'app/Http/Controllers/Team/TeamMemberController.php' => [507, 151],
         'app/Http/Controllers/User/EmployeeEditController.php' => [616, 170],
         'app/Http/Controllers/User/EmployeeProfileActionController.php' => [587, 88],
-        'app/Http/Controllers/User/UserController.php' => [306, 196],
+        'app/Http/Controllers/User/UserController.php' => [261, 148],
     ];
 
     public function test_controllers_stay_within_their_size_budget(): void
