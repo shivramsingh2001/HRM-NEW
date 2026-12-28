@@ -141,6 +141,17 @@ class EmployeeAttendanceLocationsTest extends TestCase
         $this->assertSaved([]);
     }
 
+    public function test_all_locations_option_is_shown_and_clears_the_set(): void
+    {
+        $one = new AttendanceLocation(['name' => 'One', 'status' => 1, 'geofence_enabled' => 1]);
+        $one->id = 5;
+        $render = fn (array $selected) => view('client.user.partials.attendance-locations-select', ['locations' => collect([$one]), 'selected' => $selected])->render();
+
+        $this->assertMatchesRegularExpression('/<option value="0"\s+selected>All Locations/', $render([]));
+        $this->assertDoesNotMatchRegularExpression('/<option value="0"\s+selected/', $render([5]));
+        $this->assertSame([], EmployeeAttendanceLocations::fromInput(['0']));
+    }
+
     public function test_step_3_rejects_unknown_and_other_company_locations(): void
     {
         $this->actingAsAdmin();
