@@ -36,9 +36,24 @@ class HolidayController extends Controller
 
     public function index(Request $request)
     {
-        $data['holidays'] = Holiday::orderByDesc('start_date')->get();
+        // Opens on the current year, all months; anything invalid falls back to that.
+        $year = $request->integer('year');
+        $year = $year >= 2000 && $year <= 2100 ? $year : now()->year;
+        $month = $request->integer('month');
+        $month = $month >= 1 && $month <= 12 ? $month : null;
 
-        return view('client.holiday.holiday', $data);
+        $from = \Carbon\Carbon::create($year, $month ?? 1, 1);
+        $to = $month ? $from->copy()->endOfMonth() : $from->copy()->endOfYear();
+
+        $firstYear = Holiday::orderBy('start_date')->first()?->start_date->year ?? $year;
+        $lastYear = Holiday::orderByDesc('end_date')->first()?->end_date->year ?? $year;
+
+        return view('client.holiday.holiday', [
+            'holidays' => Holiday::betweenDates($from, $to)->orderBy('start_date')->orderBy('id')->get(),
+            'year' => $year,
+            'month' => $month,
+            'years' => range(max($lastYear, $year, now()->year + 1), min($firstYear, $year, now()->year)),
+        ]);
     }
 
     public function store(Request $request)

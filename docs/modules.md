@@ -427,6 +427,7 @@ Functional/business-logic reference for the Laravel HRMS app at `D:\HRMNEW\hrm (
 `App\Http\Controllers\Holiday\HolidayController` (web) / `Api\Holiday\HolidayController` (mobile, read-only list). Simple CRUD + a `PATCH .../status` toggle; no approval workflow.
 
 - **Subscription feature gating (added 2026-09-22)**: `holiday.*` routes and its sidebar entry require `feature:holiday`.
+- **Year / Month filter (2026-12-28)**: `/holidays?year=&month=` opens on the current year, all months, sorted by date (January first). Filtered by overlap (`Holiday::betweenDates()`), so 30 Dec – 2 Jan is listed in both years. The year list runs from the first saved holiday to next year; after adding a holiday the page opens that holiday's year. The mobile / AI APIs are unchanged. Test `HolidayListFilterTest`.
 - **Dates in JSON (fixed 2026-10-19)**: `Holiday::attributesToArray()` returns the stored `start_date`/`end_date` text ("2026-10-21") — `GET /api/holiday` and the AI holiday API had been sending the accessors' Carbon serialized in UTC ("2026-10-20T18:30:00.000000Z"), so the app showed every holiday a day early. Code still reads `->start_date` as Carbon. Test `HolidayApiDateTest`.
 
 ## Payroll

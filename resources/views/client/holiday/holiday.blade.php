@@ -47,6 +47,29 @@
         </x-slot:actions>
     </x-ui.page-header>
     <div class="content-area-body pb-0 h-100">
+        @php $periodLabel = $month ? \Carbon\Carbon::create($year, $month, 1)->format('F Y') : $year; @endphp
+        <x-ui.filter-card title="Filter Holidays">
+            <form action="{{ route('holiday.index') }}" method="GET" id="holidayFilterForm">
+                <div class="filter-row">
+                    <div class="filter-item">
+                        <select name="year" aria-label="Year" onchange="this.form.submit()">
+                            @foreach ($years as $y)
+                                <option value="{{ $y }}" @selected($y === $year)>{{ $y }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="filter-item">
+                        <select name="month" aria-label="Month" onchange="this.form.submit()">
+                            <option value="">All Months</option>
+                            @foreach (range(1, 12) as $m)
+                                <option value="{{ $m }}" @selected($m === $month)>{{ \Carbon\Carbon::create($year, $m, 1)->format('F') }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="filter-item"><a href="{{ route('holiday.index') }}" class="reset-btn filter-reset-icon" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></a></div>
+                </div>
+            </form>
+        </x-ui.filter-card>
         <div class="row note-has-grid" id="note-full-container">
             <div class="col-lg-12">
                 <div class="card stretch stretch-full">
@@ -108,7 +131,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="6" class="text-center text-muted py-4">No holidays configured yet.</td>
+                                            <td colspan="6" class="text-center text-muted py-4">No holidays in {{ $periodLabel }}.</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -287,9 +310,11 @@
                     },
                     success: function(response) {
                         if (response.success) {
+                            // Open the new holiday's year, so it is on the list whatever the filter was.
+                            const year = $('#start_date').val().slice(0, 4);
                             $('#addHolidayModal').modal('hide');
                             toastr.success(response.message);
-                            setTimeout(() => location.reload(), 1000);
+                            setTimeout(() => location.href = "{{ route('holiday.index') }}?year=" + year, 1000);
                         }
                     },
                     error: function(xhr) {

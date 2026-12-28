@@ -9,6 +9,7 @@ use Carbon\Carbon;
 
 /**
  * @property mixed $start_date VARCHAR column; Carbon or string depending on how it was loaded
+ * @property mixed $end_date same as start_date
  */
 class Holiday extends Model
 {
@@ -35,6 +36,12 @@ class Holiday extends Model
     public function scopeActive($query)
     {
         return $query->where('status', true);
+    }
+
+    /** Holidays with at least one day in the period, so 30 Dec – 2 Jan is in both years. */
+    public function scopeBetweenDates($query, Carbon $from, Carbon $to)
+    {
+        return $query->where('start_date', '<=', $to->toDateString())->where('end_date', '>=', $from->toDateString());
     }
 
     public function getIsMultiDayAttribute(): bool
