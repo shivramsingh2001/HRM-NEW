@@ -101,6 +101,14 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasOne(UserBasicDetail::class);
     }
 
+    /** Up to two initials for an avatar; extra spaces in the name are fine ("SUMIT " → S). */
+    public static function initials(?string $name): string
+    {
+        $words = preg_split('/\s+/u', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY) ?: ['?'];
+
+        return implode('', array_map(fn (string $word) => mb_strtoupper(mb_substr($word, 0, 1)), array_slice($words, 0, 2)));
+    }
+
     /**
      * Get the job details for the user.
      */

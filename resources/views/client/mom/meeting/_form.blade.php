@@ -183,7 +183,7 @@
                     <div class="mp-list" id="{{ $idPrefix }}allUsersList">
                         @foreach ($allUsers as $userItem)
                             @php
-                                $initials = collect(explode(' ', $userItem->name))->take(2)->map(fn($w) => strtoupper($w[0]))->join('');
+                                $initials = \App\Models\User::initials($userItem->name);
                                 $isSelected = in_array($userItem->id, $participantsArray);
                             @endphp
                             <div class="mp-item {{ $isSelected ? 'selected' : '' }}" data-user-id="{{ $userItem->id }}"

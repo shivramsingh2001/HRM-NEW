@@ -513,7 +513,7 @@
                                             @foreach ($meeting->participants->take(4) as $p)
                                                 @php
                                                     $name = $p->user->name ?? '?';
-                                                    $initials = collect(explode(' ', $name))->take(2)->map(fn($w) => strtoupper($w[0]))->join('');
+                                                    $initials = \App\Models\User::initials($name);
                                                 @endphp
                                                 <span class="m-av" title="{{ $name }}">{{ $initials }}</span>
                                             @endforeach
