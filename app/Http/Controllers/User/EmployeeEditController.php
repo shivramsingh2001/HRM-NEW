@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
-use App\Models\AttendanceLocation;
 use App\Models\CompanyBranch;
 use App\Models\Country;
 use App\Models\Department;
@@ -66,7 +65,8 @@ class EmployeeEditController extends Controller
                     ->get(),
                 'languages' => Language::where('status', 1)->get(),
                 'countries' => Country::where('status', 1)->get(),
-                'branches' => AttendanceLocation::where('status', 1)->get(),
+                'branches' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->options($user),
+                'selectedLocations' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->ids($user),
                 'companyBranches' => CompanyBranch::where('status', 1)->get(),
                 'salaryForm' => $this->salaryStepData(),
             ];
@@ -206,7 +206,7 @@ class EmployeeEditController extends Controller
                 'employment_type' => $validated['employment_type'] ?? null,
                 'salary' => $validated['salary'] ?? null,
                 'type' => $validated['type'] ?? 'office',
-                'office_branch' => $validated['branch'] ?? null,
+                'office_branch' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->sync($user, $validated['branch'] ?? []),
                 'branch_id' => $validated['company_branch'] ?? null,
             ];
 
@@ -462,7 +462,7 @@ class EmployeeEditController extends Controller
             'reporting_head' => $primaryReportingHeadId,
             'employment_type' => $validated['employment_type'] ?? 'full-time',
             'type' => $validated['type'] ?? 'office',
-            'office_branch' => $validated['branch'] ?? null,
+            'office_branch' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->sync($user, $validated['branch'] ?? []),
             'branch_id' => $validated['company_branch'] ?? null,
             'joining_date' => $validated['joining_date'] ?? null,
             'leave_assigned' => $leaveAssignedJson,

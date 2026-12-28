@@ -127,7 +127,7 @@ class ProfileController extends Controller
                     'employment_type' => $member->jobDetails?->employment_type,
                     'reporting_head' => $member->jobDetails?->reportingHead?->name,
                     'reporting_head_id' => $member->jobDetails?->reporting_head,
-                    'office_branch' => $member->jobDetails?->office_branch,
+                    'office_branch' => $member->jobDetails?->office_branch, 'attendance_locations' => $member->attendanceLocations->map->only(['id', 'name', 'radius', 'latitude', 'longitude', 'geofence_enabled'])->values(), // every assigned location, primary first; empty = any
                     'type' => $member->jobDetails?->type,
                 ],
 

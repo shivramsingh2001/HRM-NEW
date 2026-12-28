@@ -57,7 +57,7 @@ class OvertimeReportController extends Controller
                 ->leftJoin('designations as ds', 'uj.designation', '=', 'ds.id')
                 ->leftJoin('attendance_locations as al', 'uj.office_branch', '=', 'al.id')
                 ->leftJoin('company_branches as cb', 'uj.branch_id', '=', 'cb.id')
-                ->select('u.id', 'u.name', 'u.employee_id', 'd.name as department_name', 'ds.name as designation_name', 'cb.name as branch_name', 'uj.office_branch', 'al.name as location_name')
+                ->select('u.id', 'u.name', 'u.employee_id', 'd.name as department_name', 'ds.name as designation_name', 'cb.name as branch_name', 'uj.office_branch', \App\Models\AttendanceLocation::namesColumn('u.id', 'al.name', 'location_name'))
                 ->tap(fn ($q) => $this->applyReportEmployeeFilters($q, $request))
                 ->where('u.tenant_id', $tenantId)
                 ->where('u.status', 1)

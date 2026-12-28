@@ -4,11 +4,11 @@ namespace App\Http\Controllers\Api\Attendance;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
-use App\Models\AttendanceLocation;
 use App\Models\AttendanceLog;
 use App\Models\Request as RequestStore;
 use App\Models\Shift;
 use App\Models\User;
+use App\Services\Attendance\AttendanceLocationGuard;
 use App\Services\AttendanceNotificationService;
 use App\Services\FieldTracking\TrackingPointIngestService;
 use App\Services\FieldTracking\TrackingSessionService;
@@ -106,158 +106,21 @@ class ClockController extends Controller
             $checkInDistance = null;
             $branch = null;
 
-            // =============================================
-            // CHANGED: ENHANCED BRANCH HANDLING
-            // =============================================
             if (! $skipLocationCheck && $user->jobDetails && $user->jobDetails->type == 'office') {
-                $officeBranch = $user->jobDetails->office_branch;
+                $check = app(AttendanceLocationGuard::class)->check($user, (float) $request->lat, (float) $request->long, 'in');
+                if ($check->refused()) {
+                    $this->createFailureLog($userId, 'check_in', $check->reason, $check->details + [
+                        'user_lat' => $request->lat,
+                        'user_long' => $request->long,
+                        'user_address' => $request->address,
+                        'accuracy' => $request->accuracy,
+                    ], $request);
 
-                // CASE 0: no location assigned (NULL = any location) and the company has no
-                // geofenced location configured — nothing to check against, so allow
-                // (defaults above already mean "verified, no branch").
-                if (! $officeBranch && ! AttendanceLocation::where('status', 1)->where('geofence_enabled', true)->exists()) {
-                    // no location check
+                    return response()->json(['status' => false, 'message' => $check->message], 200);
                 }
-                // CASE 1: User can mark attendance from ANY branch (office_branch NULL/0)
-                elseif ($officeBranch == 0) {
-                    // Find the nearest branch to user's location
-                    // Disabled locations aren't valid candidates for "any branch".
-                    $allBranches = AttendanceLocation::where('status', 1)
-                        ->where('geofence_enabled', true)
-                        ->get();
-
-                    if ($allBranches->isEmpty()) {
-                        $this->createFailureLog($userId, 'check_in', 'no_branches_configured', [
-                            'user_id' => $userId,
-                        ], $request);
-
-                        return response()->json([
-                            'status' => false,
-                            'message' => 'No branches configured in the system. Please contact admin.',
-                        ], 200);
-                    }
-
-                    $nearestBranch = null;
-                    $minDistance = PHP_INT_MAX;
-
-                    foreach ($allBranches as $branchItem) {
-                        if (! $branchItem->latitude || ! $branchItem->longitude) {
-                            continue;
-                        }
-
-                        $distance = $this->calculateDistance(
-                            $branchItem->latitude,
-                            $branchItem->longitude,
-                            $request->lat,
-                            $request->long
-                        );
-
-                        $radius = $branchItem->radius ?? 50;
-
-                        if ($distance <= $radius && $distance < $minDistance) {
-                            $minDistance = $distance;
-                            $nearestBranch = $branchItem;
-                            $checkInDistance = $distance;
-                        }
-                    }
-
-                    if (! $nearestBranch) {
-                        $this->createFailureLog($userId, 'check_in', 'no_branch_in_range', [
-                            'user_lat' => $request->lat,
-                            'user_long' => $request->long,
-                            'user_address' => $request->address,
-                        ], $request);
-
-                        return response()->json([
-                            'status' => false,
-                            'message' => 'You are not within the allowed radius of any branch. Please move closer to your office location to clock in.',
-                        ], 200);
-                    }
-
-                    $branch = $nearestBranch;
-                    $locationVerification = 'verified';
-
-                }
-                // CASE 2: User has a specific branch assigned
-                else {
-                    $branch = AttendanceLocation::find($officeBranch);
-
-                    if (! $branch) {
-                        $this->createFailureLog($userId, 'check_in', 'branch_not_configured', [
-                            'user_id' => $userId,
-                            'office_branch' => $officeBranch,
-                        ], $request);
-
-                        return response()->json([
-                            'status' => false,
-                            'message' => 'Branch not configured. Please contact admin.',
-                        ], 200);
-                    }
-
-                    if (! $branch->geofence_enabled) {
-                        // Geofencing explicitly disabled for this location — treat as a pass.
-                        $checkInDistance = null;
-                        $locationVerification = 'verified';
-                        $skipGeofenceDistanceCheck = true;
-                    } else {
-                        $skipGeofenceDistanceCheck = false;
-                    }
-
-                    if (! $skipGeofenceDistanceCheck && (! $branch->latitude || ! $branch->longitude)) {
-                        $this->createFailureLog($userId, 'check_in', 'branch_coordinates_missing', [
-                            'branch_id' => $branch->id,
-                            'branch_name' => $branch->name,
-                        ], $request);
-
-                        return response()->json([
-                            'status' => false,
-                            'message' => 'Attendance location coordinates not configured. Please contact admin.',
-                        ], 200);
-                    }
-
-                    if (! $skipGeofenceDistanceCheck) {
-                        $distance = $this->calculateDistance(
-                            $branch->latitude,
-                            $branch->longitude,
-                            $request->lat,
-                            $request->long
-                        );
-
-                        $checkInDistance = $distance;
-                        $radius = $branch->radius ?? 50;
-
-                        if ($distance > $radius) {
-                            $this->createFailureLog($userId, 'check_in', 'location_out_of_bounds', [
-                                'distance' => round($distance, 2),
-                                'max_allowed' => $radius,
-                                'branch_lat' => $branch->latitude,
-                                'branch_long' => $branch->longitude,
-                                'branch_name' => $branch->name,
-                                'user_lat' => $request->lat,
-                                'user_long' => $request->long,
-                                'user_address' => $request->address,
-                                'accuracy' => $request->accuracy,
-                            ], $request);
-
-                            return response()->json([
-                                'status' => false,
-                                'message' => 'You are '.round($distance)." meters away from your assigned branch '{$branch->name}'. Maximum allowed distance for clock in is {$radius} meters. Please move closer to the office to clock in.",
-                            ], 200);
-                        }
-
-                        $locationVerification = 'verified';
-                    }
-                }
-            } else {
-                $checkInDistance = null;
-                $locationVerification = 'verified';
+                $branch = $check->location;
+                $checkInDistance = $check->distance;
             }
-
-            // Determine branch_id for attendance
-            $branchId = $branch ? $branch->id : null;
-            // =============================================
-            // END OF CHANGED: ENHANCED BRANCH HANDLING
-            // =============================================
 
             // user_shifts status ('ongoing') is set by AttendancePunchService on
             // the shift the punch was matched to (multi-shift aware).
@@ -273,7 +136,7 @@ class ClockController extends Controller
                     long: is_numeric($request->long) ? (float) $request->long : null,
                     address: $request->address,
                     locationVerification: $locationVerification,
-                    attendanceLocationId: $branchId,
+                    attendanceLocationId: $branch?->id,
                     distanceMeters: $checkInDistance,
                     deviceId: $request->device_id,
                     networkType: $request->network_type,
@@ -466,155 +329,21 @@ class ClockController extends Controller
             $checkOutDistance = null;
             $branch = null;
 
-            // =============================================
-            // CHANGED: ENHANCED BRANCH HANDLING
-            // =============================================
             if (! $skipLocationCheck && $user->jobDetails && $user->jobDetails->type == 'office') {
-                $officeBranch = $user->jobDetails->office_branch;
+                $check = app(AttendanceLocationGuard::class)->check($user, (float) $request->lat, (float) $request->long, 'out');
+                if ($check->refused()) {
+                    $this->createFailureLog($userId, 'check_out', $check->reason, $check->details + [
+                        'user_lat' => $request->lat,
+                        'user_long' => $request->long,
+                        'user_address' => $request->address,
+                        'accuracy' => $request->accuracy,
+                    ], $request);
 
-                // CASE 0: no location assigned (NULL = any location) and the company has no
-                // geofenced location configured — nothing to check against, so allow
-                // (defaults above already mean "verified, no branch").
-                if (! $officeBranch && ! AttendanceLocation::where('status', 1)->where('geofence_enabled', true)->exists()) {
-                    // no location check
+                    return response()->json(['status' => false, 'message' => $check->message], 200);
                 }
-                // CASE 1: User can mark attendance from ANY branch (office_branch NULL/0)
-                elseif ($officeBranch == 0) {
-                    // Find the nearest branch to user's location
-                    // Disabled locations aren't valid candidates for "any branch".
-                    $allBranches = AttendanceLocation::where('status', 1)
-                        ->where('geofence_enabled', true)
-                        ->get();
-
-                    if ($allBranches->isEmpty()) {
-                        $this->createFailureLog($userId, 'check_out', 'no_branches_configured', [
-                            'user_id' => $userId,
-                        ], $request);
-
-                        return response()->json([
-                            'status' => false,
-                            'message' => 'No branches configured in the system. Please contact admin.',
-                        ], 200);
-                    }
-
-                    $nearestBranch = null;
-                    $minDistance = PHP_INT_MAX;
-
-                    foreach ($allBranches as $branchItem) {
-                        if (! $branchItem->latitude || ! $branchItem->longitude) {
-                            continue;
-                        }
-
-                        $distance = $this->calculateDistance(
-                            $branchItem->latitude,
-                            $branchItem->longitude,
-                            $request->lat,
-                            $request->long
-                        );
-
-                        $radius = $branchItem->radius ?? 50;
-
-                        if ($distance <= $radius && $distance < $minDistance) {
-                            $minDistance = $distance;
-                            $nearestBranch = $branchItem;
-                            $checkOutDistance = $distance;
-                        }
-                    }
-
-                    if (! $nearestBranch) {
-                        $this->createFailureLog($userId, 'check_out', 'no_branch_in_range', [
-                            'user_lat' => $request->lat,
-                            'user_long' => $request->long,
-                            'user_address' => $request->address,
-                        ], $request);
-
-                        return response()->json([
-                            'status' => false,
-                            'message' => 'You are not within the allowed radius of any branch. Please move closer to your office location to clock out.',
-                        ], 200);
-                    }
-
-                    $branch = $nearestBranch;
-                    $locationVerification = 'verified';
-
-                }
-                // CASE 2: User has a specific branch assigned
-                else {
-                    $branch = AttendanceLocation::find($officeBranch);
-
-                    if (! $branch) {
-                        $this->createFailureLog($userId, 'check_out', 'branch_not_configured', [
-                            'user_id' => $userId,
-                            'office_branch' => $officeBranch,
-                        ], $request);
-
-                        return response()->json([
-                            'status' => false,
-                            'message' => 'Branch not configured. Please contact admin.',
-                        ], 200);
-                    }
-
-                    if (! $branch->geofence_enabled) {
-                        // Geofencing explicitly disabled for this location — treat as a pass.
-                        $checkOutDistance = null;
-                        $locationVerification = 'verified';
-                        $skipGeofenceDistanceCheck = true;
-                    } else {
-                        $skipGeofenceDistanceCheck = false;
-                    }
-
-                    if (! $skipGeofenceDistanceCheck && (! $branch->latitude || ! $branch->longitude)) {
-                        $this->createFailureLog($userId, 'check_out', 'branch_coordinates_missing', [
-                            'branch_id' => $branch->id,
-                            'branch_name' => $branch->name,
-                        ], $request);
-
-                        return response()->json([
-                            'status' => false,
-                            'message' => 'Attendance location coordinates not configured. Please contact admin.',
-                        ], 200);
-                    }
-
-                    if (! $skipGeofenceDistanceCheck) {
-                        $distance = $this->calculateDistance(
-                            $branch->latitude,
-                            $branch->longitude,
-                            $request->lat,
-                            $request->long
-                        );
-
-                        $checkOutDistance = $distance;
-                        $radius = $branch->radius ?? 50;
-
-                        if ($distance > $radius) {
-                            $this->createFailureLog($userId, 'check_out', 'location_out_of_bounds', [
-                                'distance' => round($distance, 2),
-                                'max_allowed' => $radius,
-                                'branch_lat' => $branch->latitude,
-                                'branch_long' => $branch->longitude,
-                                'branch_name' => $branch->name,
-                                'user_lat' => $request->lat,
-                                'user_long' => $request->long,
-                                'user_address' => $request->address,
-                                'accuracy' => $request->accuracy,
-                            ], $request);
-
-                            return response()->json([
-                                'status' => false,
-                                'message' => 'You are '.round($distance)." meters away from your assigned branch '{$branch->name}'. Maximum allowed distance for clock out is {$radius} meters. Please move closer to the office to clock out.",
-                            ], 200);
-                        }
-
-                        $locationVerification = 'verified';
-                    }
-                }
-            } else {
-                $checkOutDistance = null;
-                $locationVerification = 'verified';
+                $branch = $check->location;
+                $checkOutDistance = $check->distance;
             }
-            // =============================================
-            // END OF CHANGED: ENHANCED BRANCH HANDLING
-            // =============================================
 
             // user_shifts status ('complete') is set by AttendancePunchService on
             // the shift of the session being closed.
@@ -630,7 +359,7 @@ class ClockController extends Controller
                     long: is_numeric($request->long) ? (float) $request->long : null,
                     address: $request->address,
                     locationVerification: $locationVerification,
-                    attendanceLocationId: $branch->id ?? null,
+                    attendanceLocationId: $branch?->id,
                     distanceMeters: $checkOutDistance,
                     accuracyMeters: is_numeric($request->accuracy) ? (float) $request->accuracy : null,
                     deviceId: $request->device_id,
@@ -767,7 +496,7 @@ class ClockController extends Controller
         try {
             $distanceFromBranch = null;
             if (isset($details['branch_lat']) && isset($details['branch_long']) && $request) {
-                $distanceFromBranch = $this->calculateDistance(
+                $distanceFromBranch = AttendanceLocationGuard::metres(
                     $details['branch_lat'],
                     $details['branch_long'],
                     $request->lat,
@@ -817,23 +546,6 @@ class ClockController extends Controller
         } catch (Exception $e) {
             report($e);
         }
-    }
-
-    private function calculateDistance($lat1, $lon1, $lat2, $lon2)
-    {
-        $earthRadius = 6371000;
-        $lat1 = deg2rad($lat1);
-        $lon1 = deg2rad($lon1);
-        $lat2 = deg2rad($lat2);
-        $lon2 = deg2rad($lon2);
-        $latDelta = $lat2 - $lat1;
-        $lonDelta = $lon2 - $lon1;
-        $a = sin($latDelta / 2) * sin($latDelta / 2) +
-            cos($lat1) * cos($lat2) *
-            sin($lonDelta / 2) * sin($lonDelta / 2);
-        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
-
-        return $earthRadius * $c;
     }
 
     private function getUserShiftForDate($userId, $date)

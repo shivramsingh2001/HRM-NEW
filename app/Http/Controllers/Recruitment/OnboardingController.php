@@ -10,6 +10,7 @@ use App\Models\JobApplication;
 use App\Models\LeaveType;
 use App\Models\OnboardingAssignment;
 use App\Models\OnboardingTaskItem;
+use App\Services\Attendance\EmployeeAttendanceLocations;
 use App\Services\Recruitment\EmployeeProvisioningService;
 use App\Services\Recruitment\OnboardingService;
 use Illuminate\Http\Request;
@@ -155,19 +156,14 @@ class OnboardingController extends Controller
     {
         try {
             // Attendance location + work type are optional; empty/"0" = any location (NULL).
-            if (in_array($request->input('branch'), ['', '0'], true)) {
-                $request->merge(['branch' => null]);
-            }
+            $request->merge(['branch' => EmployeeAttendanceLocations::fromInput($request->input('branch'))]);
             if ($request->input('type') === '') {
                 $request->merge(['type' => null]);
             }
 
             $data = $request->validate([
                 'type' => 'nullable|in:office,field',
-                'branch' => [
-                    'nullable',
-                    \Illuminate\Validation\Rule::exists('attendance_locations', 'id')->where('tenant_id', auth()->user()->tenant_id),
-                ],
+                ...EmployeeAttendanceLocations::rules((int) auth()->user()->tenant_id),
                 'company_branch' => 'nullable|exists:company_branches,id',
                 'role' => 'nullable|in:employee,manager,admin,hr',
                 'leave_type_assigned' => 'nullable|array',

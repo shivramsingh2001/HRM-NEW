@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Concerns;
 use App\Models\EmployeeDocument;
 use App\Models\User;
 use App\Models\UserBasicDetail;
+use App\Services\Attendance\EmployeeAttendanceLocations;
 use App\Services\Payroll\PayrollStructureAssignmentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\Rule;
 
 /**
  * Shared by the Add / Edit Employee wizards: file uploads, job location input,
@@ -41,16 +41,12 @@ trait EmployeeFormHelpers
     }
 
     /**
-     * Attendance Location and Work Type are optional. "All Locations" (legacy
-     * value 0) and an empty choice are both stored as NULL — office_branch has
-     * a FK to attendance_locations, so 0 can't be saved. NULL = any location.
+     * Attendance Location (`branch`, one id or a list, first = primary) and
+     * Work Type are optional. Nothing chosen (or legacy "0") = any location.
      */
     private function normalizeJobLocationInput(Request $request): void
     {
-        $branch = $request->input('branch');
-        if ($branch === '' || $branch === '0' || $branch === 0) {
-            $request->merge(['branch' => null]);
-        }
+        $request->merge(['branch' => EmployeeAttendanceLocations::fromInput($request->input('branch'))]);
         if ($request->input('type') === '') {
             $request->merge(['type' => null]);
         }
@@ -60,10 +56,7 @@ trait EmployeeFormHelpers
     {
         return [
             'type' => 'nullable|in:office,field',
-            'branch' => [
-                'nullable',
-                Rule::exists('attendance_locations', 'id')->where('tenant_id', auth()->user()->tenant_id),
-            ],
+            ...EmployeeAttendanceLocations::rules((int) auth()->user()->tenant_id),
         ];
     }
 

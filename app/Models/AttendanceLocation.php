@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use App\Traits\TenantTrait;
 
 /**
@@ -12,6 +14,13 @@ use App\Traits\TenantTrait;
  *
  * Table renamed from `branches` (2026_09_20_000001) to stop conflating this
  * with organizational Branch membership.
+ *
+ * @property int $id
+ * @property string $name
+ * @property float|null $latitude
+ * @property float|null $longitude
+ * @property int|null $radius metres
+ * @property bool $geofence_enabled
  */
 class AttendanceLocation extends Model
 {
@@ -57,5 +66,40 @@ class AttendanceLocation extends Model
         }
 
         return $name ?: '—';
+    }
+
+    /** Same label with every assigned location, primary first. Eager-load jobDetails.attendanceLocation + attendanceLocations for lists. */
+    public static function labelForUser(User $user): string
+    {
+        $job = $user->getRelationValue('jobDetails');
+
+        return self::labelFor($job?->office_branch, $user->attendanceLocations->pluck('name')->implode(', ') ?: $job?->attendanceLocation?->name);
+    }
+
+    /**
+     * Select column for query-builder reports: every location assigned to the
+     * employee ("Noida, Delhi", primary first), or $fallback when there is no list.
+     */
+    public static function namesColumn(string $userColumn, string $fallback, string $as): Expression
+    {
+        return DB::raw("COALESCE((SELECT GROUP_CONCAT(xl.name ORDER BY xu.is_primary DESC, xu.id SEPARATOR ', ')
+            FROM user_attendance_locations xu JOIN attendance_locations xl ON xl.id = xu.attendance_location_id
+            WHERE xu.user_id = {$userColumn}), {$fallback}) as {$as}");
+    }
+
+    /**
+     * Limit a query on user_job_details (joined as $jobAlias) to employees who
+     * have this location assigned, as primary or additional.
+     *
+     * @template T of \Illuminate\Contracts\Database\Query\Builder
+     *
+     * @param  T  $query
+     * @return T
+     */
+    public static function whereAssigned($query, int $locationId, string $jobAlias = 'user_job_details')
+    {
+        return $query->where(fn ($q) => $q->where("{$jobAlias}.office_branch", $locationId)
+            ->orWhereIn("{$jobAlias}.user_id", fn ($s) => $s->select('user_id')->from('user_attendance_locations')
+                ->where('attendance_location_id', $locationId)));
     }
 }

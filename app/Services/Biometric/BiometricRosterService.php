@@ -2,6 +2,7 @@
 
 namespace App\Services\Biometric;
 
+use App\Models\AttendanceLocation;
 use App\Models\BiometricDevice;
 use App\Models\BiometricEnrollment;
 use App\Models\User;
@@ -230,8 +231,7 @@ class BiometricRosterService
             ->where('status', 1);
 
         if ($device->provision_scope === 'branch' && $device->branch_id) {
-            $branchUserIds = UserJobDetail::where('tenant_id', $device->tenant_id)
-                ->where('office_branch', $device->branch_id)
+            $branchUserIds = AttendanceLocation::whereAssigned(UserJobDetail::where('tenant_id', $device->tenant_id), (int) $device->branch_id)
                 ->pluck('user_id');
             $q->whereIn('id', $branchUserIds);
         }
@@ -246,8 +246,7 @@ class BiometricRosterService
         }
 
         if ($device->provision_scope === 'branch' && $device->branch_id) {
-            return UserJobDetail::where('user_id', $user->id)
-                ->where('office_branch', $device->branch_id)
+            return AttendanceLocation::whereAssigned(UserJobDetail::where('user_id', $user->id), (int) $device->branch_id)
                 ->exists();
         }
 

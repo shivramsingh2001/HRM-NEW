@@ -149,7 +149,7 @@ class PunchReportController extends Controller
             'user_id' => $int('user_id'),
             'department_id' => $int('department_id'),
             'designation_id' => $int('designation_id'),
-            'location_id' => $int('location_id'), // assigned attendance location (user_job_details.office_branch)
+            'location_id' => $int('location_id'), // any assigned attendance location
             'direction' => in_array($request->query('direction'), ['in', 'out', 'extra'], true) ? $request->query('direction') : null,
             'source' => in_array($request->query('source'), ['mobile_app', 'biometric', 'web', 'manual', 'kiosk', 'api', 'backfill'], true)
                 ? $request->query('source') : null,
@@ -218,7 +218,7 @@ class PunchReportController extends Controller
             ->select([
                 'r.*', 'u.name as employee_name', 'u.employee_id as employee_code', 'u.email as employee_email',
                 'dp.name as department_name', 'dg.name as designation_name', 'cb.name as branch_name',
-                'j.office_branch', 'ual.name as assigned_location_name',
+                'j.office_branch', \App\Models\AttendanceLocation::namesColumn('r.user_id', 'ual.name', 'assigned_location_name'),
                 'al.name as location_name', 'al.radius', 'bd.name as terminal_name', 'act.name as actor_name',
             ]);
 
@@ -231,13 +231,13 @@ class PunchReportController extends Controller
             $q->where(fn ($w) => $w->where('u.name', 'LIKE', $s)->orWhere('u.employee_id', 'LIKE', $s));
         }
         foreach (['user_id' => 'r.user_id', 'department_id' => 'j.department', 'designation_id' => 'j.designation',
-            'branch_id' => 'j.branch_id', 'location_id' => 'j.office_branch', 'direction' => 'r.direction', 'source' => 'r.source'] as $key => $col) {
+            'branch_id' => 'j.branch_id', 'direction' => 'r.direction', 'source' => 'r.source'] as $key => $col) {
             if ($f[$key] !== null) {
                 $q->where($col, $f[$key]);
             }
         }
 
-        return $q;
+        return $q->when($f['location_id'] !== null, fn ($w) => \App\Models\AttendanceLocation::whereAssigned($w, $f['location_id'], 'j'));
     }
 
     private function options(int $tenantId): array

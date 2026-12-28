@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Attendance\EmployeeAttendanceLocations;
 use Illuminate\Database\Eloquent\Model;
 
 class ApprovalWorkflow extends Model
@@ -34,12 +35,8 @@ class ApprovalWorkflow extends Model
         $checks = [
             'departments' => $jd->department ?? null,
             'designations' => $jd->designation ?? null,
-            // Renamed from 'branches' (2026_09_20) — this checks
-            // office_branch, the attendance-geofencing location, not the
-            // organizational Branch below.
-            'attendance_locations' => $jd->office_branch ?? null,
             // Organizational Branch (company_branches.id) — separate from
-            // attendance_locations above.
+            // attendance_locations below.
             'branches' => $jd->branch_id ?? null,
         ];
 
@@ -50,6 +47,10 @@ class ApprovalWorkflow extends Model
             }
         }
 
-        return true;
+        // Attendance (geofence) locations: any one the employee has is enough.
+        $locations = $scope['attendance_locations'] ?? [];
+
+        return empty($locations)
+            || array_intersect(app(EmployeeAttendanceLocations::class)->allowedIds($user), $locations) !== [];
     }
 }

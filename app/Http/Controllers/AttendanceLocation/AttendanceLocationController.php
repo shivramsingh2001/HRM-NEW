@@ -104,7 +104,7 @@ class AttendanceLocationController extends Controller
         try {
             $location = AttendanceLocation::findOrFail($id);
 
-            $assignedCount = UserJobDetail::where('office_branch', $id)->count();
+            $assignedCount = AttendanceLocation::whereAssigned(UserJobDetail::query(), (int) $id)->count();
             if ($assignedCount > 0) {
                 return response()->json([
                     'success' => false,

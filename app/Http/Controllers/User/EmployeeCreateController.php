@@ -319,7 +319,7 @@ class EmployeeCreateController extends Controller
             'reporting_head' => $primaryReportingHeadId,
             'employment_type' => $validated['employment_type'] ?? 'full-time',
             'type' => $validated['type'] ?? 'office',
-            'office_branch' => $validated['branch'] ?? null,
+            'office_branch' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->sync($user, $validated['branch'] ?? []),
             'branch_id' => $validated['company_branch'] ?? null,
             'joining_date' => $validated['joining_date'] ?? null,
             'leave_assigned' => $leaveAssignedJson,
@@ -531,6 +531,7 @@ class EmployeeCreateController extends Controller
             $jobData = $user->jobDetails;
             if ($jobData) {
                 $jobData->reporting_head_ids = $reportingHeads->pluck('id')->all();
+                $jobData->attendance_locations = $user->attendanceLocations()->get(['attendance_locations.id', 'name', 'status', 'geofence_enabled']);
                 $jobData->reporting_head_primary_id = optional($reportingHeads->first())->id;
             }
 

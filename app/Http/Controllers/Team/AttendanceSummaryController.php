@@ -63,7 +63,7 @@ class AttendanceSummaryController extends Controller
                 $users->forPage($page, 50)->values(), $users->count(), 50, $page,
                 ['path' => $request->url(), 'query' => $request->query()]
             );
-            $users = $summaryPage->getCollection();
+            $users = $users->forPage($page, 50)->values();
             $travelKm = $this->travelKmByUser($authUser, $users, $monthStartDate, $attendanceEndDate); // null = no field tracking
 
             $summaryData = [];
@@ -88,7 +88,7 @@ class AttendanceSummaryController extends Controller
 
                 if ($userSummary) {
                     $userSummary['branch'] = $branches->firstWhere('id', $user->jobDetails?->branch_id)?->name;
-                    $userSummary['attendance_location'] = \App\Models\AttendanceLocation::labelFor($user->jobDetails?->office_branch, $user->jobDetails?->attendanceLocation?->name);
+                    $userSummary['attendance_location'] = \App\Models\AttendanceLocation::labelForUser($user);
                     $userSummary['distance_km'] = $travelKm[$user->id] ?? 0.0;
                     $summaryData[] = $userSummary;
 
@@ -156,7 +156,7 @@ class AttendanceSummaryController extends Controller
                 );
                 if ($userSummary) {
                     $userSummary['branch'] = $branches->firstWhere('id', $user->jobDetails?->branch_id)?->name;
-                    $userSummary['attendance_location'] = \App\Models\AttendanceLocation::labelFor($user->jobDetails?->office_branch, $user->jobDetails?->attendanceLocation?->name);
+                    $userSummary['attendance_location'] = \App\Models\AttendanceLocation::labelForUser($user);
                     $userSummary['distance_km'] = $travelKm[$user->id] ?? 0.0;
                     $summaryData[] = $userSummary;
                 }
@@ -351,7 +351,7 @@ class AttendanceSummaryController extends Controller
     {
         $search = trim((string) $search);
 
-        $query = User::with(['jobDetails.Department', 'jobDetails.Designation', 'jobDetails.attendanceLocation'])
+        $query = User::with(['jobDetails.Department', 'jobDetails.Designation', 'jobDetails.attendanceLocation', 'attendanceLocations'])
             ->where('status', 1)
             ->where('role', '!=', 'admin')
             ->when($branchId, fn ($q) => $q->whereHas('jobDetails', fn ($j) => $j->where('branch_id', $branchId)))

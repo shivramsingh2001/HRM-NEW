@@ -185,6 +185,10 @@
         <div class="alert alert-info py-2" style="font-size:10.5px;border-radius:10px;"><i class="feather-info me-1"></i>{{ $rangeNote }}</div>
     @endif
 
+    @if ($alsoAssigned->isNotEmpty())
+        <div class="alert alert-info py-2" style="font-size:10.5px;border-radius:10px;"><i class="feather-info me-1"></i>{{ $alsoAssigned->count() }} more employee(s) can also use this location and are counted under their primary location: {{ $alsoAssigned->take(20)->implode(', ') }}{{ $alsoAssigned->count() > 20 ? ' …' : '' }}</div>
+    @endif
+
     <!-- Employee Table -->
     <div class="row">
         <div class="col-lg-12">

@@ -52,7 +52,7 @@ class EmployeeProvisioningService
 
     /**
      * @param  OnboardingAssignment  $assignment
-     * @param  array{type:string, branch:string, company_branch?:int|null, role?:string, leave_type_assigned?:array}  $extra
+     * @param  array{type?:string|null, branch?:int[]|null, company_branch?:int|null, role?:string, leave_type_assigned?:array}  $extra
      *         The handful of fields with no ATS-side source at all.
      */
     public function hire(OnboardingAssignment $assignment, array $extra): User
@@ -113,7 +113,7 @@ class EmployeeProvisioningService
                 'reporting_head' => $primaryReportingHeadId,
                 'employment_type' => self::EMPLOYMENT_TYPE_MAP[$offer->employment_type] ?? null,
                 'type' => $extra['type'] ?? 'office',
-                'office_branch' => $extra['branch'] ?? null,
+                'office_branch' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->sync($user, $extra['branch'] ?? []),
                 'branch_id' => $extra['company_branch'] ?? null,
                 'joining_date' => $offer->joining_date,
                 'leave_assigned' => !empty($extra['leave_type_assigned']) ? json_encode(array_values(array_map('intval', $extra['leave_type_assigned']))) : null,

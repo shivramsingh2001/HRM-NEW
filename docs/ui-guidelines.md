@@ -105,7 +105,7 @@ Pages extend the master and fill `@section('content')`; module views live under 
   headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') }
   ```
   (repeated inline per AJAX call across views, e.g. `client/announcement/all.blade.php`, `client/attendance/manage.blade.php` — no global `ajaxSetup` currently centralizes this)
-- Select dropdowns: Select2 (`.select2` class), auto-initialized globally in `foot.blade.php`.
+- Select dropdowns: Select2 (`.select2` class), auto-initialized globally in `foot.blade.php`. A multiple select posts in list order, not click order; when the first pick matters use the approach in `public/assets/js/attendance-locations.js` (`AttendanceLocationsField`), which moves picked options to the top.
 - Date ranges: `daterangepicker` vendor plugin.
 
 ## 7. Alerts / notifications

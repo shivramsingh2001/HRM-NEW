@@ -906,17 +906,11 @@
 
                                 <div class="form-group">
                                     <label class="form-label">Attendance Location</label>
-                                    <select name="branch" class="form-control">
-                                        <option value="">{{ $branches->count() > 1 ? 'All Locations' : '-- None --' }}</option>
-                                        @foreach ($branches as $branch)
-                                            <option value="{{ $branch->id }}"
-                                                {{ old('branch', $user->jobDetails->office_branch ?? '') == $branch->id ? 'selected' : '' }}>
-                                                {{ $branch->name }}
-                                            </option>
-                                        @endforeach
-
-                                    </select>
-                                    @error('branch')
+                                    @include('client.user.partials.attendance-locations-select', [
+                                        'locations' => $branches,
+                                        'selected' => session()->hasOldInput() ? (array) old('branch', []) : $selectedLocations,
+                                    ])
+                                    @error('branch.*')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
                                 </div>

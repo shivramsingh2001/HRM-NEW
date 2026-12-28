@@ -53,7 +53,7 @@ class MyProfileController extends Controller
             'bank' => $user->bankDetails,
             'job' => $job,
             'reportingHeads' => $reportingHeads,
-            'attendanceLocation' => $job ? AttendanceLocation::labelFor($job->office_branch, $job->attendanceLocation?->name) : '—',
+            'attendanceLocation' => AttendanceLocation::labelForUser($user),
         ]);
     }
 

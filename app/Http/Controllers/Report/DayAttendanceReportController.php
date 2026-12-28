@@ -65,7 +65,7 @@ class DayAttendanceReportController extends Controller
                     'd.name as department_name',
                     'ds.name as designation_name',
                     'uj.office_branch',
-                    'al.name as location_name',
+                    \App\Models\AttendanceLocation::namesColumn('u.id', 'al.name', 'location_name'),
                     'uj.reporting_head',
                     'uj.branch_id',
                     'cb.name as branch_name',
@@ -404,7 +404,7 @@ class DayAttendanceReportController extends Controller
                     'd.name as department_name',
                     'ds.name as designation_name',
                     'uj.office_branch',
-                    'al.name as location_name',
+                    \App\Models\AttendanceLocation::namesColumn('u.id', 'al.name', 'location_name'),
                     'uj.branch_id',
                     'cb.name as branch_name'
                 )

@@ -36,7 +36,7 @@ class TeamController extends Controller
                     'jobDetails.designationRel',
                     'jobDetails.departmentRel',
                     'jobDetails.reportingHead',
-                    'jobDetails.attendanceLocation',
+                    'jobDetails.attendanceLocation', 'attendanceLocations',
                     'location.countryRel',
                     'location.stateRel',
                     'location.cityRel'
@@ -172,7 +172,7 @@ class TeamController extends Controller
                         'office_radius' => $member->jobDetails?->attendanceLocation?->radius ?? null,
                         'office_description' => $member->jobDetails?->attendanceLocation?->description ?? null,
                         'office_latitude' => $member->jobDetails?->attendanceLocation?->latitude ?? null,
-                        'office_longitude' => $member->jobDetails?->attendanceLocation?->longitude ?? null,
+                        'office_longitude' => $member->jobDetails?->attendanceLocation?->longitude ?? null, 'attendance_locations' => $member->attendanceLocations->map->only(['id', 'name', 'radius', 'latitude', 'longitude', 'geofence_enabled'])->values(), // every assigned location, primary first; empty = any
                         'type' => $member->jobDetails?->type,
                     ],
 

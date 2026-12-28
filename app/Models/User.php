@@ -174,6 +174,19 @@ class User extends Authenticatable implements JWTSubject
             ->withTimestamps();
     }
 
+    /**
+     * Locations the employee may clock in / out at, primary first; none = any
+     * location. Save only through EmployeeAttendanceLocations::sync().
+     */
+    public function attendanceLocations(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(AttendanceLocation::class, 'user_attendance_locations', 'user_id', 'attendance_location_id')
+            ->withPivot('is_primary')
+            ->withTimestamps()
+            ->orderByDesc('user_attendance_locations.is_primary')
+            ->orderBy('user_attendance_locations.id');
+    }
+
     public function directReports()
     {
         return $this->belongsToMany(User::class, 'user_reporting_heads', 'reporting_head_id', 'user_id')

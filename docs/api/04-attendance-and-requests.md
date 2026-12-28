@@ -64,17 +64,17 @@ curl -X POST https://hrms.shurttech.com/api/user/attendance/clock-in \
 | 200 | Employee's attendance type is **Biometric** (`biometric_only`) and the tenant has `attendance_biometric` — checked before validation | `{"status": false, "message": "Your attendance is recorded by the biometric machine. Punch in/out from the app is disabled."}` |
 | 200 | Validation failure | `{"success": false, "message": "<first validator error>"}` |
 | 200 | User record not found | `{"status": false, "message": "User not found."}` |
-| 200 | No configured/geofenced branch for "any branch" employees | `{"status": false, "message": "No branches configured in the system. Please contact admin."}` |
 | 200 | Not within radius of any branch | `{"status": false, "message": "You are not within the allowed radius of any branch. Please move closer to your office location to clock in."}` |
 | 200 | Assigned branch missing/unconfigured | `{"status": false, "message": "Branch not configured. Please contact admin."}` or `"Attendance location coordinates not configured. Please contact admin."` |
 | 200 | Outside assigned-branch radius | `{"status": false, "message": "You are {distance} meters away from your assigned branch '{name}'. Maximum allowed distance for clock in is {radius} meters. Please move closer to the office to clock in."}` |
+| 200 | Outside all of several assigned locations | `{"status": false, "message": "You are {distance} meters away from your nearest assigned location '{name}'. Maximum allowed distance for clock in is {radius} meters. Please move closer to the office to clock in."}` |
 | 200 | Already an open punch session | `{"status": false, "message": "<OpenPunchSessionException message>"}` |
 | 200 | Attendance period locked (payroll closed) | `{"status": false, "message": "<PeriodLockedException message>"}` |
 | 500 | Punch-capture service threw, or unhandled exception | `{"status": false, "message": "Clock-in failed: ..."}` or generic 500 body |
 
 **Special behavior / notes:**
 - Attendance type **Biometric** (`user_job_details.attendance_type = biometric_only`, added 2026-10-04): punches come only from the biometric terminal, so app clock-in/out is refused (logged in `attendance_logs` with reason `biometric_only`). Enforced only while the tenant has the `attendance_biometric` feature — if the add-on is removed the employee can punch from the app again. Login, history, leave, regularization etc. are unaffected.
-- Geofencing: if the employee's `job_details.type == 'office'` and `office_branch == 0`, the nearest active + geofenced `AttendanceLocation` within its radius (default 50m) is auto-selected; if `office_branch` names a specific branch, that branch's geofence (if enabled) is enforced.
+- Geofencing (only when `job_details.type == 'office'`): with no assigned location, the nearest active + geofenced `AttendanceLocation` within its radius (default 50m) is used, or no check if the company has none; with one or more assigned locations (`user_attendance_locations`, 2026-12-28) the employee must be inside **any** of them, and clock-out may be at a different one than clock-in. An assigned location with geofencing off allows any place.
 - Geofencing/location check is **skipped entirely** if the user has an `APPROVED` travel/WFH `Request` covering the attendance date (`hasApprovedRequest`).
 - Night-shift aware: the actual "attendance date" used is resolved by `AttendanceCalculator::resolveAttendanceDate()`, which can roll back to the previous calendar day for overnight shifts (a shift's `is_overnight` flag decides).
 - Multi-shift (2026-10-02): for an employee with a 2nd+ ("additional") shift that day or a day either side, the clock-in is matched to the shift whose window `[start − 2h, end)` contains it and takes that shift's date. After finishing one shift, a clock-in for another shift not yet started that day is accepted even when the company does not allow multiple punches.

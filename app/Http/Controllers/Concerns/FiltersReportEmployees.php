@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Models\AttendanceLocation;
 use Illuminate\Http\Request;
 
 /**
@@ -11,7 +12,7 @@ use Illuminate\Http\Request;
  *
  * Query params (both spellings accepted, since older reports use either):
  *   branch_id, department|department_id, designation|designation_id, location_id
- * location_id = user_job_details.office_branch (attendance_locations.id; 0 = "any location").
+ * location_id = attendance_locations.id: employees who have it assigned, primary or additional.
  */
 trait FiltersReportEmployees
 {
@@ -40,7 +41,7 @@ trait FiltersReportEmployees
             ->when($f['branch_id'] !== null, fn ($q) => $q->where("{$jobAlias}.branch_id", $f['branch_id']))
             ->when($f['department'] !== null, fn ($q) => $q->where("{$jobAlias}.department", $f['department']))
             ->when($f['designation'] !== null, fn ($q) => $q->where("{$jobAlias}.designation", $f['designation']))
-            ->when($f['location_id'] !== null, fn ($q) => $q->where("{$jobAlias}.office_branch", $f['location_id']));
+            ->when($f['location_id'] !== null, fn ($q) => AttendanceLocation::whereAssigned($q, $f['location_id'], $jobAlias));
     }
 
     /** Same filters for an Eloquent User query (whereHas on jobDetails). */
@@ -55,6 +56,6 @@ trait FiltersReportEmployees
             ->when($f['branch_id'] !== null, fn ($j) => $j->where('branch_id', $f['branch_id']))
             ->when($f['department'] !== null, fn ($j) => $j->where('department', $f['department']))
             ->when($f['designation'] !== null, fn ($j) => $j->where('designation', $f['designation']))
-            ->when($f['location_id'] !== null, fn ($j) => $j->where('office_branch', $f['location_id'])));
+            ->when($f['location_id'] !== null, fn ($j) => AttendanceLocation::whereAssigned($j, $f['location_id'])));
     }
 }

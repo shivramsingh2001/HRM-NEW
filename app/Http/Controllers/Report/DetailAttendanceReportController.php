@@ -70,7 +70,7 @@ class DetailAttendanceReportController extends Controller
                     'd.name as department_name',
                     'ds.name as designation_name',
                     'uj.office_branch',
-                    'al.name as location_name',
+                    \App\Models\AttendanceLocation::namesColumn('u.id', 'al.name', 'location_name'),
                     'uj.reporting_head',
                     'uj.branch_id',
                     'cb.name as branch_name',
@@ -442,7 +442,7 @@ class DetailAttendanceReportController extends Controller
                     'd.name as department_name',
                     'ds.name as designation_name',
                     'uj.office_branch',
-                    'al.name as location_name',
+                    \App\Models\AttendanceLocation::namesColumn('u.id', 'al.name', 'location_name'),
                     'cb.name as branch_name'
                 )
                 ->tap(fn ($q) => $this->applyReportEmployeeFilters($q, $request))

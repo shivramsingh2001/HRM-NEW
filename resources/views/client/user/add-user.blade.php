@@ -609,12 +609,7 @@
 
                                 <div class="form-group">
                                     <label class="form-label">Attendance Location</label>
-                                    <select name="branch" class="form-control">
-                                        <option value="">{{ $branches->count() > 1 ? 'All Locations' : '-- None --' }}</option>
-                                        @foreach ($branches as $branch)
-                                            <option value="{{ $branch->id }}">{{ $branch->name }}</option>
-                                        @endforeach
-                                    </select>
+                                    @include('client.user.partials.attendance-locations-select', ['locations' => $branches])
                                 </div>
 
                                 <div class="form-group">
@@ -1468,7 +1463,7 @@
                 $('select[name="reporting_head[]"]').val(data.job.reporting_head_ids || []).trigger('change');
                 $('select[name="employment_type"]').val(data.job.employment_type);
                 $('select[name="type"]').val(data.job.type);
-                $('select[name="branch"]').val(data.job.office_branch || '');
+                AttendanceLocationsField.set($('.js-attendance-locations'), data.job.attendance_locations);
                 $('select[name="company_branch"]').val(data.job.branch_id || '');
                 $('input[name="joining_date"]').val(data.job.joining_date);
                 // $('select[name="status"]').val(data.job.status);

@@ -269,7 +269,7 @@ class LocationAttendanceReportController extends Controller
                 'startDate' => $start->format('Y-m-d'),
                 'endDate' => $end->format('Y-m-d'),
                 'dayCount' => $start->diffInDays($end) + 1,
-                'rangeNote' => $rangeNote,
+                'rangeNote' => $rangeNote, 'alsoAssigned' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->additionalEmployees((int) $tenantId, (int) $branchId),
                 'search' => $search,
                 'statusFilter' => $statusFilter,
             ]);
@@ -431,7 +431,7 @@ class LocationAttendanceReportController extends Controller
                 'ds.name as designation_name',
                 'cb.name as branch_name',
                 'uj.office_branch',
-                'al.name as location_name'
+                \App\Models\AttendanceLocation::namesColumn('u.id', 'al.name', 'location_name')
             )
             ->tap(fn ($q) => $this->applyReportEmployeeFilters($q, $request))
             ->where('u.tenant_id', $tenantId)

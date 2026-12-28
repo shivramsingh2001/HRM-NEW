@@ -19,6 +19,7 @@
 
 <script src="{{ asset('assets/vendors/js/select2.min.js') }}"></script>
 <script src="{{ asset('assets/vendors/js/select2-active.min.js') }}"></script>
+<script src="{{ asset('assets/js/attendance-locations.js') }}?v=20261228"></script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
 

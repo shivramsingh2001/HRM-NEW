@@ -52,12 +52,7 @@
         </div>
         <div class="col-md-4">
             <label class="form-label">Attendance location</label>
-            <select name="branch" class="form-control">
-                <option value="">{{ $locations->count() > 1 ? 'All Locations' : '-- None --' }}</option>
-                @foreach ($locations as $location)
-                    <option value="{{ $location->id }}" @selected($v('office_branch') == $location->id)>{{ $location->name }}</option>
-                @endforeach
-            </select>
+            @include('client.user.partials.attendance-locations-select', ['selected' => $selectedLocations])
         </div>
         <div class="col-md-4">
             <label class="form-label">Branch</label>

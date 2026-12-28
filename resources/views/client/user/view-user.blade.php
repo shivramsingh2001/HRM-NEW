@@ -1996,6 +1996,7 @@
                 $('select[name="language[]"]').val(null).trigger('change');
                 $('select[name="leave_type_assigned[]"]').val(null).trigger('change');
                 $('select[name="reporting_head[]"]').val(null).trigger('change');
+                AttendanceLocationsField.reset($('#employeeForm .js-attendance-locations'));
             }
             $('#state').html('<option value="">Select State</option>');
             $('#city').html('<option value="">Select City</option>');
@@ -2582,7 +2583,7 @@
                     .trigger('change');
                 $('#employeeForm select[name="employment_type"]').val(data.job.employment_type);
                 $('#employeeForm select[name="type"]').val(data.job.type);
-                $('#employeeForm select[name="branch"]').val(data.job.office_branch || '');
+                AttendanceLocationsField.set($('#employeeForm .js-attendance-locations'), data.job.attendance_locations);
                 $('#employeeForm select[name="company_branch"]').val(data.job.branch_id || '');
                 $('#employeeForm input[name="joining_date"]').val(data.job.joining_date);
 

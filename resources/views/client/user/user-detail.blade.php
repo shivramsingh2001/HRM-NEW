@@ -659,7 +659,7 @@
                     'face_verification' => ['Face', 'smile'], 'biometric_only' => ['Biometric', 'cpu'], 'manual_attendance' => ['Manual', 'edit-3'], default => null,
                 };
                 $pcHeads = collect($pcJob?->reporting_heads ?? [])->pluck('name')->filter()->implode(', ');
-                $pcLocation = $pcJob ? \App\Models\AttendanceLocation::labelFor($pcJob->office_branch, $pcJob->attendanceLocation?->name) : null;
+                $pcLocation = $pcJob ? \App\Models\AttendanceLocation::labelForUser($user) : null;
                 $pcFacts = array_filter([
                     ['hash', 'Employee ID', $user->employee_id ?: null, null],
                     ['award', 'Designation', $pcJob->designation_name ?? null, null],
@@ -1390,6 +1390,7 @@
                     .done(html => {
                         $body.html(html);
                         $body.find('.p360-select2').select2({ dropdownParent: $modal, width: '100%' });
+                        AttendanceLocationsField.init($body);
                     })
                     .fail(xhr => $body.html($('<div class="alert alert-info mb-0">').text(
                         (xhr.responseJSON && xhr.responseJSON.message) || 'Could not open this form. Please try again.')));

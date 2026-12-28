@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\User;
 
 use App\Models\Asset;
-use App\Models\AttendanceLocation;
 use App\Models\CompanyBranch;
 use App\Models\Country;
 use App\Models\Department;
@@ -131,7 +130,8 @@ class EmployeeProfileActionController extends EmployeeProfileController
             'heads' => User::where('role', '!=', 'employee')->where('id', '!=', $user->id)->where('status', 1)->orderBy('name')->get(['id', 'name']),
             // Primary first — the first selected option is saved as the primary head.
             'selectedHeads' => $user->reportingHeads()->orderByDesc('is_primary')->pluck('users.id')->all(),
-            'locations' => AttendanceLocation::where('status', 1)->orderBy('name')->get(),
+            'locations' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->options($user),
+            'selectedLocations' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->ids($user),
             'companyBranches' => CompanyBranch::where('status', 1)->orderBy('name')->get(),
             'leaveTypes' => LeaveType::where('status', 1)->orderBy('name')->get(),
             'selectedLeaveTypes' => array_map('intval', (array) json_decode($job->leave_assigned ?? '[]', true)),

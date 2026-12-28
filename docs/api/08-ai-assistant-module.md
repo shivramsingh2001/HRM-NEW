@@ -295,7 +295,7 @@ curl -X GET 'https://hrms.shurttech.com/api/ai/my-profile' \
     "profile_image": "https://hrms.shurttech.com/uploads/profile/42.jpg",
     "personal_details": { "father_name": "...", "mother_name": "...", "dob": "1995-04-11", "gender": "female", "blood_group": "O+", "marital_status": "single", "nationality": "Indian", "alternate_phone": null, "personal_email": null, "aadhaar_no": "XXXX-XXXX-XXXX", "pan_no": "ABCDE1234F", "languages": ["English", "Hindi"] },
     "bank_details": { "account_number": "...", "ifsc": "...", "bank_name": "...", "branch_name": "...", "uan_no": "...", "pf_no": "...", "esi_no": "..." },
-    "job_details": { "designation": "Software Engineer", "designation_id": 5, "department": "Engineering", "department_id": 2, "joining_date": "2023-01-10", "leaving_date": null, "employment_type": "full_time", "reporting_head": "Vikram Shah", "reporting_head_id": 10, "office_branch": null, "type": "permanent" },
+    "job_details": { "designation": "Software Engineer", "designation_id": 5, "department": "Engineering", "department_id": 2, "joining_date": "2023-01-10", "leaving_date": null, "employment_type": "full_time", "reporting_head": "Vikram Shah", "reporting_head_id": 10, "office_branch": null, "attendance_locations": [{ "id": 3, "name": "Head Office", "radius": 100, "latitude": 28.6, "longitude": 77.2, "geofence_enabled": true }], "type": "permanent" },
     "location": { "country": "India", "state": "Karnataka", "city": "Bengaluru", "address": "...", "permanent_address": "...", "pincode": "560001" },
     "current_payroll": { "...": "legacy-shaped payroll structure object, see docs/modules.md Payroll section" },
     "payroll_history": [ { "id": 7, "...": "legacy-shaped payroll structure object" } ],
@@ -703,7 +703,7 @@ curl -X GET 'https://hrms.shurttech.com/api/ai/team' \
   -H 'Authorization: Bearer <jwt>' -H 'Device-Token: <device-token>'
 ```
 
-**Success response — `200`:** `data` is an array of the same per-user object shape documented under `GET /api/ai/my-profile` (`id`, `employee_id`, `name`, `personal_details`, `bank_details`, `job_details` — here additionally including `office_radius`/`office_description`/`office_latitude`/`office_longitude` from the assigned attendance location — `location`, `current_payroll`, `payroll_history`, `documents`).
+**Success response — `200`:** `data` is an array of the same per-user object shape documented under `GET /api/ai/my-profile` (`id`, `employee_id`, `name`, `personal_details`, `bank_details`, `job_details` — here additionally including `office_radius`/`office_description`/`office_latitude`/`office_longitude` from the assigned attendance location — `location`, `current_payroll`, `payroll_history`, `documents`). `job_details.attendance_locations` (2026-12-28, both endpoints) lists every location the employee may clock in/out at, primary first; empty = any location. The single `office_*` fields still describe the primary only.
 
 **Privacy:** Aadhaar, PAN, bank account number, UAN, PF and ESI are returned in full only for the caller's own record, or when `RbacService::scopeFor($user, 'payroll', 'view') === 'company'` (admin/HR). For anyone else (e.g. a manager viewing reportees) they are masked to the last 4 characters (`"••••0640"`), `current_payroll` is `null` and `payroll_history` is `[]`. The envelope:
 ```json

@@ -46,7 +46,7 @@ class ControllerSizeGuardTest extends TestCase
         'app/Http/Controllers/AI/TaskController.php' => [395, 121],
         'app/Http/Controllers/AI/TeamController.php' => [234, 217],
         'app/Http/Controllers/Api/Attendance/AttendanceController.php' => [491, 186],
-        'app/Http/Controllers/Api/Attendance/ClockController.php' => [867, 362],
+        'app/Http/Controllers/Api/Attendance/ClockController.php' => [579, 228],
         'app/Http/Controllers/Api/Attendance/MobileRegularizationController.php' => [539, 144],
         'app/Http/Controllers/Api/Attendance/OvertimeController.php' => [643, 132],
         'app/Http/Controllers/Api/Attendance/RequestController.php' => [781, 145],

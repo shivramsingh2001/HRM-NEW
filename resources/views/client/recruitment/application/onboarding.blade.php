@@ -219,12 +219,7 @@
                                 </div>
                                 <div class="mb-2">
                                     <label class="form-label small">Attendance Location</label>
-                                    <select name="branch" class="form-select form-select-sm">
-                                        <option value="">{{ $branches->count() > 1 ? 'All Locations' : '-- None --' }}</option>
-                                        @foreach ($branches as $branch)
-                                            <option value="{{ $branch->id }}">{{ $branch->name }}</option>
-                                        @endforeach
-                                    </select>
+                                    @include('client.user.partials.attendance-locations-select', ['locations' => $branches])
                                 </div>
                                 <div class="mb-2">
                                     <label class="form-label small">Company Branch</label>

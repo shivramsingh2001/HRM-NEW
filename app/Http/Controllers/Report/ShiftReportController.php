@@ -128,7 +128,7 @@ class ShiftReportController extends Controller
         $userQuery = User::where('tenant_id', $tenantId)
             ->where('status', 1)
             ->where('role', '!=', 'admin')
-            ->with(['jobDetails.departmentRel', 'jobDetails.designationRel', 'jobDetails.branch', 'jobDetails.attendanceLocation']);
+            ->with(['jobDetails.departmentRel', 'jobDetails.designationRel', 'jobDetails.branch', 'jobDetails.attendanceLocation', 'attendanceLocations']);
 
         if ($auth->role === 'manager') {
             $userQuery->managedBy($auth->id);
@@ -228,7 +228,7 @@ class ShiftReportController extends Controller
                 'department' => $user->jobDetails?->departmentRel?->name ?? '',
                 'designation' => $user->jobDetails?->designationRel?->name ?? '',
                 'branch' => $user->jobDetails?->branch?->name ?? '',
-                'attendance_location' => \App\Models\AttendanceLocation::labelFor($user->jobDetails?->office_branch, $user->jobDetails?->attendanceLocation?->name),
+                'attendance_location' => \App\Models\AttendanceLocation::labelForUser($user),
                 'cells' => $cells,
                 'shift_days' => $counts['shift'],
                 'weekoffs' => $counts['weekoff'],
