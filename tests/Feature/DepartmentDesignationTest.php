@@ -83,7 +83,7 @@ class DepartmentDesignationTest extends TestCase
     {
         $this->add('PHPUnit Inactive Head', $this->person->id);
         DB::table('users')->where('id', $this->person->id)->update(['status' => 0]);
-        $this->get(route('department.index'))->assertOk()->assertSee($this->person->name.' (Inactive)');
+        $this->get(route('department.index'))->assertOk()->assertSee('data-note="Inactive"', false);
     }
 
     public function test_only_admin_and_hr_may_save(): void
@@ -167,7 +167,7 @@ class DepartmentDesignationTest extends TestCase
             $this->assertStringContainsString('<td>'.e(User::find($others[0])->name.', '.User::find($others[1])->name).'</td>', $page($ids[0]), 'reporting heads');
             $this->assertStringContainsString($row, $after);
             $this->assertStringNotContainsString($option, $after);
-            $this->assertStringContainsString("data-now=\"PHPUnit {$field} one\"", $page($ids[1]));
+            $this->assertStringContainsString("data-note=\"Now in: PHPUnit {$field} one\"", $page($ids[1]));
 
             $add($ids[1], [$this->person->id]);
             $remove($ids[0])->assertStatus(422); // moved meanwhile: the new one is kept
@@ -215,7 +215,7 @@ class DepartmentDesignationTest extends TestCase
         $remove = fn (int $from) => $this->postJson(route('employee.remove-from-group'), ['field' => 'branch', 'group_id' => $from, 'user_id' => $this->person->id]);
 
         $this->get(route('branch.detail', encrypt($two)))->assertOk()->assertSee('id="orgQuick"', false)
-            ->assertSee('<option value="'.$this->person->id.'"', false)->assertSee('data-now="PHPUnit branch one"', false);
+            ->assertSee('<option value="'.$this->person->id.'"', false)->assertSee('data-note="Now in: PHPUnit branch one"', false);
         $this->postJson(route('employee.bulk-update'), ['action' => 'branch', 'value' => $two, 'user_ids' => [$this->person->id]])->assertOk();
         $this->assertSame($two, (int) $current());
         $this->get(route('branch.detail', encrypt($two)))->assertOk()->assertSee('Total Members: 1')->assertSee('data-user="'.$this->person->id.'"', false);

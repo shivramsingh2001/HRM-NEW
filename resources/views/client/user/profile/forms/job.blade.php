@@ -23,10 +23,10 @@
         </div>
         <div class="col-12">
             <label class="form-label">Reporting head(s)</label>
-            <select name="reporting_head[]" class="form-control p360-select2" multiple>
+            <select name="reporting_head[]" class="form-control js-people" multiple>
                 {{-- Selected heads first, primary on top: the first one is saved as the primary head. --}}
                 @foreach ($heads->sortBy(fn ($h) => ($i = array_search($h->id, $selectedHeads)) === false ? 999 : $i) as $head)
-                    <option value="{{ $head->id }}" @selected(in_array($head->id, $selectedHeads))>{{ $head->name }}</option>
+                    <x-ui.person-option :person="$head" :code="ucfirst($head->role)" :selected="in_array($head->id, $selectedHeads)" />
                 @endforeach
             </select>
         </div>

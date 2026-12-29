@@ -273,7 +273,7 @@
         const parent = { dropdownParent: $(modal), width: '100%' };
         $(form).find('.js-be-multi').each(function () {
             // Keep the order of choosing: the first head / location is the main one.
-            $(this).select2(Object.assign({ placeholder: this.dataset.placeholder, closeOnSelect: false }, parent))
+            $(this).select2(Object.assign({ placeholder: this.dataset.placeholder, closeOnSelect: false }, this.name === 'heads' ? window.PeopleSelect.look : {}, parent))
                 .on('select2:select', e => { $(e.params.data.element).detach().appendTo(this); $(this).trigger('change'); });
         });
         $(form).find('.js-be-single').select2(parent);

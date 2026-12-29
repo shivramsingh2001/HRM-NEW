@@ -24,7 +24,7 @@
             <div class="people-select"><select id="orgAddEmployees" class="form-control" multiple>
                 @foreach ($candidates as $person)
                     @php $now = $person->jobDetails?->{$field === 'branch' ? 'branch' : ucfirst($field)}?->name; @endphp
-                    <option value="{{ $person->id }}" data-name="{{ $person->name }}" data-empid="{{ $person->employee_id }}" data-now="{{ $now }}" data-department="{{ $person->jobDetails?->Department?->id }}">{{ $person->name }} {{ $person->employee_id }} {{ $person->email }}</option>
+                    <x-ui.person-option :person="$person" :note="$now ? 'Now in: '.$now : 'No '.$field.' yet'" :warn="(bool) $now" data-department="{{ $person->jobDetails?->Department?->id }}" />
                 @endforeach
             </select></div>
             <p class="fs-11 text-muted mt-2 mb-0">Choose one or more. An employee has only one {{ $field }}.</p>

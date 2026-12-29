@@ -1408,6 +1408,9 @@ html.app-skin-dark .content-area-header {
 .emp-opt-text { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
 .emp-opt-name { font-size: 11.5px; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .emp-opt-email { font-size: 10px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.emp-opt-email.emp-opt-warn { color: #b45309; }
+/* same height as the text boxes beside it */
+select.js-people + .emp-opt-select .select2-selection--single { min-height: 34px; }
 .emp-opt-dropdown .select2-results__option { padding: 6px 10px; }
 /* Hover keeps the text colours; only a light blue row background. */
 .emp-opt-dropdown .select2-results__option--highlighted,

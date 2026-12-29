@@ -279,6 +279,7 @@
     </div>
 @endsection
 @section('create-modal')
+    @include('components.on-behalf.employee-picker-style')
     <!-- Add Department Modal -->
     <div class="modal fade-scale" id="addDepartments" tabindex="-1" aria-labelledby="addDepartments" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-sm compact-modal" role="document">
@@ -312,11 +313,10 @@
                                     <div class="col-12 mb-3">
                                         <div class="form-group">
                                             <label class="fw-semibold" for="department_head">Department Head</label>
-                                            <select class="form-control" name="department_head" id="department_head">
+                                            <select class="form-control js-people" name="department_head" id="department_head">
                                                 <option value="" selected>-- No head --</option>
                                                 @foreach ($users as $u)
-                                                    <option value="{{ $u->id }}" data-icon="feather-user">
-                                                        {{ $u->name }}{{ (string) $u->status === '1' ? '' : ' (Inactive)' }}</option>
+                                                    <x-ui.person-option :person="$u" :code="ucfirst($u->role)" :note="(string) $u->status === '1' ? null : 'Inactive'" warn />
                                                 @endforeach
                                             </select>
                                             <small class="text-danger error-text department_head_error"></small>
@@ -388,11 +388,10 @@
                                     <div class="col-12 mb-3">
                                         <div class="form-group">
                                             <label class="fw-semibold" for="edit_department_head">Department Head</label>
-                                            <select class="form-control" name="department_head" id="edit_department_head">
+                                            <select class="form-control js-people" name="department_head" id="edit_department_head">
                                                 <option value="">-- No head --</option>
                                                 @foreach ($users as $u)
-                                                    <option value="{{ $u->id }}" data-icon="feather-user">
-                                                        {{ $u->name }}{{ (string) $u->status === '1' ? '' : ' (Inactive)' }}</option>
+                                                    <x-ui.person-option :person="$u" :code="ucfirst($u->role)" :note="(string) $u->status === '1' ? null : 'Inactive'" warn />
                                                 @endforeach
                                             </select>
                                             <small class="text-danger error-text department_head_error"></small>

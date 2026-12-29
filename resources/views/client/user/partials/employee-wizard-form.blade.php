@@ -274,9 +274,9 @@
             <div class="form-row">
                 <div class="form-group">
                     <label class="form-label">Reporting Head(s)</label>
-                    <select name="reporting_head[]" class="form-control select2" multiple>
+                    <select name="reporting_head[]" class="form-control js-people" multiple>
                         @foreach ($reportingHeads as $employee)
-                            <option value="{{ $employee->id }}">{{ $employee->name }}</option>
+                            <x-ui.person-option :person="$employee" :code="ucfirst($employee->role)" />
                         @endforeach
                     </select>
                 </div>

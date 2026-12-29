@@ -16,7 +16,7 @@ class AssignableReportees
     }
 
     /**
-     * @return array{current: list<string>, options: list<array{user_id: int, name: string, employee_id: ?string, heads: ?string}>}
+     * @return array{current: list<string>, options: list<array{user_id: int, name: string, employee_id: ?string, email: ?string, heads: ?string}>}
      */
     public function for(User $manager): array
     {
@@ -28,7 +28,7 @@ class AssignableReportees
 
         $options = [];
         foreach ($this->values->for('reporting_head', $people->keys()->diff($blocked)->map(fn ($id) => (int) $id)->values()->all(), $tenantId) as $row) {
-            $options[] = ['user_id' => $row['user_id'], 'name' => $row['name'], 'employee_id' => $row['employee_id'],
+            $options[] = ['user_id' => $row['user_id'], 'name' => $row['name'], 'employee_id' => $row['employee_id'], 'email' => $row['email'],
                 'heads' => $row['current'] === 'Not set' ? null : $row['current']];
         }
 

@@ -168,6 +168,8 @@ Employee list: ticking rows shows `#ltBulkBar` (light blue strip above the table
 
 Searchable employee selects in popups use select2 with `dropdownParent` set to the modal (without it the search box cannot be typed in) and a `templateResult` that renders each option as `.emp-opt`: round initials avatar, name (employee ID), email underneath. Used by `<x-on-behalf.modal>` (leave, expense, loan, regularization, overtime) and Leave Credit → Add Manual Credit (which adds a balance pill, `.emp-opt-balance`). Options carry `data-name`, `data-empid`, `data-email`. Hover is a light blue row (`#EFF6FF`); text colours do not change.
 
+**New selects of people (2026-12-29):** `<select class="js-people">` with `<x-ui.person-option :person="$user" />` inside; `public/assets/js/people-select.js` (loaded on every page) does the rest: search by name, ID or email, and the popup as `dropdownParent`. Optional `note` (third line, amber with `warn`) and `code` (shown when there is no employee ID). Forms loaded later call `PeopleSelect.init(root)`; scripts that start select2 themselves merge `PeopleSelect.look`. Used by department head, branch manager, reporting heads (employee drawer, bulk edit, Employee 360 job form), Add Employees and Assign Reportees.
+
 ## Maps
 
 Maps use Leaflet 1.9.4 with OpenStreetMap tiles (no key). The Attendance Sessions page (`client/attendance/sessions.blade.php`) switches to the Google Maps JavaScript API when `GOOGLE_MAPS_API_KEY` is set (`config('services.google_maps.key')`); it falls back to Leaflet when the key is blank, the Google script cannot load, or Google rejects the key (`gm_authFailure`). Leaflet is always loaded there as the fallback. A new map page should follow the same rule: Leaflet by default, Google only behind that key.

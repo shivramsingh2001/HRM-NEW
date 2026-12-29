@@ -219,6 +219,7 @@
 @endsection
 
 @section('create-modal')
+    @include('components.on-behalf.employee-picker-style')
     <!-- Add Branch Modal -->
     <div class="modal fade-scale" id="addBranchModal" tabindex="-1" aria-labelledby="addBranchModal" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-md compact-modal" role="document">
@@ -258,10 +259,10 @@
                                     <div class="col-12 mb-3">
                                         <div class="form-group">
                                             <label class="fw-semibold" for="branch_head">Branch Manager</label>
-                                            <select class="form-control" name="branch_head" id="branch_head">
+                                            <select class="form-control js-people" name="branch_head" id="branch_head">
                                                 <option value="">-- None --</option>
                                                 @foreach ($users as $u)
-                                                    <option value="{{ $u->id }}">{{ $u->name }}</option>
+                                                    <x-ui.person-option :person="$u" :code="ucfirst($u->role)" />
                                                 @endforeach
                                             </select>
                                             <small class="text-danger error-text branch_head_error"></small>
@@ -383,10 +384,10 @@
                                     <div class="col-12 mb-3">
                                         <div class="form-group">
                                             <label class="fw-semibold" for="edit_branch_head">Branch Manager</label>
-                                            <select class="form-control" name="branch_head" id="edit_branch_head">
+                                            <select class="form-control js-people" name="branch_head" id="edit_branch_head">
                                                 <option value="">-- None --</option>
                                                 @foreach ($users as $u)
-                                                    <option value="{{ $u->id }}">{{ $u->name }}</option>
+                                                    <x-ui.person-option :person="$u" :code="ucfirst($u->role)" />
                                                 @endforeach
                                             </select>
                                             <small class="text-danger error-text branch_head_error"></small>
@@ -528,7 +529,7 @@
                 $('#edit_postal_code').val(el.data('postal-code'));
                 $('#edit_phone').val(el.data('phone'));
                 $('#edit_email').val(el.data('email'));
-                $('#edit_branch_head').val(el.data('branch-head') || '');
+                $('#edit_branch_head').val(el.data('branch-head') || '').trigger('change');
                 $('#edit_status').val(el.data('status'));
 
                 $('.error-text').text('');
@@ -597,6 +598,7 @@
 
             $('#addBranchModal').on('hidden.bs.modal', function() {
                 $('#addBranchForm')[0].reset();
+                $('#branch_head').trigger('change');
                 $('.error-text').text('');
                 $('#formError').addClass('d-none').text('');
             });

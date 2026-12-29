@@ -18,7 +18,7 @@ class EmployeeBulkValues
 {
     /**
      * @param  list<int>  $userIds
-     * @return list<array{user_id: int, name: string, employee_id: ?string, current: string, date: ?string}>
+     * @return list<array{user_id: int, name: string, employee_id: ?string, email: ?string, current: string, date: ?string}>
      */
     public function for(string $action, array $userIds, int $tenantId): array
     {
@@ -31,6 +31,7 @@ class EmployeeBulkValues
             'user_id' => (int) $user->id,
             'name' => (string) $user->name,
             'employee_id' => $user->employee_id,
+            'email' => $user->email,
             'current' => $this->text($action, $user, $jobs[$user->id] ?? null, $names) ?: 'Not set',
             'date' => $action === 'joining_date' && isset($jobs[$user->id]->joining_date) ? substr((string) $jobs[$user->id]->joining_date, 0, 10) : null,
         ])->values()->all();

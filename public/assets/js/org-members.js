@@ -26,23 +26,12 @@
         const people = n => n + (n === 1 ? ' Employee' : ' Employees');
         let saving = false, saved = false;
 
-        // Built with .text(), so a name can never be read as HTML.
-        const row = item => {
-            if (!item.id) return item.text;
-            const d = item.element.dataset;
-            const $row = $('<span class="emp-opt"><span class="emp-opt-text"><span class="emp-opt-name"></span><span class="emp-opt-email"></span></span></span>');
-            $row.find('.emp-opt-name').text(d.name + (d.empid ? ' (' + d.empid + ')' : ''));
-            $row.find('.emp-opt-email').text(d.now ? 'Now in: ' + d.now : 'No ' + form.dataset.field + ' yet').toggleClass('org-now', !!d.now);
-            return $row;
-        };
-        select.select2({
-            placeholder: 'Search by name, ID or email', width: '100%', closeOnSelect: false,
-            dropdownParent: $('#orgAddModal'), dropdownCssClass: 'emp-opt-dropdown',
-            templateResult: row, templateSelection: item => (item.element ? item.element.dataset.name : item.text),
-        });
+        select.select2(Object.assign({
+            placeholder: 'Search by name, ID or email', width: '100%', closeOnSelect: false, dropdownParent: $('#orgAddModal'),
+        }, window.PeopleSelect.look));
 
         function refresh() {
-            const chosen = [...select[0].selectedOptions], moving = chosen.filter(o => o.dataset.now).length;
+            const chosen = [...select[0].selectedOptions], moving = chosen.filter(o => o.dataset.warn).length;
             button.disabled = saving || chosen.length === 0;
             button.textContent = saving ? 'Saving…' : (chosen.length ? 'Add ' + people(chosen.length) : 'Add');
             note.classList.toggle('d-none', moving === 0);

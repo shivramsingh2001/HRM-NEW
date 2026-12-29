@@ -5,6 +5,5 @@
         .people-select .select2-container .select2-selection--multiple { height: auto !important; max-height: 130px; overflow-y: auto; }
         /* counted in the box height, so the chosen names stay in view */
         .people-select .select2-container .select2-selection--multiple .select2-search--inline { float: none; display: block; height: 28px; }
-        .emp-opt .org-now { color: #b45309; }
     </style>
 @endonce

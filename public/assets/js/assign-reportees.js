@@ -12,23 +12,12 @@
     const people = n => n + (n === 1 ? ' Employee' : ' Employees');
     let manager = null, opened = 0, saving = false;
 
-    // Built with .text(), so a name can never be read as HTML.
-    const row = item => {
-        if (!item.element) return item.text;
-        const d = item.element.dataset;
-        const $row = $('<span class="emp-opt"><span class="emp-opt-text"><span class="emp-opt-name"></span><span class="emp-opt-email"></span></span></span>');
-        $row.find('.emp-opt-name').text(item.text);
-        $row.find('.emp-opt-email').text(d.heads ? 'Reports to: ' + d.heads : 'No reporting head yet').toggleClass('org-now', !!d.heads);
-        return $row;
-    };
-    select.select2({
-        placeholder: 'Search by name or ID', width: '100%', closeOnSelect: false,
-        dropdownParent: $(popup), dropdownCssClass: 'emp-opt-dropdown',
-        templateResult: row, templateSelection: item => (item.element ? item.element.dataset.name : item.text),
-    });
+    select.select2(Object.assign({
+        placeholder: 'Search by name, ID or email', width: '100%', closeOnSelect: false, dropdownParent: $(popup),
+    }, window.PeopleSelect.look));
 
     function refresh() {
-        const chosen = [...select[0].selectedOptions], having = chosen.filter(o => o.dataset.heads).length;
+        const chosen = [...select[0].selectedOptions], having = chosen.filter(o => o.dataset.warn).length;
         const replace = form.elements.mode.value === 'replace', note = $id('reporteesNote');
         button.disabled = saving || chosen.length === 0;
         button.textContent = saving ? 'Saving…' : (chosen.length ? 'Assign ' + people(chosen.length) : 'Assign');
@@ -54,9 +43,9 @@
             if (turn !== opened) return; // another manager was opened meanwhile
             now.textContent = current.length ? 'Reporting now (' + current.length + '): ' + current.join(', ') : 'Nobody reports to this manager yet.';
             options.forEach(o => {
-                const option = new Option(o.name + (o.employee_id ? ' (' + o.employee_id + ')' : ''), o.user_id);
-                option.dataset.name = o.name;
-                if (o.heads) option.dataset.heads = o.heads;
+                const option = new Option([o.name, o.employee_id, o.email].filter(Boolean).join(' '), o.user_id);
+                Object.assign(option.dataset, { name: o.name, empid: o.employee_id || '', email: o.email || '', note: o.heads ? 'Reports to: ' + o.heads : 'No reporting head yet' });
+                if (o.heads) option.dataset.warn = '1';
                 select.append(option);
             });
             select.trigger('change');

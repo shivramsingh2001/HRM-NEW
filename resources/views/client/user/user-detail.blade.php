@@ -1390,6 +1390,7 @@
                     .done(html => {
                         $body.html(html);
                         $body.find('.p360-select2').select2({ dropdownParent: $modal, width: '100%' });
+                        PeopleSelect.init($body);
                         AttendanceLocationsField.init($body);
                     })
                     .fail(xhr => $body.html($('<div class="alert alert-info mb-0">').text(

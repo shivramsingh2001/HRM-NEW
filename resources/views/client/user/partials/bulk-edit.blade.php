@@ -26,8 +26,8 @@
                 <div class="js-be-form">
                     <div data-be="reporting_head">
                         <label class="form-label" for="beHeads">Reporting Head(s) <span class="text-danger">*</span></label>
-                        <select id="beHeads" class="form-control js-be-multi" name="heads" multiple data-placeholder="Choose reporting heads">
-                            @foreach ($reportingHeads as $head)<option value="{{ $head->id }}">{{ $head->name }} ({{ $head->employee_id ?? ucfirst($head->role) }})</option>@endforeach
+                        <select id="beHeads" class="form-control js-be-multi" name="heads" multiple data-placeholder="Search by name, ID or email">
+                            @foreach ($reportingHeads as $head)<x-ui.person-option :person="$head" :code="ucfirst($head->role)" />@endforeach
                         </select>
                         <small class="be-hint">The first one chosen is the main head.</small>
                         @include('client.user.partials.bulk-edit-mode', ['name' => 'heads_mode', 'replace' => 'Replace current heads', 'add' => 'Add to current heads'])

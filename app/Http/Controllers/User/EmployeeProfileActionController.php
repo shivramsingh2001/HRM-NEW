@@ -127,7 +127,7 @@ class EmployeeProfileActionController extends EmployeeProfileController
             'job' => $job,
             'departments' => Department::where('status', 1)->orderBy('name')->get(),
             'designations' => Designation::where('status', 1)->orderBy('name')->get(),
-            'heads' => User::where('role', '!=', 'employee')->where('id', '!=', $user->id)->where('status', 1)->orderBy('name')->get(['id', 'name']),
+            'heads' => User::where('role', '!=', 'employee')->where('id', '!=', $user->id)->where('status', 1)->orderBy('name')->get(['id', 'name', 'employee_id', 'email', 'role']),
             // Primary first — the first selected option is saved as the primary head.
             'selectedHeads' => $user->reportingHeads()->orderByDesc('is_primary')->pluck('users.id')->all(),
             'locations' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->options($user),

@@ -334,6 +334,7 @@ class EmployeeBulkUpdateTest extends TestCase
         $this->assertFalse($before->has($this->admin->id));
         $this->assertSame(User::find($boss)->name, $before[$this->ids()[0]]['heads']);
         $this->assertNull($before[$this->ids()[1]]['heads']);
+        $this->assertSame($this->staff[1]->email, $before[$this->ids()[1]]['email']);
 
         $this->assertSame([2, 0, 0], $this->counts($this->bulk('reporting_head', ['heads' => [$manager], 'mode' => 'add'], [$this->ids()[0], $this->ids()[1]])));
         $this->assertSame([$boss, $manager], app(EmployeeReportingHeads::class)->ids($this->staff[0]));
@@ -342,6 +343,7 @@ class EmployeeBulkUpdateTest extends TestCase
         $this->assertContains($this->staff[1]->name, $this->getJson($url)->json('current'));
 
         $page = $this->get(route('employee.index', ['role' => 'manager']))->assertOk()->getContent();
+        $this->assertStringContainsString('data-email="'.e(User::find($boss)->email).'"', $page); // reporting head lists show the email
         $this->assertStringContainsString($url.'"', $page);
         $this->assertStringNotContainsString('assignable-reportees/'.$this->ids()[0].'"', $this->get(route('employee.index'))->getContent());
 
