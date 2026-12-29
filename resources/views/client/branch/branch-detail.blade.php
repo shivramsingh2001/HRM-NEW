@@ -207,9 +207,10 @@
                                             <table class="table table-hover" id="membersTable">
                                                 <thead>
                                                     <tr>
+                                                        <th>Sr. No.</th>
                                                         <th class="text-start">Employee</th>
                                                         <th class="text-center">Designation</th>
-                                                        <th class="text-center">Employee ID</th>
+                                                        <th class="text-center">Reporting Head</th>
                                                         <th class="text-center">Joining Date</th>
                                                         <th class="text-center">Status</th>
                                                         @if ($canManage)
@@ -220,6 +221,7 @@
                                                 <tbody>
                                                     @forelse($users as $employee)
                                                         <tr>
+                                                            <td>{{ $loop->iteration }}</td>
                                                             <td>
                                                                 <div class="d-flex align-items-center gap-2">
                                                                     <div class="avatar-image" style="width: 32px; height: 32px;">
@@ -238,7 +240,7 @@
                                                                 {{ $employee->jobDetails->designation->name ?? ($employee->jobDetails->Designation->name ?? 'N/A') }}
                                                             </td>
                                                             <td class="text-center">
-                                                                {{ $employee->employee_id ?? ($employee->jobDetails->employee_id ?? 'N/A') }}
+                                                                {{ $employee->head_names }}
                                                             </td>
                                                             <td class="text-center">
                                                                 @if ($employee->jobDetails && $employee->jobDetails->joining_date)
@@ -258,15 +260,15 @@
                                                             @if ($canManage)
                                                                 <td class="text-center">
                                                                     @if ($employee->role !== 'admin')
-                                                                        <button type="button" class="btn btn-outline-danger btn-sm org-remove-btn js-org-remove"
-                                                                            data-user="{{ $employee->id }}" data-name="{{ $employee->name }}">Remove</button>
+                                                                        <button type="button" class="action-btn danger js-org-remove" title="Remove" aria-label="Remove {{ $employee->name }}"
+                                                                            data-user="{{ $employee->id }}" data-name="{{ $employee->name }}"><i class="feather-user-minus"></i></button>
                                                                     @endif
                                                                 </td>
                                                             @endif
                                                         </tr>
                                                     @empty
                                                         <tr>
-                                                            <td colspan="6" class="text-center text-muted py-4">
+                                                            <td colspan="7" class="text-center text-muted py-4">
                                                                 <i class="feather-users fs-1 d-block mb-2"></i>
                                                                 No members found in this branch.
                                                             </td>

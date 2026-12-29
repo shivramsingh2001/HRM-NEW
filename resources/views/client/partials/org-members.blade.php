@@ -5,9 +5,6 @@
     Add = employee.bulk-update, remove = employee.remove-from-group; script: public/assets/js/org-members.js
 --}}
 @include('client.partials.people-select-style')
-<style>
-    .org-remove-btn { font-size: 11px; padding: 4px 10px; white-space: nowrap; }
-</style>
 @if ($group->status)
     <x-ui.modal id="orgAddModal" title="Add Employees to {{ $group->name }}" size="md">
         <form id="orgAddForm" data-url="{{ route('employee.bulk-update') }}" data-field="{{ $field }}" data-group="{{ $group->id }}">

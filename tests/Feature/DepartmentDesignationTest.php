@@ -163,6 +163,8 @@ class DepartmentDesignationTest extends TestCase
             $add($ids[0], [$this->person->id, ...$others]);
             $after = $page($ids[0]);
             $this->assertStringContainsString('Total Members: 3', $after);
+            app(\App\Services\User\EmployeeReportingHeads::class)->sync($this->person, $others);
+            $this->assertStringContainsString('<td>'.e(User::find($others[0])->name.', '.User::find($others[1])->name).'</td>', $page($ids[0]), 'reporting heads');
             $this->assertStringContainsString($row, $after);
             $this->assertStringNotContainsString($option, $after);
             $this->assertStringContainsString("data-now=\"PHPUnit {$field} one\"", $page($ids[1]));

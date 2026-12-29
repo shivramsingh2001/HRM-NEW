@@ -19,12 +19,20 @@ class OrgGroupMembers
     /** field => its column in user_job_details */
     public const FIELDS = ['department' => 'department', 'designation' => 'designation', 'branch' => 'branch_id'];
 
-    /** @return Collection<int, User> active people in it, A–Z */
+    public function __construct(private EmployeeBulkValues $values)
+    {
+    }
+
+    /** @return Collection<int, User> active people in it, A–Z, each with `head_names` (reporting heads, main one first) */
     public function members(string $field, int $groupId): Collection
     {
-        return $this->withJobs(User::where('status', 1)
+        $users = $this->withJobs(User::where('status', 1)
             ->whereIn('id', UserJobDetail::where(self::FIELDS[$field], $groupId)->select('user_id'))
             ->orderBy('name')->get());
+        $ids = array_values($users->map(fn (User $user) => (int) $user->id)->all());
+        $heads = array_column($ids ? $this->values->for('reporting_head', $ids, (int) $users->first()?->tenant_id) : [], 'current', 'user_id');
+
+        return $users->each(fn (User $user) => $user->setAttribute('head_names', $heads[$user->id] ?? 'Not set'));
     }
 
     /** @return Collection<int, User> active employees who are not in it, with what they have now */
