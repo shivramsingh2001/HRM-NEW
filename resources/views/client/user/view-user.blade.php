@@ -1470,7 +1470,7 @@
                 @endif
             </p>
             <p class="fs-12 text-muted mb-2">
-                You can also fill <strong>Role</strong>, personal details (gender, date of birth, Aadhaar, PAN, languages…)
+                You can also fill <strong>Role</strong>, <strong>Date of Joining</strong>, <strong>Employment Type</strong>, personal details (gender, date of birth, Aadhaar, PAN, languages…)
                 and the <strong>address</strong> (country, state, city). The sample file has drop-downs for these —
                 pick from the list. Nothing is imported if any row has a problem.
             </p>

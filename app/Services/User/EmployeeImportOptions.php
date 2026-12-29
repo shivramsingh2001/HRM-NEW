@@ -21,6 +21,8 @@ class EmployeeImportOptions
 
     public const MARITAL = ['Single' => 'single', 'Married' => 'married', 'Widow' => 'widow', 'Divorced' => 'divorced'];
 
+    public const EMPLOYMENT_TYPES = ['Full-Time' => 'full-time', 'Part-Time' => 'part-time', 'Contract' => 'contract'];
+
     public const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
     /** @var array{languages:array<int,array{id:int,name:string}>, countries:array<int,array{code:int,name:string}>, states:array<int,array{code:int,name:string,country:int}>, cities:array<int,array{code:int,name:string,state:int}>}|null */

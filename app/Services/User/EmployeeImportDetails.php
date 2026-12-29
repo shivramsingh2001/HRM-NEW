@@ -5,6 +5,7 @@ namespace App\Services\User;
 use App\Models\User;
 use App\Models\UserBankDetail;
 use App\Models\UserBasicDetail;
+use App\Models\UserJobDetail;
 use App\Models\UserLocation;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -20,13 +21,16 @@ use Illuminate\Support\Facades\Validator;
  *    in from the state / city when that is unambiguous (a city name used in two states needs State).
  * Same format rules as the wizard; personal email must be new (as in the wizard),
  * Aadhaar / PAN / account number must not belong to another employee of the company.
- * save() then writes user_basic_details + user_locations + user_bank_details for the new employee.
+ * save() then writes user_basic_details + user_locations + user_bank_details for the new employee,
+ * and user_job_details when a joining date or employment type was given.
  */
 class EmployeeImportDetails
 {
     /** Header aliases (lower-cased, letters/digits only) → field. */
     public const HEADERS = [
         'role' => 'role', 'userrole' => 'role',
+        'dateofjoining' => 'joining_date', 'joiningdate' => 'joining_date', 'doj' => 'joining_date', 'dateofjoiningddmmyyyy' => 'joining_date',
+        'employmenttype' => 'employment_type', 'employeetype' => 'employment_type',
         'personalemail' => 'personal_email', 'personalemailid' => 'personal_email', 'personalmail' => 'personal_email',
         'alternatephone' => 'alternate_phone', 'alternatemobile' => 'alternate_phone', 'alternatenumber' => 'alternate_phone',
         'alternatemobileno' => 'alternate_phone', 'alternatephoneno' => 'alternate_phone', 'altphone' => 'alternate_phone', 'altmobile' => 'alternate_phone',
@@ -61,7 +65,7 @@ class EmployeeImportDetails
     ];
 
     public const FIELDS = [
-        'role', 'personal_email', 'alternate_phone', 'gender', 'dob', 'blood_group', 'marital_status',
+        'role', 'joining_date', 'employment_type', 'personal_email', 'alternate_phone', 'gender', 'dob', 'blood_group', 'marital_status',
         'father_name', 'mother_name', 'aadhaar_no', 'pan_no', 'passport_number', 'language_1', 'language_2',
         'nationality', 'about', 'country', 'state', 'city', 'pin_code', 'permanent_address', 'current_address',
         'bank_name', 'account_number', 'ifsc', 'branch_name', 'uan_no', 'pf_no', 'esic_no',
@@ -116,6 +120,14 @@ class EmployeeImportDetails
         $out['role'] = $this->pick($row['role'], EmployeeImportOptions::ROLES) ?? 'employee';
         if ($out['role'] === false) {
             $messages[] = 'Role must be Employee, Manager or HR (blank = Employee).';
+        }
+        $out['joining_date'] = $this->anyDate($row['joining_date']);
+        if ($out['joining_date'] === false || ($out['joining_date'] !== null && $out['joining_date'] <= '1950-01-01')) {
+            $messages[] = 'Date of Joining must be a date written as DD-MM-YYYY (e.g. 15-08-2025).';
+        }
+        $out['employment_type'] = $this->pick($row['employment_type'], EmployeeImportOptions::EMPLOYMENT_TYPES);
+        if ($out['employment_type'] === false) {
+            $messages[] = 'Employment Type must be Full-Time, Part-Time or Contract.';
         }
         $out['gender'] = $this->pick($row['gender'], EmployeeImportOptions::GENDERS);
         if ($out['gender'] === false) {
@@ -193,6 +205,12 @@ class EmployeeImportDetails
             'pf_no' => $values['pf_no'],
             'esi_no' => $values['esic_no'], // the wizard's column name
         ])->save();
+
+        // Job details only when the row has some.
+        $job = array_filter(['joining_date' => $values['joining_date'], 'employment_type' => $values['employment_type']]);
+        if ($job) {
+            (new UserJobDetail())->forceFill($tenant + $job)->save();
+        }
     }
 
     /** Comparable form of a name: lower-case, "&" = "and", letters and digits only. */
@@ -232,8 +250,16 @@ class EmployeeImportDetails
         return in_array($v, EmployeeImportOptions::BLOOD_GROUPS, true) ? $v : false;
     }
 
-    /** DD-MM-YYYY, DD/MM/YYYY, DD.MM.YYYY, YYYY-MM-DD or an Excel date number → Y-m-d; null = blank, false = invalid/future. */
+    /** A past date (date of birth): as anyDate(), and false for today or later. */
     public function date(string $value): string|false|null
+    {
+        $date = $this->anyDate($value);
+
+        return is_string($date) && $date >= Carbon::today()->toDateString() ? false : $date;
+    }
+
+    /** DD-MM-YYYY, DD/MM/YYYY, DD.MM.YYYY, YYYY-MM-DD or an Excel date number → Y-m-d; null = blank, false = invalid. */
+    public function anyDate(string $value): string|false|null
     {
         if ($value === '') {
             return null;
@@ -252,7 +278,7 @@ class EmployeeImportDetails
             }
         }
 
-        return $date && $date->year >= 1900 && $date->lt(Carbon::today()) ? $date->toDateString() : false;
+        return $date && $date->year >= 1900 ? $date->toDateString() : false;
     }
 
     /**

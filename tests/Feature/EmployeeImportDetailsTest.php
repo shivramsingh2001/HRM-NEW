@@ -38,6 +38,7 @@ class EmployeeImportDetailsTest extends TestCase
         $ids = User::withoutGlobalScopes()->where('email', 'like', "%.{$this->tag}@phpunit.test")->pluck('id');
         $ids = $ids->merge(User::withoutGlobalScopes()->where('email', "wizard.{$this->tag}@example.test")->pluck('id'));
         DB::table('user_basic_details')->whereIn('user_id', $ids)->delete();
+        DB::table('user_job_details')->whereIn('user_id', $ids)->delete();
         DB::table('user_locations')->whereIn('user_id', $ids)->delete();
         DB::table('user_bank_details')->whereIn('user_id', $ids)->delete();
         DB::table('biometric_enrollments')->whereIn('user_id', $ids)->delete(); // wizard-made user: roster sync
@@ -344,6 +345,31 @@ class EmployeeImportDetailsTest extends TestCase
         $this->assertSame(0, User::withoutGlobalScopes()->where('email', 'like', "%.{$this->tag}@phpunit.test")->count());
     }
 
+    public function test_joining_date_and_employment_type_are_checked(): void
+    {
+        foreach ([['15-08-2025', '2025-08-15'], ['45884', '2025-08-15'], [now()->addMonth()->format('d/m/Y'), now()->addMonth()->toDateString()], ['', null]] as [$typed, $stored]) {
+            [$out, $problems] = $this->check(['joining_date' => $typed, 'employment_type' => $typed === '' ? '' : 'part time']);
+            $this->assertSame([[], $stored, $typed === '' ? null : 'part-time'], [$problems, $out['joining_date'], $out['employment_type']]);
+        }
+        foreach (['31-02-2025', '15', 'soon'] as $wrong) {
+            $this->assertSame(['Date of Joining must be a date written as DD-MM-YYYY (e.g. 15-08-2025).', 'Employment Type must be Full-Time, Part-Time or Contract.'],
+                $this->check(['joining_date' => $wrong, 'employment_type' => 'Temp'])[1]);
+        }
+    }
+
+    public function test_joining_date_and_employment_type_are_saved_only_when_given(): void
+    {
+        $user = fn (string $name) => tap((new User())->forceFill(['name' => $name, 'email' => "{$name}.{$this->tag}@phpunit.test", 'password' => 'x', 'role' => 'employee', 'status' => 1, 'tenant_id' => $this->admin->tenant_id]))->save();
+        $job = function (User $for, array $cells) {
+            $this->details->save($for, $this->check($cells)[0]);
+
+            return DB::table('user_job_details')->where('user_id', $for->id)->first();
+        };
+        $row = $job($user('jobfull'), ['joining_date' => '15-08-2025', 'employment_type' => 'Contract']);
+        $this->assertSame(['2025-08-15', 'contract', (int) $this->admin->tenant_id], [substr((string) $row->joining_date, 0, 10), $row->employment_type, (int) $row->tenant_id]);
+        $this->assertNull($job($user('jobnone'), []), 'blank columns: no job details, as before');
+    }
+
     public function test_every_template_column_is_read_back(): void
     {
         $path = app(\App\Services\User\EmployeeImportTemplate::class)->build((int) $this->admin->tenant_id);
@@ -417,7 +443,7 @@ class EmployeeImportDetailsTest extends TestCase
         $this->assertSame(['Bank Name', 'Account Number', 'IFSC', 'Branch Name', 'UAN No', 'PF No', 'ESIC No'], array_slice($header, -7));
         $this->assertStringContainsString('<xf numFmtId="49"', $styles);
         $col = fn (string $h) => array_search($h, $header, true) + 1; // <col min/max> are 1-based
-        foreach (['Mobile No', 'Aadhaar No', 'Account Number', 'Date of Birth', 'Pin Code'] as $h) {
+        foreach (['Mobile No', 'Aadhaar No', 'Account Number', 'Date of Birth', 'Date of Joining', 'Pin Code'] as $h) {
             $this->assertStringContainsString('<col min="'.$col($h).'" max="'.$col($h).'" width="24" style="2"', $sheet, $h);
         }
         $this->assertStringContainsString('<col min="'.$col('Name').'" max="'.$col('Name').'" width="24" customWidth', $sheet);

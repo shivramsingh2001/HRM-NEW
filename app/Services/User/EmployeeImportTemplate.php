@@ -22,6 +22,8 @@ class EmployeeImportTemplate
         'contact' => 'Mobile No',
         'password' => 'Password',
         'role' => 'Role',
+        'joining_date' => 'Date of Joining',
+        'employment_type' => 'Employment Type',
         'personal_email' => 'Personal Email',
         'alternate_phone' => 'Alternate Phone',
         'gender' => 'Gender',
@@ -53,7 +55,7 @@ class EmployeeImportTemplate
     ];
 
     /** Columns kept as Text: long numbers lose digits and dates get re-read by locale otherwise. */
-    private const TEXT = ['employee_id', 'contact', 'alternate_phone', 'dob', 'aadhaar_no', 'pin_code',
+    private const TEXT = ['employee_id', 'contact', 'alternate_phone', 'joining_date', 'dob', 'aadhaar_no', 'pin_code',
         'account_number', 'uan_no', 'pf_no', 'esic_no'];
 
     /** Dropdown rows: the data rows the import accepts (header = row 1). */
@@ -143,6 +145,7 @@ class EmployeeImportTemplate
 
         return [
             ['range' => $range('role'), 'source' => array_keys(EmployeeImportOptions::ROLES), 'error' => 'Pick Employee, Manager or HR (blank = Employee).'],
+            ['range' => $range('employment_type'), 'source' => array_keys(EmployeeImportOptions::EMPLOYMENT_TYPES), 'error' => 'Pick Full-Time, Part-Time or Contract.'],
             ['range' => $range('gender'), 'source' => array_keys(EmployeeImportOptions::GENDERS)],
             ['range' => $range('blood_group'), 'source' => EmployeeImportOptions::BLOOD_GROUPS],
             ['range' => $range('marital_status'), 'source' => array_keys(EmployeeImportOptions::MARITAL)],
@@ -175,6 +178,8 @@ class EmployeeImportTemplate
             'alternate_phone' => '',
             'gender' => 'Male',
             'dob' => '15-08-1995',
+            'joining_date' => '01-04-2025',
+            'employment_type' => 'Full-Time',
             'blood_group' => 'O+',
             'marital_status' => 'Single',
             'father_name' => 'Suresh Sharma',
@@ -219,6 +224,8 @@ class EmployeeImportTemplate
             ['Mobile No', 'Yes', '10 digits, not used by another employee.'],
             ['Password', 'Yes', '6 to 10 characters (the employee logs in with it).'],
             ['Role', 'No', 'Pick from the list: Employee, Manager or HR. Blank = Employee.'],
+            ['Date of Joining', 'No', 'DD-MM-YYYY, e.g. 01-04-2025 (an Excel date also works). A future date is allowed.'],
+            ['Employment Type', 'No', 'Pick from the list: Full-Time, Part-Time or Contract.'],
             ['Gender / Blood Group / Marital Status', 'No', 'Pick from the list.'],
             ['Date of Birth', 'No', 'DD-MM-YYYY, e.g. 15-08-1995 (an Excel date also works).'],
             ['Alternate Phone', 'No', '10 digits.'],

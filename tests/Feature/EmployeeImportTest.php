@@ -323,7 +323,7 @@ class EmployeeImportTest extends TestCase
     {
         [$rows] = $this->template();
         $this->assertSame(array_values(\App\Services\User\EmployeeImportTemplate::COLUMNS), $rows[0]);
-        $this->assertSame(['Employee ID', 'Name', 'Email', 'Mobile No', 'Password', 'Role'], array_slice($rows[0], 0, 6));
+        $this->assertSame(['Employee ID', 'Name', 'Email', 'Mobile No', 'Password', 'Role', 'Date of Joining', 'Employment Type'], array_slice($rows[0], 0, 8));
         $sample = array_combine(array_keys(\App\Services\User\EmployeeImportTemplate::COLUMNS), $rows[1]);
         $this->assertSame('', $sample['employee_id']);
         $this->assertSame('Rahul Sharma', $sample['name']);
@@ -346,10 +346,10 @@ class EmployeeImportTest extends TestCase
 
         $this->assertMatchesRegularExpression('/<sheet name="Lists" sheetId="3" state="hidden"/', $workbook);
         $this->assertStringContainsString('<sheet name="How to fill" sheetId="2" r:id', $workbook);
-        $this->assertSame(9, substr_count($sheet1, '<dataValidation '));
+        $this->assertSame(10, substr_count($sheet1, '<dataValidation '));
         $this->assertStringContainsString('<formula1>&quot;Employee,Manager,HR&quot;</formula1>', $sheet1);
         $this->assertStringContainsString('<formula1>&quot;A+,A-,B+,B-,AB+,AB-,O+,O-&quot;</formula1>', $sheet1);
-        $this->assertStringContainsString('INDIRECT(&quot;City_&quot;&amp;VLOOKUP(W2,StateKeys,2,FALSE))', $sheet1);
+        $this->assertStringContainsString('INDIRECT(&quot;City_&quot;&amp;VLOOKUP(Y2,StateKeys,2,FALSE))', $sheet1);
 
         // every active language / state has its option, every active state its own city list
         $header = $lists[0];
