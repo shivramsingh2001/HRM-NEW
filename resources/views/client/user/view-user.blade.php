@@ -852,18 +852,26 @@
     <!-- [ page-header ] start -->
     <x-ui.page-header title="Employees" current="View Employees">
         <x-slot:actions>
-            <div class="dropdown">
-                <a class="btn btn-icon btn-light-brand" data-bs-toggle="dropdown" data-bs-offset="0, 10"
-                    data-bs-auto-close="outside">
-                    <i class="feather-download"></i>
-                </a>
-                <div class="dropdown-menu dropdown-menu-end" >
-                    <a href="#" class="dropdown-item" onclick="exportToCSV()">
-                        <i class="bi bi-filetype-csv me-3"></i>
-                        <span>Export CSV</span>
+            @if (in_array(auth()->user()->role, ['admin', 'hr', 'manager'], true)) {{-- same rule as employee.export --}}
+                <div class="dropdown">
+                    <a class="btn btn-icon btn-light-brand" data-bs-toggle="dropdown" data-bs-offset="0, 10" title="Download employees"
+                        aria-label="Download employees">
+                        <i class="feather-download"></i>
                     </a>
+                    <div class="dropdown-menu dropdown-menu-end">
+                        <button type="button" class="dropdown-item" onclick="exportEmployees('list')">
+                            <i class="bi bi-filetype-csv me-3"></i>
+                            <span>Export CSV</span>
+                        </button>
+                        @if (auth()->user()->role !== 'manager')
+                            <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#employeeExportModal">
+                                <i class="bi bi-file-earmark-excel me-3"></i>
+                                <span>Export Full Details</span>
+                            </button>
+                        @endif
+                    </div>
                 </div>
-            </div>
+            @endif
             @if (in_array(auth()->user()->role, ['admin', 'hr']))
                 <button type="button" class="btn btn-sm btn-light-brand" data-bs-toggle="modal" data-bs-target="#importEmployeeModal">
                     <i class="feather-upload me-2"></i>
@@ -1439,6 +1447,7 @@
         </form>
     </x-ui.modal>
 
+    @includeWhen(in_array(auth()->user()->role, ['admin', 'hr', 'manager'], true), 'client.user.partials.export')
     @if (in_array(auth()->user()->role, ['admin', 'hr'], true))
         @include('client.user.partials.bulk-edit')
     @endif
@@ -1447,6 +1456,9 @@
 @section('script-area')
     <script src="{{ asset('assets/js/employee-bulk-edit.js') }}?v={{ filemtime(public_path('assets/js/employee-bulk-edit.js')) }}"></script>
     <script>
+        @if ($errors->any())
+            document.addEventListener('DOMContentLoaded', () => toastr.error(@json($errors->first())));
+        @endif
         // Configure toastr
         toastr.options = {
             "closeButton": true,
@@ -1792,58 +1804,6 @@
         $(document).on('focus', '.attendance-type-select', function() {
             $(this).attr('data-previous-value', $(this).val());
         });
-
-        // Export to CSV
-        function exportToCSV() {
-            let table = document.getElementById('employeeList1');
-            if (!table) {
-                toastr.error('Table not found');
-                return;
-            }
-
-            let rows = table.querySelectorAll('tr');
-            let csv = [];
-
-            // Add headers
-            let headers = [];
-            let headerCells = rows[0].querySelectorAll('th');
-            for (let i = 0; i < headerCells.length; i++) {
-                // Skip empty headers or actions if needed
-                let headerText = headerCells[i].innerText.trim();
-                if (headerText && headerText !== 'Actions') {
-                    headers.push('"' + headerText.replace(/"/g, '""') + '"');
-                }
-            }
-            csv.push(headers.join(','));
-
-            // Add data rows
-            for (let i = 1; i < rows.length; i++) {
-                let rowData = [];
-                let cols = rows[i].querySelectorAll('td');
-
-                for (let j = 0; j < cols.length; j++) {
-                    // Skip actions column if needed (last column)
-                    if (j === cols.length - 1) continue;
-
-                    let cellText = cols[j].innerText.replace(/"/g, '""').trim();
-                    rowData.push('"' + cellText + '"');
-                }
-
-                if (rowData.length > 0) {
-                    csv.push(rowData.join(','));
-                }
-            }
-
-            let csvFile = new Blob([csv.join('\n')], {
-                type: 'text/csv'
-            });
-            let downloadLink = document.createElement('a');
-            downloadLink.download = 'employees_' + new Date().getTime() + '.csv';
-            downloadLink.href = window.URL.createObjectURL(csvFile);
-            downloadLink.click();
-
-            toastr.success('CSV exported successfully');
-        }
 
         // Apply filters
         function applyFilters() {

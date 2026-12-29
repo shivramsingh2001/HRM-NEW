@@ -61,6 +61,32 @@
         button.disabled = false;
     }
 
+    // ------------------------------------------------------------- download
+
+    /* Ticked employees, or everyone matching the filters — not only this page. */
+    window.exportEmployees = function (format, withPrivate) {
+        const f = $id('employeeExportForm');
+        f.elements.format.value = format;
+        f.elements.private.value = withPrivate ? 1 : 0;
+        f.elements.user_ids.value = [...selected].join(',');
+        f.submit();
+        toastr.info('Preparing the file…');
+    };
+
+    function bindExport() {
+        const popup = $id('employeeExportModal');
+        if (!popup) return;
+        popup.addEventListener('show.bs.modal', () => {
+            const who = popup.querySelector('.js-export-who'), total = Number(who.dataset.total);
+            who.textContent = selected.size ? people(selected.size) + ' (selected)' : 'All ' + people(total) + ' matching the filters';
+            $id('employeeExportPrivate').checked = false;
+        });
+        $id('employeeExportFull').addEventListener('click', () => {
+            window.exportEmployees('full', $id('employeeExportPrivate').checked);
+            bootstrap.Modal.getInstance(popup).hide();
+        });
+    }
+
     // ---------------------------------------------------------------- popup
 
     let modal, form, action, ids = [], opened = 0, saving = false, changed = false;
@@ -253,6 +279,7 @@
         if (all) all.addEventListener('change', () => { rows().forEach(c => selected[all.checked ? 'add' : 'delete'](c.value)); refresh(); });
         const matching = $id('beSelectMatching');
         if (matching) matching.addEventListener('click', () => selectMatching(matching));
+        bindExport();
         setUpPopup();
         refresh();
     });

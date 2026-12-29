@@ -280,8 +280,8 @@ Route::group(['middleware' => ['tenant']], function () {
             // Live check of a typed Employee ID (wizard step 1 + edit) — EmployeeIdService::problem()
             Route::get('/id-check', [\App\Http\Controllers\User\EmployeeCreateController::class, 'checkEmployeeId'])->name('id-check')->middleware('role:admin,hr');
 
-            Route::get('/export/excel', [UserController::class, 'exportExcel'])->name('export.excel');
-            Route::get('/export/pdf', [UserController::class, 'exportPDF'])->name('export.pdf');
+            // Download every employee matching the list's filters (CSV list; full details for admin + HR).
+            Route::post('/export', \App\Http\Controllers\User\EmployeeExportController::class)->name('export')->middleware('role:admin,hr,manager');
             Route::post('/update-step/{id}', [\App\Http\Controllers\User\EmployeeEditController::class, 'updateStep'])->name('update.step');
             Route::post('/update-complete/{id}', [\App\Http\Controllers\User\EmployeeEditController::class, 'completeUpdate'])->name('complete.update');
 
