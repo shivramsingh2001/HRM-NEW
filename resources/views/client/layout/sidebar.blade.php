@@ -199,8 +199,6 @@
                         </li>
                     @endfeature
 
-                    @include('client.layout.partials.finance-menu')
-
                     @feature('kpi_performance')
                         <li class="nxl-item nxl-hasmenu">
                             <a href="#" class="nxl-link">
@@ -976,10 +974,6 @@
                             </li>
                         </ul>
                     </li>
-                @endif
-
-                @if ($role !== 'admin')
-                    @include('client.layout.partials.finance-menu')
                 @endif
 
                 {{-- ==================== Account ==================== --}}

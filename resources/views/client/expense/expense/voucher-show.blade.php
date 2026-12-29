@@ -2,14 +2,14 @@
 
 @section('content-area')
     <x-ui.page-header :title="'Voucher ' . $batch->voucher_number" :current="$batch->voucher_number"
-        :crumbs="[['label' => $inFinance ? 'Expense Check' : 'Payments', 'url' => $inFinance ? route('finance.expense.index') : route('expense.payments.index')], ['label' => 'Vouchers', 'url' => route($routes.'index')]]"
-        :back="route($routes.'index')">
+        :crumbs="[['label' => 'Payments', 'url' => route('expense.payments.index')], ['label' => 'Vouchers', 'url' => route('expense.vouchers.index')]]"
+        :back="route('expense.vouchers.index')">
         <x-slot:actions>
-            <a href="{{ route($routes.'pdf', $batch->id) }}" class="btn btn-light-brand btn-sm"><i class="feather-file-text me-2"></i>PDF</a>
-            <a href="{{ route($routes.'csv', $batch->id) }}" class="btn btn-light-brand btn-sm"><i class="feather-download me-2"></i>Bank CSV</a>
+            <a href="{{ route('expense.vouchers.pdf', $batch->id) }}" class="btn btn-light-brand btn-sm"><i class="feather-file-text me-2"></i>PDF</a>
+            <a href="{{ route('expense.vouchers.csv', $batch->id) }}" class="btn btn-light-brand btn-sm"><i class="feather-download me-2"></i>Bank CSV</a>
             @if ($batch->payment_mode === 'payroll')
                 <span class="badge bg-info align-self-center" title="Reverse it by reopening the payslip">Paid through payroll</span>
-            @elseif ($canVoid && ! $batch->isVoided())
+            @elseunless ($batch->isVoided())
                 <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal"
                     data-bs-target="#voidModal"><i class="feather-slash me-2"></i>Void voucher</button>
             @endif
@@ -123,7 +123,7 @@
 @endsection
 
 @section('create-modal')
-    @if ($canVoid && ! $batch->isVoided())
+    @unless ($batch->isVoided())
         <div class="modal fade" id="voidModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content">
@@ -145,11 +145,11 @@
                 </div>
             </div>
         </div>
-    @endif
+    @endunless
 @endsection
 
 @section('script-area')
-    @if ($canVoid && ! $batch->isVoided())
+    @unless ($batch->isVoided())
         <script>
             toastr.options = {
                 closeButton: true,
@@ -166,7 +166,7 @@
                 const btn = $(this).prop('disabled', true);
 
                 $.ajax({
-                    url: @json(route($routes.'void', $batch->id)),
+                    url: @json(route('expense.vouchers.void', $batch->id)),
                     type: 'POST',
                     data: {
                         reason: reason
@@ -183,5 +183,5 @@
                 });
             });
         </script>
-    @endif
+    @endunless
 @endsection

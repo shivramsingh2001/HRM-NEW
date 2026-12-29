@@ -11,7 +11,6 @@ use App\Models\ExpensePaymentBatch;
 use App\Models\ExpenseStatusHistory;
 use App\Models\User;
 use App\Services\AuditLogger;
-use App\Services\Finance\ExpenseFinanceGate;
 use App\Support\Money;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
@@ -40,9 +39,6 @@ use Illuminate\Support\Facades\DB;
  *  - A client idempotency key (unique on the batch) turns a retry/double-click into a no-op.
  *  - Integer paise throughout (App\Support\Money).
  *
- * Finance module: expenses that go through Finance are payable only after its check and only by
- * finance members (ExpenseFinanceGate). The rule sits here, so every page and API call obeys it.
- *
  * Authorization is the caller's RBAC scope, applied per expense owner through the
  * `$canManageOwner(int $ownerUserId): bool` predicate (the owner is only known
  * after the rows are locked). Notifications are sent by the controller after commit.
@@ -58,7 +54,6 @@ class ExpensePaymentService
         private ExpenseLedgerService $ledger,
         private ExpenseService $expenses,
         private AuditLogger $audit,
-        private ExpenseFinanceGate $finance,
     ) {
     }
 
@@ -169,11 +164,8 @@ class ExpensePaymentService
             throw new ExpenseException('You are not authorized to pay this employee.', 403);
         }
 
-        $payable = Expense::where('expense_group_id', $group->id)->where('requirement_type', $type)->payable();
-        $lines = $this->finance->limitPayable(clone $payable, $actor)->orderBy('id')->get(['id', 'amount', 'paid_amount']);
-        if ($lines->isEmpty() && $payable->exists()) {
-            throw new ExpenseException("{$group->group_number} goes through Finance: it has to be verified and paid there.", 409);
-        }
+        $lines = Expense::where('expense_group_id', $group->id)->where('requirement_type', $type)
+            ->payable()->orderBy('id')->get(['id', 'amount', 'paid_amount']);
         $owed = $lines->sum(fn (Expense $e) => Money::toCents($e->amount) - Money::toCents($e->paid_amount));
 
         $cents = Money::toCents($data['amount'] ?? 0);
@@ -240,7 +232,7 @@ class ExpensePaymentService
 
         $ids = array_column($normalized, 'expense_id');
         $expenses = $ids ? Expense::whereIn('id', $ids)->with('user:id,name,employee_id')->get()->keyBy('id') : collect();
-        [$checked, $errors] = $this->validateLines($actor, $normalized, $expenses, $canManageOwner, null);
+        [$checked, $errors] = $this->validateLines($normalized, $expenses, $canManageOwner, null);
         $errors = array_merge($formErrors, $errors);
 
         $employees = [];
@@ -282,7 +274,7 @@ class ExpensePaymentService
             throw new ExpenseException('Amount must be greater than zero.', 422);
         }
 
-        $payable = $this->finance->limitPayable(Expense::payable(), $actor)->where('user_id', $userId)->whereIn('requirement_type', self::PAYABLE_TYPES)
+        $payable = Expense::payable()->where('user_id', $userId)->whereIn('requirement_type', self::PAYABLE_TYPES)
             ->orderBy('created_at')->orderBy('id')->get();
 
         $lines = [];
@@ -375,9 +367,6 @@ class ExpensePaymentService
             if ($payment->payment_mode === 'payroll') {
                 throw new ExpenseException('This payment was made through payroll and cannot be edited here.', 409);
             }
-            if ($why = $this->finance->changeRefusal($expense, $actor, 'settle')) {
-                throw new ExpenseException($why, 403);
-            }
             if (Money::toCents($data['amount'] ?? $payment->amount) !== Money::toCents($payment->amount)) {
                 throw new ExpenseException(
                     'The amount of a posted payment cannot be edited. Void this payment and record a new one.', 422
@@ -438,11 +427,8 @@ class ExpensePaymentService
             if ($payment->payment_mode === 'payroll' && ! $viaPayroll) {
                 throw new ExpenseException('This payment was made through payroll. Reopen that payslip to reverse it.', 409);
             }
-            if (! $viaPayroll && ($why = $this->finance->changeRefusal($expense, $actor, 'reverse'))) {
-                throw new ExpenseException($why, 403);
-            }
 
-            $this->voidLine($actor, $expense, $payment, $reason, $batch?->voucher_number, $viaPayroll);
+            $this->voidLine($actor, $expense, $payment, $reason, $batch?->voucher_number);
 
             if ($batch && ! ExpensePayment::where('batch_id', $batch->id)->posted()->exists()) {
                 $batch->update(['status' => ExpensePaymentBatch::STATUS_VOIDED, 'voided_by' => $actor->id, 'voided_at' => now(), 'void_reason' => 'All lines voided individually. Last: ' . $reason]);
@@ -486,15 +472,12 @@ class ExpensePaymentService
                 if (! $canManageOwner((int) $expenses[$payment->expense_id]->user_id)) {
                     throw new ExpenseException("You are not authorized to void voucher {$batch->voucher_number}: it includes an employee outside your scope.", 403);
                 }
-                if (! $viaPayroll && ($why = $this->finance->changeRefusal($expenses[$payment->expense_id], $actor, 'reverse'))) {
-                    throw new ExpenseException("Voucher {$batch->voucher_number} cannot be voided. {$why}", 403);
-                }
             }
 
             foreach ($payments as $payment) {
                 $expense = $expenses[$payment->expense_id];
                 try {
-                    $this->voidLine($actor, $expense, $payment, $reason, $batch->voucher_number, $viaPayroll);
+                    $this->voidLine($actor, $expense, $payment, $reason, $batch->voucher_number);
                 } catch (ExpenseException $e) {
                     throw new ExpenseException("Voucher {$batch->voucher_number} cannot be voided — {$expense->expense_number}: " . $e->getMessage(), $e->httpStatus());
                 }
@@ -535,14 +518,9 @@ class ExpensePaymentService
         }
 
         // 3. validate every line against the LOCKED rows; report all problems at once
-        $viaPayroll = ! empty($meta['via_payroll']);
-        [$checked, $errors] = $this->validateLines($actor, $lines, $expenses, $can, $expectType, $viaPayroll);
+        [$checked, $errors] = $this->validateLines($lines, $expenses, $can, $expectType, ! empty($meta['via_payroll']));
         if ($errors) {
             throw $this->batchException($errors, count($lines));
-        }
-        if (! $viaPayroll && $meta['payment_mode'] !== 'cash' && blank($meta['reference_number'] ?? null)
-            && $expenses->contains(fn (Expense $e) => $this->finance->applies($e))) {
-            throw new ExpenseException('Enter the transaction reference (UTR / cheque number). Only cash can go without one.', 422);
         }
 
         $totalCents = array_sum(array_column($checked, 'cents'));
@@ -609,7 +587,6 @@ class ExpensePaymentService
                     . " via voucher {$voucher}. Remaining: ₹" . Money::format(Money::toCents($expense->amount) - $newPaid));
             }
             $expense->update($updates);
-            $this->finance->onPaid($expense, $actor, $cents, $voucher, $isFullyPaid);
 
             $this->auditExpense($actor, $expense, 'expenses.payment_created', [], [
                 'payment_id' => $payment->id, 'voucher' => $voucher, 'amount' => (string) Money::fromCents($cents),
@@ -633,12 +610,11 @@ class ExpensePaymentService
      * @param  Collection<int, Expense>  $expenses  keyed by id (locked when called from postBatch)
      * @return array{0: array<int, array>, 1: array<int, array{expense_id:int, expense_number:?string, message:string}>}
      */
-    private function validateLines(User $actor, array $lines, Collection $expenses, callable $can, ?string $expectType, bool $viaPayroll = false): array
+    private function validateLines(array $lines, Collection $expenses, callable $can, ?string $expectType, bool $viaPayroll = false): array
     {
         $paid = $expenses->isEmpty() ? collect() : ExpensePayment::whereIn('expense_id', $expenses->keys())->posted()
             ->selectRaw('expense_id, SUM(amount) AS total')->groupBy('expense_id')->pluck('total', 'expense_id');
 
-        $reviews = $viaPayroll ? collect() : $this->finance->reviewsFor($expenses);
         $checked = [];
         $errors = [];
 
@@ -684,11 +660,6 @@ class ExpensePaymentService
             }
             if ($viaPayroll && ! $expense->isRoutedThroughPayroll()) {
                 $fail('This reimbursement is not routed through payroll.', 409);
-                continue;
-            }
-
-            if (! $viaPayroll && ($why = $this->finance->payRefusal($expense, $actor, $reviews->get($expense->id)))) {
-                $fail($why, 403);
                 continue;
             }
 
@@ -804,7 +775,7 @@ class ExpensePaymentService
     }
 
     /** Reverse ONE posted payment (caller already holds all the locks). */
-    private function voidLine(User $actor, Expense $expense, ExpensePayment $payment, string $reason, ?string $voucher, bool $viaPayroll): void
+    private function voidLine(User $actor, Expense $expense, ExpensePayment $payment, string $reason, ?string $voucher): void
     {
         $cents = Money::toCents($payment->amount);
 
@@ -836,7 +807,6 @@ class ExpensePaymentService
         }
 
         $expense->update($updates);
-        $this->finance->onVoided($expense, $actor, $cents, $voucher, $reason, $viaPayroll);
 
         $this->auditExpense($actor, $expense, 'expenses.payment_voided',
             ['payment_id' => $payment->id, 'amount' => (string) $payment->amount, 'status' => 'posted'],

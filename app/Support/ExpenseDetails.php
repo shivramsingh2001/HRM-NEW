@@ -111,11 +111,6 @@ class ExpenseDetails
             $flags[] = ['text' => 'Via payroll ' . $e->payroll_target_month, 'cls' => 'bg-info'];
         }
 
-        // Loaded by the Team Expenses page only, so the mobile API answer stays as it was.
-        if ($e->relationLoaded('financeReview') && $e->financeReview) {
-            $flags[] = ['text' => 'Finance: ' . $e->financeReview->statusText(), 'cls' => 'bg-light text-dark'];
-        }
-
         return [
             'number' => $e->expense_number ?: 'NA',
             'status' => $e->withdrawn_at ? 'Withdrawn' : ucfirst((string) $e->status),

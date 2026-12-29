@@ -91,12 +91,7 @@ class MonthlyPayrollController extends Controller
                 ->orderBy('payroll_month', 'desc')
                 ->pluck('payroll_month');
 
-            // Finance module: these payslips are paid by Finance, not from this page.
-            $gate = app(\App\Services\Finance\SalaryFinanceGate::class);
-            $financeStart = $gate->startMonth($this->currentTenantId());
-            $financeReviews = $gate->reviewsFor($monthlyPayrolls->items());
-
-            return view('client.payroll.monthly-payroll.index', compact('monthlyPayrolls', 'users', 'months', 'cards', 'financeStart', 'financeReviews'));
+            return view('client.payroll.monthly-payroll.index', compact('monthlyPayrolls', 'users', 'months', 'cards'));
         } catch (\Exception $e) {
             Log::error('Monthly payroll index error: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Error loading payroll data: ' . $e->getMessage());
@@ -209,11 +204,7 @@ class MonthlyPayrollController extends Controller
             $canReopen = auth()->user()->can('reopen', $monthlyPayroll)
                 && $this->rbacService->can(auth()->user(), 'payroll', 'manage');
 
-            $gate = app(\App\Services\Finance\SalaryFinanceGate::class);
-            $paidByFinance = $gate->applies($monthlyPayroll);
-            $financeReview = $gate->reviewsFor([$monthlyPayroll])->first();
-
-            return view('client.payroll.monthly-payroll.show', compact('monthlyPayroll', 'bankDetails', 'userPayroll', 'canReopen', 'paidByFinance', 'financeReview'));
+            return view('client.payroll.monthly-payroll.show', compact('monthlyPayroll', 'bankDetails', 'userPayroll', 'canReopen'));
         } catch (\Exception $e) {
             Log::error('Monthly payroll show error: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Payroll record not found.');

@@ -364,7 +364,7 @@ class ExpenseController extends Controller
                 $expense->receipt_list = $this->attachments->receipts($expense);
                 return $expense;
             });
-            app(\App\Services\Finance\ExpenseFinanceGate::class)->loadStatus($expenses->getCollection(), (int) $authUser->tenant_id);
+
 
             // Get employees for filter dropdown
             $employeesQuery = User::where('status', 1)

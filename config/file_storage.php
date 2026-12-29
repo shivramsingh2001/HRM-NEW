@@ -153,12 +153,6 @@ return [
             'max' => 5120,
             'local_disk' => 'local',
         ],
-        'finance_proof' => [
-            'folder' => 'upload_new/finance/{tenant}/{year}',
-            'ext' => ['jpg', 'jpeg', 'png', 'pdf'],
-            'max' => 5120,
-            'local_disk' => 'local',
-        ],
         // Written by hrm-superadmin (same bucket). No {tenant}: a logo is uploaded
         // while provisioning, before the tenant row exists.
         'tenant_logo' => [
@@ -179,6 +173,6 @@ return [
     'legacy_roots' => [
         ['root' => public_path(), 'url' => '', 'prefixes' => ['uploads/', 'upload_new/']],
         ['root' => storage_path('app/public'), 'url' => 'storage/', 'prefixes' => ['attendance_files/', 'tenant-logos/']],
-        ['root' => storage_path('app/private'), 'url' => null, 'prefixes' => ['expense/', 'upload_new/expense/', 'upload_new/finance/']],
+        ['root' => storage_path('app/private'), 'url' => null, 'prefixes' => ['expense/', 'upload_new/expense/']],
     ],
 ];

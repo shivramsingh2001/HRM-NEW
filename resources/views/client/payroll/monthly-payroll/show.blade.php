@@ -551,19 +551,7 @@
                         <div class="payment-info">
                             <i class="feather-credit-card"></i> Paid on:
                             {{ \Carbon\Carbon::parse($monthlyPayroll->payment_date)->format('d M Y') }}
-                            @if ($monthlyPayroll->payment_mode)
-                                · {{ $monthlyPayroll->payment_mode }}
-                            @endif
-                            @if ($monthlyPayroll->transaction_reference)
-                                · Ref {{ $monthlyPayroll->transaction_reference }}
-                            @endif
                         </div>
-                    @endif
-                    @if ($financeReview)
-                        <div class="payment-info">Finance: {{ $financeReview->statusText() }}</div>
-                    @endif
-                    @if ($monthlyPayroll->isPaidWithoutReference())
-                        <div class="payment-info">No reference recorded</div>
                     @endif
                 </div>
             </div>
@@ -1070,14 +1058,37 @@
                                 <option value="processed"
                                     {{ $monthlyPayroll->payment_status == 'processed' ? 'selected' : '' }}>Processed
                                 </option>
-                                <option value="paid" @disabled($paidByFinance) @if ($paidByFinance) hidden @endif {{ $monthlyPayroll->payment_status == 'paid' ? 'selected' : '' }}>
+                                <option value="paid" {{ $monthlyPayroll->payment_status == 'paid' ? 'selected' : '' }}>
                                     Paid</option>
                                 <option value="cancelled"
                                     {{ $monthlyPayroll->payment_status == 'cancelled' ? 'selected' : '' }}>Cancelled
                                 </option>
                             </select>
                         </div>
-                        @include('client.payroll.monthly-payroll.partials._payment-fields')
+                        <div class="form-group" id="paymentDetails">
+                            <label>Payment Date</label>
+                            <input type="date" name="payment_date" class="form-control"
+                                value="{{ old('payment_date', $monthlyPayroll->payment_date ?? date('Y-m-d')) }}">
+
+                            <label class="mt-3">Payment Mode</label>
+                            <select name="payment_mode" class="form-control">
+                                <option value="">Select Mode</option>
+                                <option value="Bank Transfer"
+                                    {{ $monthlyPayroll->payment_mode == 'Bank Transfer' ? 'selected' : '' }}>Bank Transfer
+                                </option>
+                                <option value="Cheque" {{ $monthlyPayroll->payment_mode == 'Cheque' ? 'selected' : '' }}>
+                                    Cheque</option>
+                                <option value="Cash" {{ $monthlyPayroll->payment_mode == 'Cash' ? 'selected' : '' }}>
+                                    Cash</option>
+                                <option value="Online" {{ $monthlyPayroll->payment_mode == 'Online' ? 'selected' : '' }}>
+                                    Online</option>
+                            </select>
+
+                            <label class="mt-3">Transaction Reference</label>
+                            <input type="text" name="transaction_reference" class="form-control"
+                                value="{{ $monthlyPayroll->transaction_reference }}"
+                                placeholder="Cheque/Transaction No.">
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>
@@ -1091,8 +1102,18 @@
 @endsection
 
 @section('script-area')
-    <script src="{{ asset('assets/js/salary-payment-fields.js') }}?v={{ filemtime(public_path('assets/js/salary-payment-fields.js')) }}"></script>
     <script>
+        $(document).ready(function() {
+            // Toggle payment details based on status
+            $('#payment_status').change(function() {
+                if ($(this).val() == 'paid') {
+                    $('#paymentDetails').slideDown(200);
+                } else {
+                    $('#paymentDetails').slideUp(200);
+                }
+            }).trigger('change');
+        });
+
         function showStatusModal(id) {
             let url = "{{ route('monthly-payrolls.status', ':id') }}".replace(':id', id);
             $('#statusForm').attr('action', url);

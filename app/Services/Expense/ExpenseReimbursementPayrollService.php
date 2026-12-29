@@ -13,7 +13,6 @@ use App\Models\PayrollAuditLog;
 use App\Models\PayrollComponent;
 use App\Models\User;
 use App\Services\AuditLogger;
-use App\Services\Finance\ExpenseFinanceGate;
 use App\Support\ExpenseFeatures;
 use App\Support\Money;
 use Illuminate\Support\Collection;
@@ -50,7 +49,7 @@ class ExpenseReimbursementPayrollService
 {
     public const CODE = 'expense_reimbursement';
 
-    public function __construct(private ExpensePaymentService $payments, private AuditLogger $audit, private ExpenseFinanceGate $finance)
+    public function __construct(private ExpensePaymentService $payments, private AuditLogger $audit)
     {
     }
 
@@ -118,8 +117,6 @@ class ExpenseReimbursementPayrollService
                     $fail('Already sent to payroll (' . ($e->payroll_target_month ?: '—') . ').', 409);
                 } elseif ($postedPaid->has($id) || Money::toCents($e->paid_amount) > 0) {
                     $fail('Part of this reimbursement has already been paid by voucher — pay the rest by voucher.', 409);
-                } elseif ($why = $this->finance->payrollRefusal($e)) {
-                    $fail($why, 409);
                 } elseif ($slip = $this->payslipFor($tenantId, (int) $e->user_id, $yearMonth)) {
                     if ($slip->payment_status !== 'pending') {
                         $fail("The {$yearMonth} payslip is already {$slip->payment_status} — choose a later month.", 409);

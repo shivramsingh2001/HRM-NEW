@@ -10,7 +10,6 @@ use App\Models\ExpenseStatusHistory;
 use App\Models\ExpenseType;
 use App\Models\User;
 use App\Services\AuditLogger;
-use App\Services\Finance\ExpenseFinanceGate;
 use App\Support\Money;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +40,6 @@ class ExpenseService
         private ExpenseAttachmentService $attachments,
         private ExpensePolicyService $policy,
         private ExpenseBudgetService $budgets,
-        private ExpenseFinanceGate $finance,
     ) {
     }
 
@@ -360,7 +358,6 @@ class ExpenseService
             ]);
 
             if ($wasApproved) {
-                $this->finance->onReturned($expense, $actor, 'Withdrawn by the employee: ' . $reason);
                 $this->budgets->syncUsage($expense);   // an approved reimbursement stops counting as spend
             }
 
@@ -531,7 +528,6 @@ class ExpenseService
             'approved_at' => now(),
             'approval_remarks' => $remarks,
         ]);
-        $this->finance->onApproved($expense, $actor);
 
         $this->budgets->syncUsage($expense);
 
@@ -580,7 +576,6 @@ class ExpenseService
             'remarks' => "Created from the shortfall of settlement {$settlement->expense_number}",
         ]);
 
-        $this->finance->onApproved($child, $actor);
         $this->audit->record('tenant_user', $actor->id, (int) $settlement->tenant_id, 'expenses.shortfall_reimbursement_created', 'Expense', (int) $child->id, [],
             ['settlement_id' => $settlement->id, 'amount' => (string) $child->amount, 'covered_by_advance' => (string) Money::fromCents($coveredCents)]);
 

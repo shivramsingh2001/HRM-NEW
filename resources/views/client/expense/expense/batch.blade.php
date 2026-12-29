@@ -269,7 +269,6 @@
     </x-ui.page-header>
 
     <div class="main-content ex-page batch-page">
-        @include('client.expense._finance-notice')
         {{-- ============ Filters (one row) + lump-sum shortcut ============ --}}
         <x-ui.filter-card title="Filter Expenses">
             <div class="filter-row">

@@ -4,7 +4,6 @@
     <x-ui.page-header title="Reimbursements via Payroll" current="Via payroll" :crumbs="[['label' => 'Payments', 'url' => route('expense.payments.index')]]" :back="route('expense.payments.index')" />
 
     <div class="main-content" style="padding: 20px !important;">
-        @include('client.expense._finance-notice')
         @unless ($enabled)
             <div class="alert alert-warning">
                 Paying reimbursements through payroll is switched off for your company. Reimbursements already sent to

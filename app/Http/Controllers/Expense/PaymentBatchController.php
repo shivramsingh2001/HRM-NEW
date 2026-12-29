@@ -15,8 +15,6 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\Expense\ExpensePaymentService;
 use App\Services\ExpensePaymentNotificationService;
-use App\Services\Finance\ExpenseFinanceGate;
-use App\Services\Finance\FinanceAccess;
 use App\Services\RbacService;
 use App\Support\Money;
 use App\Traits\AuthorizesByScope;
@@ -35,9 +33,6 @@ use Illuminate\Support\Facades\Validator;
  * HTTP edge only: validate -> authorize -> ExpensePaymentService -> map errors -> notify.
  * Every route sits behind `permission:expenses,manage` and `feature:expense_bulk_payment`
  * (a Super Admin can switch the feature off per company).
- *
- * The voucher pages (index / show / csv / pdf / void) also serve Finance → Expense Vouchers
- * (`finance.expense-vouchers.*`), where the `finance:` middleware decides instead of the RBAC scope.
  *
  * Flow:  payable() lists what can be paid  ->  preview() dry-runs the selection
  *        ->  store() posts it as one voucher (idempotent)  ->  show/csv/pdf/void.
@@ -80,7 +75,6 @@ class PaymentBatchController extends Controller
             ->whereIn('requirement_type', [Expense::TYPE_ADVANCE, Expense::TYPE_REIMBURSEMENT]);
 
         $this->applyScope($query, 'user_id', $authUser, 'expenses', 'manage');
-        app(ExpenseFinanceGate::class)->limitPayable($query, $authUser);
 
         foreach (['user_id', 'requirement_type', 'project_id'] as $filter) {
             if ($request->filled($filter)) {
@@ -230,7 +224,7 @@ class PaymentBatchController extends Controller
         $query = ExpensePaymentBatch::with('creator:id,name');
 
         // Team-scoped payers only see vouchers they posted; company scope sees all.
-        if (! $this->inFinance() && app(RbacService::class)->scopeFor($authUser, 'expenses', 'manage') !== 'company') {
+        if (app(RbacService::class)->scopeFor($authUser, 'expenses', 'manage') !== 'company') {
             $query->where('created_by', $authUser->id);
         }
 
@@ -261,8 +255,6 @@ class PaymentBatchController extends Controller
             'stats' => $stats,
             'filters' => $request->all(),
             'paymentModes' => self::MODES,
-            'inFinance' => $this->inFinance(),
-            'routes' => $this->inFinance() ? 'finance.expense-vouchers.' : 'expense.vouchers.',
         ]);
     }
 
@@ -274,9 +266,6 @@ class PaymentBatchController extends Controller
             'batch' => $batch,
             'lines' => $this->lines($batch),
             'postedTotal' => Money::fromCents($batch->payments->where('status', 'posted')->sum(fn ($p) => Money::toCents($p->amount))),
-            'inFinance' => $this->inFinance(),
-            'routes' => $this->inFinance() ? 'finance.expense-vouchers.' : 'expense.vouchers.',
-            'canVoid' => ! $this->inFinance() || app(FinanceAccess::class)->can(Auth::user(), 'reverse'),
         ]);
     }
 
@@ -368,15 +357,9 @@ class PaymentBatchController extends Controller
 
     // ==================== HELPERS ====================
 
-    /** Opened from the Finance menu: finance access covers the whole company. */
-    private function inFinance(): bool
-    {
-        return request()->routeIs('finance.*');
-    }
-
     private function can(User $user): Closure
     {
-        return $this->inFinance() ? fn () => true : fn (int $ownerId) => $this->scopeCoversOwner($user, 'expenses', 'manage', $ownerId);
+        return fn (int $ownerId) => $this->scopeCoversOwner($user, 'expenses', 'manage', $ownerId);
     }
 
     /**
@@ -423,7 +406,7 @@ class PaymentBatchController extends Controller
         $authUser = Auth::user();
 
         $ownerIds = Expense::whereIn('id', $batch->payments->pluck('expense_id'))->pluck('user_id')->unique();
-        foreach ($this->inFinance() ? [] : $ownerIds as $ownerId) {
+        foreach ($ownerIds as $ownerId) {
             abort_unless($this->scopeCoversOwner($authUser, 'expenses', 'manage', (int) $ownerId), 403, 'This voucher includes an employee outside your scope.');
         }
 

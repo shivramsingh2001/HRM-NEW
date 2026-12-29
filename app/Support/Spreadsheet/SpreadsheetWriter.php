@@ -6,7 +6,7 @@ use RuntimeException;
 use ZipArchive;
 
 /**
- * Builds a minimal .xlsx (text cells unless `numbers` is on, bold header row, one or more
+ * Builds a minimal .xlsx (text cells only, bold header row, one or more
  * sheets) — enough for import templates and "rows that failed" files
  * without a spreadsheet package. Read back by SpreadsheetReader.
  *
@@ -18,13 +18,12 @@ use ZipArchive;
  *               e.g. 'Roles' or 'INDIRECT("City_"&B2)'. Only listed values are accepted.
  *  - text:      sheet name => 0-based column indexes formatted as Text, so Excel keeps what is
  *               typed (long numbers such as account numbers, leading zeros, dates as written).
- *  - numbers:   true = PHP int / float values become real number cells (1,234.50), so Excel can add them up.
  */
 class SpreadsheetWriter
 {
     /**
      * @param array<string,array<int,array<int,string|int|float|null>>> $sheets sheet name => rows (first row = header)
-     * @param array{hidden?:string[], names?:array<string,string>, dropdowns?:array<string,array<int,array{range:string, source:string|string[], error?:string}>>, text?:array<string,array<int,int>>, numbers?:bool} $options
+     * @param array{hidden?:string[], names?:array<string,string>, dropdowns?:array<string,array<int,array{range:string, source:string|string[], error?:string}>>, text?:array<string,array<int,int>>} $options
      * @return string path of a temporary .xlsx file (caller deletes it)
      */
     public function write(array $sheets, array $options = []): string
@@ -55,14 +54,13 @@ class SpreadsheetWriter
             .'<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
             .'<borders count="1"><border/></borders>'
             .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            .'<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            .'<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             .'<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
-            .'<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' // 2 = Text
-            .'<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' // 3 = #,##0.00
+            .'<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' // 2 = Text
             .'</styleSheet>');
 
         foreach ($names as $i => $name) {
-            $zip->addFromString('xl/worksheets/sheet'.($i + 1).'.xml', $this->sheet($sheets[$name], $dropdowns[$name] ?? [], $text[$name] ?? [], $options['numbers'] ?? false));
+            $zip->addFromString('xl/worksheets/sheet'.($i + 1).'.xml', $this->sheet($sheets[$name], $dropdowns[$name] ?? [], $text[$name] ?? []));
         }
         $zip->close();
 
@@ -177,7 +175,7 @@ class SpreadsheetWriter
      * @param array<int,array<string,mixed>> $dropdowns
      * @param array<int,int> $text column indexes formatted as Text
      */
-    private function sheet(array $rows, array $dropdowns = [], array $text = [], bool $numbers = false): string
+    private function sheet(array $rows, array $dropdowns = [], array $text = []): string
     {
         $width = max(1, ...array_map('count', $rows ?: [[]]));
         $cols = '';
@@ -197,10 +195,6 @@ class SpreadsheetWriter
             $rowNo = $r + 1;
             $xml .= '<row r="'.$rowNo.'">';
             foreach (array_values($cells) as $c => $value) {
-                if ($numbers && $r > 0 && (is_int($value) || is_float($value))) {
-                    $xml .= '<c r="'.self::column($c).$rowNo.'" s="3"><v>'.$value.'</v></c>';
-                    continue;
-                }
                 $style = $r === 0 ? ' s="1"' : (in_array($c, $text, true) ? ' s="2"' : '');
                 $escaped = htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
                 $xml .= '<c r="'.self::column($c).$rowNo.'" t="inlineStr"'.$style.'><is><t xml:space="preserve">'.$escaped.'</t></is></c>';

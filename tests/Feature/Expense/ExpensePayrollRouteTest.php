@@ -628,13 +628,13 @@ class ExpensePayrollRouteTest extends TestCase
         $this->linked($e2, $slipB);
 
         // single status change to paid
-        $this->as($this->admin)->patch(route('monthly-payrolls.status', $slipA->id), ['payment_status' => 'paid', 'payment_date' => '2031-03-31', 'payment_mode' => 'Bank Transfer', 'transaction_reference' => 'UTR-1'])->assertSessionHasNoErrors();
+        $this->as($this->admin)->patch(route('monthly-payrolls.status', $slipA->id), ['payment_status' => 'paid', 'payment_date' => '2031-03-31'])->assertSessionHasNoErrors();
         $this->assertSame('paid', $slipA->fresh()->payment_status);
         $this->assertSame('complete', $e1->fresh()->status);
         $this->assertSame('payroll', $e1->payments()->value('payment_mode'));
 
-        // bulk settles too
-        $this->as($this->admin)->post(route('monthly-payrolls.bulk-update'), ['ids' => [$slipB->id], 'payment_status' => 'paid', 'payment_date' => '2031-03-31', 'payment_mode' => 'Bank Transfer', 'transaction_reference' => 'UTR-1'])->assertSessionHasNoErrors();
+        // bulk (a query-builder update — no model events) still settles
+        $this->as($this->admin)->post(route('monthly-payrolls.bulk-update'), ['ids' => [$slipB->id], 'payment_status' => 'paid'])->assertSessionHasNoErrors();
         $this->assertSame('complete', $e2->fresh()->status, 'bulk-paid settles too');
 
         // reopen (paid -> pending) reverses
@@ -657,7 +657,7 @@ class ExpensePayrollRouteTest extends TestCase
         $this->linked($e, $slip);
         $e->update(['status' => 'cancelled']);
 
-        $this->as($this->admin)->patch(route('monthly-payrolls.status', $slip->id), ['payment_status' => 'paid', 'payment_date' => '2031-03-31', 'payment_mode' => 'Bank Transfer', 'transaction_reference' => 'UTR-1'])
+        $this->as($this->admin)->patch(route('monthly-payrolls.status', $slip->id), ['payment_status' => 'paid', 'payment_date' => '2031-03-31'])
             ->assertSessionHas('error');
 
         $this->assertSame('pending', $slip->fresh()->payment_status, 'the status change rolled back with the failed settlement');
