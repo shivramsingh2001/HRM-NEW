@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class FloatingWeekoffDay extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $guarded = [];
 

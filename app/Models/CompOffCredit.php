@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CompOffCredit extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $guarded = [];
 

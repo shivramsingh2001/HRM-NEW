@@ -8,9 +8,14 @@ use Illuminate\Database\Eloquent\Model;
 use App\Traits\TenantTrait;
 use App\Traits\LogsPayrollActivity;
 
+/**
+ * @property int|null $company_id
+ * @property array<string, mixed>|null $company_details
+ */
 class MonthlyPayroll extends Model
 {
     use TenantTrait, HasFactory, LogsPayrollActivity;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $table = 'monthly_payrolls';
 
@@ -75,9 +80,16 @@ class MonthlyPayroll extends Model
         'overtime_hours_calculated',
         'half_days',
         'engine_version',
+        'company_id',
+        'company_details',
     ];
 
+    /** Group Companies: kept out of JSON, the mobile API must not change shape. */
+    protected $hidden = ['company_id', 'company_details'];
+
     protected $casts = [
+        'company_id' => 'integer',
+        'company_details' => 'array',
         'processing_date' => 'date',
         'payment_date' => 'date',
         'total_working_days' => 'integer',

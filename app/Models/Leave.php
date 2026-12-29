@@ -21,6 +21,7 @@ use App\Traits\TenantTrait;
 class Leave extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
     
     protected $guarded = [];
 

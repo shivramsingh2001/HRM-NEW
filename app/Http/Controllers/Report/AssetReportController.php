@@ -7,6 +7,7 @@ use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\CompanyBranch;
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,12 +31,21 @@ class AssetReportController extends Controller
         return $authUser;
     }
 
+    /** Company filter: assets that someone of that company has now. */
+    private function heldInCompany($assets, Request $request)
+    {
+        $companies = app(EmployeeCompany::class);
+        $id = $companies->picked($request->query('company'));
+
+        return $id === null ? $assets : $companies->only($assets->whereNotNull('current_assignee_id'), 'current_assignee_id', $id);
+    }
+
     public function register(Request $request)
     {
         try {
             $this->authorizeReportAccess();
 
-            $query = Asset::with(['category', 'type', 'vendor', 'branch', 'currentAssigneeUser']);
+            $query = $this->heldInCompany(Asset::with(['category', 'type', 'vendor', 'branch', 'currentAssigneeUser']), $request);
 
             $query
                 ->when($request->get('category_id'), fn ($q, $v) => $q->where('asset_category_id', $v))
@@ -64,7 +74,7 @@ class AssetReportController extends Controller
     {
         $this->authorizeReportAccess();
 
-        $query = Asset::with(['category', 'type', 'vendor', 'branch', 'currentAssigneeUser']);
+        $query = $this->heldInCompany(Asset::with(['category', 'type', 'vendor', 'branch', 'currentAssigneeUser']), $request);
         $query
             ->when($request->get('category_id'), fn ($q, $v) => $q->where('asset_category_id', $v))
             ->when($request->get('status'), fn ($q, $v) => $q->where('status', $v))
@@ -105,7 +115,7 @@ class AssetReportController extends Controller
         try {
             $this->authorizeReportAccess();
 
-            $users = User::where('status', 1)
+            $users = app(EmployeeCompany::class)->onlyPicked(User::where('status', 1), 'users.id', $request->query('company'))
                 ->whereHas('assetAssignments')
                 ->with(['assetAssignments' => function ($q) {
                     $q->with('asset.category')->orderByDesc('assigned_at');
@@ -164,7 +174,7 @@ class AssetReportController extends Controller
 
             $days = (int) $request->get('days', 90);
 
-            $assets = Asset::with(['category', 'branch', 'currentAssigneeUser'])
+            $assets = $this->heldInCompany(Asset::with(['category', 'branch', 'currentAssigneeUser']), $request)
                 ->whereNotNull('warranty_end_date')
                 ->where('warranty_end_date', '<=', now()->addDays($days))
                 ->when($request->get('branch_id'), fn ($q, $v) => $q->where('branch_id', $v))

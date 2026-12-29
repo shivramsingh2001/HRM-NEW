@@ -1,5 +1,5 @@
 /*
- * Department / designation / branch detail page: add several employees, remove one.
+ * Department / designation / branch / group company detail page: add several employees, remove one.
  * Markup: client/partials/org-members.
  */
 (function () {
@@ -20,6 +20,10 @@
         return json;
     }
 
+    /* Company page only: date and reason of the transfer. */
+    const transfer = form => form.elements.transfer_date
+        ? { transfer_date: form.elements.transfer_date.value || null, transfer_reason: form.elements.transfer_reason.value || null } : {};
+
     function bindAdd(form) {
         const select = $('#orgAddEmployees'), button = form.querySelector('[type="submit"]');
         const note = $id('orgMoveNote'), failedList = $id('orgAddFailed');
@@ -39,7 +43,7 @@
         }
         select.on('change', refresh);
 
-        // Branch page: adds everyone, or one department, to those already chosen.
+        // Branch and company page: adds everyone, or one department, to those already chosen.
         const quick = $id('orgQuick');
         if (quick) quick.addEventListener('change', () => {
             if (!quick.value) return;
@@ -58,7 +62,7 @@
             let error = null;
             try {
                 for (let i = 0; i < ids.length; i += CHUNK) {
-                    const { data } = await send(form.dataset.url, { action: form.dataset.field, value: Number(form.dataset.group), user_ids: ids.slice(i, i + CHUNK) });
+                    const { data } = await send(form.dataset.url, Object.assign({ action: form.dataset.field, value: Number(form.dataset.group), user_ids: ids.slice(i, i + CHUNK) }, transfer(form)));
                     saved = saved || data.updated.length > 0;
                     failed.push(...data.failed);
                 }
@@ -102,7 +106,7 @@
             if (button.disabled) return;
             button.disabled = true;
             try {
-                const { message } = await send(form.dataset.url, { field: form.dataset.field, group_id: Number(form.dataset.group), user_id: userId });
+                const { message } = await send(form.dataset.url, Object.assign({ field: form.dataset.field, group_id: Number(form.dataset.group), user_id: userId }, transfer(form)));
                 toastr.success(message);
                 setTimeout(() => location.reload(), 700);
             } catch (e) {

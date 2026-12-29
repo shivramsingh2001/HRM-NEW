@@ -5,6 +5,8 @@ namespace App\Services\Payroll;
 use App\Models\MonthlyPayroll;
 use App\Models\PayrollComponent;
 use App\Models\User;
+use App\Services\Company\CompanyTransfers;
+use App\Services\Company\EmployeeCompany;
 use App\Services\Payroll\Legacy\LegacyPayrollCalculator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -26,6 +28,8 @@ class PayrollRunService
         private LegacyPayrollCalculator $calculator,
         private PayslipWriter $payslips,
         private LoanDeductionService $loanDeductionService,
+        private EmployeeCompany $companies,
+        private CompanyTransfers $transfers,
     ) {}
 
     /** Legacy fixed-column engine: calculate + save one employee's payslip. */
@@ -69,12 +73,14 @@ class PayrollRunService
     public function eligibleEmployeesQuery(?int $tenantId)
     {
         return $this->usesDynamicEngine($tenantId)
-            ? User::where('status', 1)->whereHas('currentDynamicPayrollStructure')
-            : User::where('status', 1)->whereHas('userPayrolls', fn ($q) => $q->where('is_current', true));
+            ? User::mine()->where('status', 1)->whereHas('currentDynamicPayrollStructure')
+            : User::mine()->where('status', 1)->whereHas('userPayrolls', fn ($q) => $q->where('is_current', true));
     }
 
     /**
      * Process $yearMonth for every eligible employee ('all') or the selected ones.
+     *
+     * With $companyId (Group Companies) only the people who were in that company at the end of the month.
      *
      * Employees whose payslip for the month is already processed / paid are
      * skipped (listed in 'skipped'), never replaced.
@@ -90,7 +96,8 @@ class PayrollRunService
         array $selectedIds,
         bool $includeOvertime,
         bool $includeLoanDeductions,
-        bool $forceReprocess
+        bool $forceReprocess,
+        ?int $companyId = null
     ): array {
         try {
             DB::beginTransaction();
@@ -123,6 +130,9 @@ class PayrollRunService
             }
 
             $employees = $employeeQuery->get();
+            if ($companyId !== null && $this->companies->enabled()) {
+                $employees = $this->transfers->inCompanyOn($employees, $companyId, $endDate); // someone transferred since is still paid by the old one
+            }
 
             if ($employees->isEmpty()) {
                 throw new PayrollRunException('No eligible employees found with active payroll assignments.');

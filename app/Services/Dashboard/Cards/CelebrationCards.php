@@ -3,6 +3,7 @@
 namespace App\Services\Dashboard\Cards;
 
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
 use Carbon\Carbon;
 
 /**
@@ -11,11 +12,11 @@ use Carbon\Carbon;
  */
 class CelebrationCards
 {
-    public function upcomingBirthdays()
+    public function upcomingBirthdays(?int $companyId = null)
     {
         $today = Carbon::today();
 
-        $users = User::join('user_basic_details', 'users.id', '=', 'user_basic_details.user_id')
+        $users = app(EmployeeCompany::class)->only(User::query(), 'users.id', $companyId)->join('user_basic_details', 'users.id', '=', 'user_basic_details.user_id')
             ->whereNotNull('user_basic_details.dob')
             ->where('users.status', 1)
             ->select('users.id', 'users.name', 'user_basic_details.dob', 'user_basic_details.profile_image')
@@ -52,11 +53,11 @@ class CelebrationCards
         return array_slice($birthdays, 0, 5);
     }
 
-    public function upcomingAnniversaries()
+    public function upcomingAnniversaries(?int $companyId = null)
     {
         $today = Carbon::today();
 
-        $users = User::join('user_job_details', 'users.id', '=', 'user_job_details.user_id')
+        $users = app(EmployeeCompany::class)->only(User::query(), 'users.id', $companyId)->join('user_job_details', 'users.id', '=', 'user_job_details.user_id')
             ->whereNotNull('user_job_details.joining_date')
             ->where('users.status', 1)
             ->select('users.id', 'users.name', 'user_job_details.joining_date as joined_on', 'user_basic_details.profile_image') // alias: User::getJoiningDateAttribute() would lazy-load jobDetails per row

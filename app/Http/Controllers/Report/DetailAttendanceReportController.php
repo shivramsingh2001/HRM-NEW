@@ -370,7 +370,7 @@ class DetailAttendanceReportController extends Controller
             $paginated = $reportCollection->slice(($currentPage - 1) * $perPage, $perPage);
 
             // Get unique employees for dropdown with tenant filter
-            $employees = DB::table('users')
+            $employees = app(\App\Services\Company\CompanyAccess::class)->limit(DB::table('users'), 'users.id')
                 ->select('id', 'name', 'employee_id', 'email')
                 ->where('tenant_id', $tenantId)
                 ->where('status', 1)

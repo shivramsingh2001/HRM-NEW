@@ -106,8 +106,8 @@ class EmployeeProvisioningService
                 $primaryReportingHeadId = $offer->reporting_head;
             }
 
-            UserJobDetail::create([
-                'user_id' => $user->id,
+            app(\App\Services\Company\EmployeeCompany::class)->startOf($user);
+            UserJobDetail::updateOrCreate(['user_id' => $user->id], [
                 'department' => $offer->department_id,
                 'designation' => $offer->designation_id,
                 'reporting_head' => $primaryReportingHeadId,

@@ -91,6 +91,7 @@ class AuditLogQuery
         if ($f['user_id']) {
             $q->where('s.subject_user_id', $f['user_id']);
         }
+        app(\App\Services\Company\CompanyAccess::class)->limit($q, 's.subject_user_id'); // HR limited to some group companies
         if ($f['search'] !== '') {
             $like = '%'.addcslashes($f['search'], '%_\\').'%';
             $q->where(fn ($w) => $w->where('s.action', 'like', $like)->orWhere('s.entity_type', 'like', $like)

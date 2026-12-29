@@ -215,7 +215,7 @@ class AttendanceNotificationService
 
         // 2. Get all HR users, 3. all Admin users — of the employee's own company
         foreach (['hr', 'admin'] as $role) {
-            foreach ($this->getUsersByRole($role, $tenantId) as $user) {
+            foreach (app(\App\Services\Company\CompanyAccess::class)->onlyConcerned($this->getUsersByRole($role, $tenantId), (int) $employeeId) as $user) {
                 $recipients->push($user);
             }
         }

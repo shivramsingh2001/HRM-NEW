@@ -367,7 +367,7 @@ class ExpenseController extends Controller
 
 
             // Get employees for filter dropdown
-            $employeesQuery = User::where('status', 1)
+            $employeesQuery = User::mine()->where('status', 1)
                 ->with(['jobDetails']);
 
             if ($needsOwnerFilter) {

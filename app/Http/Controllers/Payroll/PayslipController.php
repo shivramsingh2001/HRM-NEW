@@ -42,7 +42,7 @@ class PayslipController extends Controller
 
             $bankDetails = $this->context->bankDetails((int) $monthlyPayroll->user_id, $tenantId);
 
-            $company = $this->context->company($tenantId);
+            $company = $this->context->company($tenantId, $monthlyPayroll);
 
             $pdf = Pdf::loadView('client.payroll.monthly-payroll.pdf', [
                 'monthlyPayroll' => $monthlyPayroll,
@@ -154,7 +154,7 @@ class PayslipController extends Controller
 
             $bankDetails = $this->context->bankDetails((int) $monthlyPayroll->user_id, $this->currentTenantId());
 
-            $company = $this->context->company($this->currentTenantId());
+            $company = $this->context->company($this->currentTenantId(), $monthlyPayroll);
 
             $pdf = Pdf::loadView('client.payroll.monthly-payroll.pdf', [
                 'monthlyPayroll' => $monthlyPayroll,
@@ -203,7 +203,7 @@ class PayslipController extends Controller
 
             $bankDetails = $this->context->bankDetails((int) $monthlyPayroll->user_id, $this->currentTenantId());
 
-            $company = $this->context->company($this->currentTenantId());
+            $company = $this->context->company($this->currentTenantId(), $monthlyPayroll);
 
             $pdf = Pdf::loadView('client.payroll.monthly-payroll.pdf', [
                 'monthlyPayroll' => $monthlyPayroll,

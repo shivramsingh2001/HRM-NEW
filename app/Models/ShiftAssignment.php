@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\LimitedToHrCompanies;
 use App\Traits\TenantTrait;
 
 class ShiftAssignment extends Model
 {
+    use LimitedToHrCompanies;
     use TenantTrait;
 
     protected $guarded = [];

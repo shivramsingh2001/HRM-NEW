@@ -4,6 +4,7 @@ namespace App\Services\Dashboard\Cards;
 
 use App\Models\Holiday;
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -17,12 +18,12 @@ class PerformanceCards
      * Top 5 performers for a given month, ranked by attendance regularity.
      * $month expects 'Y-m' (e.g. '2026-09'); defaults to the current month.
      */
-    public function topPerformers($month = null)
+    public function topPerformers($month = null, ?int $companyId = null)
     {
         $monthDate = $month ? Carbon::createFromFormat('Y-m', $month)->startOfMonth() : Carbon::now();
         $workingDays = max(1, $this->getWorkingDaysThisMonth($monthDate));
 
-        $employees = User::leftJoin('user_basic_details', 'users.id', '=', 'user_basic_details.user_id')
+        $employees = app(EmployeeCompany::class)->only(User::query(), 'users.id', $companyId)->leftJoin('user_basic_details', 'users.id', '=', 'user_basic_details.user_id')
             ->leftJoin('attendances', function ($join) use ($monthDate) {
                 $join->on('users.id', '=', 'attendances.user_id')
                     ->whereMonth('attendances.date', $monthDate->month)

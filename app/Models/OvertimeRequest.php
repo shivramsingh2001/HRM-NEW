@@ -30,6 +30,7 @@ class OvertimeRequest extends Model
     protected string $auditModule = 'overtime_request';
 
     use TenantTrait ;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $fillable = [
         'tenant_id',

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SiteVisit extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $fillable = [
         'tenant_id', 'user_id', 'site_id', 'visit_date', 'visited_at',

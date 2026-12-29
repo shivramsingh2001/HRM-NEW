@@ -331,7 +331,7 @@ class ShiftActivityReportController extends Controller
 
     private function options(int $tenantId): array
     {
-        $employees = User::where('tenant_id', $tenantId)->where('role', '!=', 'superadmin');
+        $employees = User::mine()->where('tenant_id', $tenantId)->where('role', '!=', 'superadmin');
         if (Auth::user()->role === 'manager') {
             $employees->managedBy(Auth::id());
         }

@@ -558,6 +558,9 @@
             <div class="payroll-meta-row">
                 <span><i class="feather-calendar"></i>
                     {{ \Carbon\Carbon::createFromFormat('Y-m', $monthlyPayroll->payroll_month)->format('F Y') }}</span>
+                @if ($monthlyPayroll->company_details)
+                    <span title="Company of this payslip"><i class="feather-briefcase"></i> {{ $monthlyPayroll->company_details['name'] ?? '' }}</span>
+                @endif
                 @if ($monthlyPayroll->UserPayroll)
                     <span><i class="feather-tag"></i> Code:
                         {{ $monthlyPayroll->UserPayroll->payroll_code ?? 'N/A' }}</span>

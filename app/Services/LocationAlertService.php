@@ -111,7 +111,7 @@ class LocationAlertService
 
       
 
-        foreach ($hrUsers as $hr) {
+        foreach (app(\App\Services\Company\CompanyAccess::class)->onlyConcerned($hrUsers, (int) $user->id) as $hr) {
             // Don't add if already added (reporting head might also be HR)
             if (!$recipients->contains('id', $hr->id)) {
                 $recipients->push($hr);

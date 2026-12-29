@@ -1,8 +1,9 @@
 {{--
-    Branch / Department / Designation / Attendance Location dropdowns for the
+    Company / Branch / Department / Designation / Attendance Location dropdowns for the
     attendance reports' filter row (applied server-side by the
     App\Http\Controllers\Concerns\FiltersReportEmployees trait). Each one submits
-    the form on change. Branch only shows when the plan has the Branches module.
+    the form on change. Branch only shows when the plan has the
+    Branches module, Company with Group Companies.
 
     @include('client.report.partials.employee-filters', [
         'selectClass' => 'form-control-sm-custom',   // the page's own input class
@@ -27,6 +28,10 @@
     $efDeptVal = $efCur($efDept, $efDept === 'department' ? 'department_id' : 'department');
     $efDesigVal = $efCur($efDesig, $efDesig === 'designation' ? 'designation_id' : 'designation');
 @endphp
+
+@if (! in_array('company', $efExcept, true))
+    @include('client.report.partials.company-filter', ['selectClass' => $efClass])
+@endif
 
 @if (! in_array('branch', $efExcept, true))
     @feature('branches')

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Payroll;
 
 use App\Http\Controllers\Controller;
 use App\Models\StatutoryPtSlab;
+use App\Services\Company\EmployeeCompany;
 use App\Models\StatutoryRateConfig;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  */
 class StatutoryComplianceController extends Controller
 {
-    public function index()
+    public function index(EmployeeCompany $companies)
     {
         $tenantId = app('current_tenant')->id;
 
@@ -33,7 +34,12 @@ class StatutoryComplianceController extends Controller
 
         $ptSlabs = StatutoryPtSlab::orderBy('state_code')->orderBy('gross_salary_min')->get()->groupBy('state_code');
 
-        return view('client.payroll.compliance.index', compact('rateConfigs', 'ptSlabs'));
+        // Group Companies: PT follows the state of the employee's company, so each state needs its slabs.
+        $companyStates = $companies->activeStates();
+        $known = $ptSlabs->keys()->map(fn ($state) => mb_strtolower(trim((string) $state)))->all();
+        $statesWithoutSlabs = $companyStates->reject(fn ($names, string $state) => in_array(mb_strtolower($state), $known, true));
+
+        return view('client.payroll.compliance.index', compact('rateConfigs', 'ptSlabs', 'companyStates', 'statesWithoutSlabs'));
     }
 
     public function updateRate(Request $request, string $type)

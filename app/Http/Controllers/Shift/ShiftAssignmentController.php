@@ -484,11 +484,11 @@ class ShiftAssignmentController extends Controller
     private function getUserIdsForAssignment($request)
     {
         if ($request->assign_type === 'all') {
-            return User::where('status', 1)->pluck('id')->toArray();
+            return User::mine()->where('status', 1)->pluck('id')->toArray();
         }
 
         if ($request->assign_type === 'department') {
-            return User::whereHas('jobDetails', function ($query) use ($request) {
+            return User::mine()->whereHas('jobDetails', function ($query) use ($request) {
                 $query->where('department', $request->department_id);
             })->where('status', 1)->pluck('id')->toArray();
         }

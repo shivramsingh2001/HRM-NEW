@@ -500,7 +500,7 @@ class LeaveController extends Controller
             ->get(['id', 'name']);
 
         // Get employees for filter dropdown using Eloquent with proper relationship
-        $employeesQuery = User::where('status', 1)
+        $employeesQuery = User::mine()->where('status', 1)
             ->with(['jobDetails']);
 
         if ($isTeamScoped) {

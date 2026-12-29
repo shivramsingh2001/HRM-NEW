@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Professional Tax slab — state-specific and genuinely row-per-band, hence
- * tabular rather than JSON. Resolution uses tenants.state as the default
- * work state.
+ * tabular rather than JSON. state_code = full state name; the state comes
+ * from PayslipCompany::stateFor().
  */
 class StatutoryPtSlab extends Model
 {

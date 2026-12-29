@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Services\Attendance\PolicyResolver;
 use App\Services\Attendance\TenantShiftResolver;
 use App\Services\EmployeePolicyService;
+use App\Services\Company\CompanyTransfers;
+use App\Services\Company\EmployeeCompany;
 use App\Services\FeatureService;
 use App\Services\Performance\PerformancePolicyResolver;
 use App\Services\RbacService;
@@ -112,7 +114,7 @@ class EmployeeProfileController extends Controller
             abort(404);
         }
 
-        return User::withoutGlobalScopes()
+        return User::withoutGlobalScopes()->mine()
             ->where('id', $id)
             ->where('tenant_id', Auth::user()->tenant_id)
             ->where('role', '!=', 'admin')
@@ -146,6 +148,7 @@ class EmployeeProfileController extends Controller
                 ->whereNotIn('tasks.status', ['completed', 'cancelled'])->count(),
             'assets' => DB::table('asset_assignments')->where('tenant_id', $tenantId)->where('user_id', $user->id)
                 ->whereIn('status', ['accepted', 'pending_acceptance'])->count(),
+            'transfers' => app(EmployeeCompany::class)->enabled() ? app(CompanyTransfers::class)->history((int) $user->id) : collect(),
         ];
     }
 

@@ -6,6 +6,7 @@ use App\Exceptions\ReportScheduleException;
 use App\Models\ReportSchedule;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
 use App\Support\ReportCatalog;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -51,6 +52,10 @@ class ReportFileGenerator
         $resolved = ReportCatalog::periodQuery($period, $now);
 
         $this->actAs($owner, $tenant);
+        if (! empty($schedule->filters['company_id']) && ! app(EmployeeCompany::class)->enabled()) {
+            // Never send everyone's data to the people who asked for one company.
+            throw new ReportScheduleException('This schedule is for one company, but Group Companies is turned off.', true);
+        }
 
         return $this->produce($schedule->report_key, $resolved, ReportCatalog::filterQuery($schedule->filters), $tenant);
     }

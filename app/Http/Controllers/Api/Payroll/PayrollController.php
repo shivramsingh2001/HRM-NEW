@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MonthlyPayroll;
 use App\Models\User;
 use App\Models\Tenant;
+use App\Services\Payroll\PayslipContext;
 use App\Traits\ResolvesCurrentTenant;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -161,7 +162,7 @@ class PayrollController extends Controller
 
             // Get tenant/company details
             $tenant_id = $this->currentTenantId($user);
-            $company = DB::table('tenants')->where('id', $tenant_id)->first();
+            $company = app(PayslipContext::class)->company($tenant_id, $monthlyPayroll);
 
             // Generate PDF
             $pdf = Pdf::loadView('client.payroll.monthly-payroll.pdf', [
@@ -243,7 +244,7 @@ class PayrollController extends Controller
 
             // Get tenant/company details
             $tenant_id = $this->currentTenantId($user);
-            $company = DB::table('tenants')->where('id', $tenant_id)->first();
+            $company = app(PayslipContext::class)->company($tenant_id, $monthlyPayroll);
 
             // Generate PDF
             $pdf = Pdf::loadView('client.payroll.monthly-payroll.pdf', [
@@ -302,7 +303,7 @@ class PayrollController extends Controller
 
             // Get tenant/company details
             $tenant_id = $this->currentTenantId($user);
-            $company = DB::table('tenants')->where('id', $tenant_id)->first();
+            $company = app(PayslipContext::class)->company($tenant_id, $monthlyPayroll);
 
             // Generate PDF
             $pdf = Pdf::loadView('client.payroll.monthly-payroll.pdf', [

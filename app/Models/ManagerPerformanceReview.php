@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 class ManagerPerformanceReview extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
     protected $table = 'manager_performance_reviews';
     
     protected $fillable = [

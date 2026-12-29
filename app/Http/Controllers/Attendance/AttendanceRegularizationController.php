@@ -738,7 +738,7 @@ class AttendanceRegularizationController extends Controller
         $rejectedRequests = (clone $statsQuery)->where('status', 'rejected')->count();
         
         // Get all employees for filter dropdown
-        $employees = User::where('tenant_id', $authUser->tenant_id)
+        $employees = User::mine()->where('tenant_id', $authUser->tenant_id)
             ->orderBy('name')
             ->get();
      

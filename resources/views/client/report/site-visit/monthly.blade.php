@@ -13,6 +13,7 @@
         <x-ui.filter-card title="Filter Report" :clear-url="request()->hasAny(['month', 'user_id']) ? route('report.site-visit.monthly.index') : null">
             <form method="GET" class="d-flex flex-wrap gap-2 filter-row">
                 <input type="month" name="month" class="form-control form-control-sm" style="width:auto;" value="{{ $month }}" max="{{ now()->format('Y-m') }}" onchange="this.form.submit()">
+                @include('client.report.partials.company-filter', ['selectClass' => 'form-control form-control-sm', 'wrapClass' => '', 'style' => 'width:auto;'])
                 <select name="user_id" class="form-control form-control-sm" style="width:auto;" onchange="this.form.submit()">
                     <option value="">All Employees</option>
                     @foreach ($employees as $e)

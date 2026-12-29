@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class AttendanceTrackingSession extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $guarded = [];
 

@@ -26,7 +26,7 @@ trait RaisesOnBehalf
 
         $id = $request->input('user_id');
         $employee = ctype_digit((string) $id)
-            ? User::withoutGlobalScopes()->where('tenant_id', $actor->tenant_id)->where('status', 1)->find((int) $id)
+            ? User::withoutGlobalScopes()->mine()->where('tenant_id', $actor->tenant_id)->where('status', 1)->find((int) $id)
             : null;
 
         if (! $employee) {
@@ -49,7 +49,7 @@ trait RaisesOnBehalf
     /** Employees for the form's picker: active, same company. */
     protected function onBehalfEmployees()
     {
-        return User::withoutGlobalScopes()->where('tenant_id', Auth::user()->tenant_id)->where('status', 1)
+        return User::withoutGlobalScopes()->mine()->where('tenant_id', Auth::user()->tenant_id)->where('status', 1)
             ->orderBy('name')->get(['id', 'name', 'employee_id']);
     }
 }

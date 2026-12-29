@@ -3,6 +3,7 @@
 namespace App\Traits;
 
 use App\Models\User;
+use App\Services\Company\CompanyAccess;
 use App\Services\RbacService;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -46,7 +47,7 @@ trait AuthorizesByScope
         }
 
         if ($scope === 'company') {
-            return $query;
+            return app(CompanyAccess::class)->limit($query, $ownerColumn); // an HR user limited to some group companies
         }
 
         if ($scope === 'own') {
@@ -81,7 +82,7 @@ trait AuthorizesByScope
             return false;
         }
         if ($scope === 'company') {
-            return true;
+            return app(CompanyAccess::class)->allows($ownerUserId, $user);
         }
         if ($scope === 'own') {
             return $ownerUserId === $user->id;

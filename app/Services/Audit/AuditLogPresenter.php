@@ -22,7 +22,7 @@ class AuditLogPresenter
         'employee_bank' => 'Employee · Bank', 'employee_address' => 'Employee · Address', 'company_settings' => 'Company Policies',
         'auth' => 'Login & security', 'attendance' => 'Attendance', 'shift' => 'Shift', 'payroll' => 'Payroll',
         'overtime_request' => 'Overtime', 'expenses' => 'Expenses', 'requests' => 'Requests (WFH / Travel)',
-        'branch' => 'Branch', 'biometric_device' => 'Biometric Terminal', 'tenant' => 'Company (Super Admin)',
+        'branch' => 'Branch', 'company' => 'Group Company', 'biometric_device' => 'Biometric Terminal', 'tenant' => 'Company (Super Admin)',
         'impersonation' => 'Super Admin login-as', 'activity' => 'Activity', 'audit_log' => 'Audit Log',
     ];
 
@@ -34,9 +34,10 @@ class AuditLogPresenter
     private const FIELD_LABELS = [
         'user_job_details.type' => 'Work Type', 'attendance_type' => 'Attendance Method', 'face_register' => 'Face Register',
         'location_tracking_enabled' => 'Field Tracking', 'reporting_head' => 'Reporting Head', 'reporting_heads' => 'Reporting Heads',
-        'office_branch' => 'Attendance Location', 'attendance_locations' => 'Attendance Locations', 'branch_id' => 'Branch', 'employee_id' => 'Employee ID', 'contact' => 'Mobile',
+        'office_branch' => 'Attendance Location', 'attendance_locations' => 'Attendance Locations', 'branch_id' => 'Branch', 'company_id' => 'Company', 'from_company_id' => 'From Company', 'to_company_id' => 'To Company', 'effective_date' => 'Transfer Date', 'first_hire_date' => 'First Hire Date', 'employee_id' => 'Employee ID', 'contact' => 'Mobile',
         'dob' => 'Date of Birth', 'ifsc' => 'IFSC', 'uan_no' => 'UAN', 'pf_no' => 'PF No.', 'esic_no' => 'ESIC No.', 'esi_no' => 'ESI No.',
-        'pan_no' => 'PAN', 'aadhaar_no' => 'Aadhaar', 'role_id' => 'Role', 'shift_date' => 'Shift Date', 'project_head' => 'Project Head',
+        'pan_no' => 'PAN', 'aadhaar_no' => 'Aadhaar', 'gstnumber' => 'GST Number', 'pannumber' => 'PAN',
+        'tan_number' => 'TAN', 'pf_number' => 'PF Number', 'esi_number' => 'ESI Number', 'pt_number' => 'PT Number', 'lin_number' => 'LIN', 'role_id' => 'Role', 'shift_date' => 'Shift Date', 'project_head' => 'Project Head',
         'approved_by' => 'Approved By', 'created_by' => 'Created By', 'user_id' => 'Employee', 'default_shift_id' => 'Default Shift',
         'leave_type_id' => 'Leave Type', 'salary' => 'Gross Salary', 'status' => 'Status',
     ];
@@ -44,7 +45,7 @@ class AuditLogPresenter
     /** field => table whose `name` to show. */
     private const REFS = [
         'department' => 'departments', 'department_id' => 'departments', 'designation' => 'designations', 'designation_id' => 'designations',
-        'branch_id' => 'company_branches', 'office_branch' => 'attendance_locations', 'attendance_locations' => 'attendance_locations', 'reporting_head' => 'users', 'reporting_heads' => 'users',
+        'branch_id' => 'company_branches', 'company_id' => 'companies', 'from_company_id' => 'companies', 'to_company_id' => 'companies', 'office_branch' => 'attendance_locations', 'attendance_locations' => 'attendance_locations', 'reporting_head' => 'users', 'reporting_heads' => 'users',
         'approved_by' => 'users', 'created_by' => 'users', 'project_head' => 'users', 'group_lead_id' => 'users', 'user_id' => 'users',
         'shift_id' => 'shifts', 'default_shift_id' => 'shifts', 'leave_type_id' => 'leave_types',
     ];

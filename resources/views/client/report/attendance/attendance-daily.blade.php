@@ -864,7 +864,7 @@
                     <i class="feather-filter"></i>
                     Filter Report
                     @php
-                        $activeFilterCount = collect(request()->only(['date', 'user_id', 'status', 'search', 'branch_id', 'department', 'designation', 'location_id']))
+                        $activeFilterCount = collect(request()->only(['date', 'user_id', 'status', 'search', 'company', 'branch_id', 'department', 'designation', 'location_id']))
                             ->filter()
                             ->count();
                     @endphp
@@ -872,7 +872,7 @@
                         <span>{{ $activeFilterCount }} active</span>
                     @endif
                 </div>
-                @if (request()->hasAny(['date', 'user_id', 'status', 'search', 'branch_id', 'department', 'designation', 'location_id']))
+                @if (request()->hasAny(['date', 'user_id', 'status', 'search', 'company', 'branch_id', 'department', 'designation', 'location_id']))
                     <a href="{{ route('report.attendance.day.index') }}" class="clear-all-link">
                         <i class="feather-x"></i>
                         Clear All
@@ -979,7 +979,7 @@
             </form>
 
             <!-- Active Filter Tags -->
-            @if (request()->hasAny(['date', 'user_id', 'status', 'search', 'branch_id', 'department', 'designation', 'location_id']))
+            @if (request()->hasAny(['date', 'user_id', 'status', 'search', 'company', 'branch_id', 'department', 'designation', 'location_id']))
                 <div class="active-filters">
                     <span class="active-filters-label">Active:</span>
 
@@ -1394,6 +1394,7 @@
             if (userId) url += '&user_id=' + userId;
             if (status) url += '&status=' + status;
             if (search) url += '&search=' + encodeURIComponent(search);
+            if (params.get('company')) url += '&company=' + params.get('company');
             url += '&format=excel';
 
             window.open(url, '_blank');

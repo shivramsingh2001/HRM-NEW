@@ -289,6 +289,11 @@
                                         class="feather-chevron-right"></i></span>
                             </a>
                             <ul class="nxl-submenu">
+                                @feature('group_companies')
+                                    <li class="nxl-item"><a class="nxl-link" href="{{ route('group-company.index') }}">
+                                            Group Companies</a>
+                                    </li>
+                                @endfeature
                                 @feature('branches')
                                     <li class="nxl-item"><a class="nxl-link" href="{{ route('branch.index') }}">
                                             Branch</a>

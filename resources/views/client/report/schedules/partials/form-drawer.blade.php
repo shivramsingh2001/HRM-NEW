@@ -33,6 +33,19 @@
                 <small class="text-danger error-text period_error"></small>
             </div>
 
+            @if ($options['companies']->isNotEmpty())
+                <div class="col-12 mb-3">
+                    <label class="fw-semibold" style="font-size:11.5px;">Company</label>
+                    <select class="form-control" name="company_id">
+                        <option value="">All companies</option>
+                        @foreach ($options['companies'] as $id => $name)
+                            <option value="{{ $id }}">{{ $name }}</option>
+                        @endforeach
+                    </select>
+                    <small class="text-muted" style="font-size:10.5px;">Project reports always have all companies.</small>
+                    <small class="text-danger error-text company_id_error"></small>
+                </div>
+            @endif
             @if ($options['branches']->isNotEmpty())
                 <div class="col-md-6 mb-3">
                     <label class="fw-semibold" style="font-size:11.5px;">Branch</label>
@@ -181,6 +194,7 @@
                 if (s) {
                     form.elements.name.value = s.name;
                     reportSelect.value = s.report_key;
+                    if (form.elements.company_id) form.elements.company_id.value = s.company_id || '';
                     if (form.elements.branch_id) form.elements.branch_id.value = s.branch_id || '';
                     form.elements.department_id.value = s.department_id || '';
                     freqSelect.value = s.frequency;

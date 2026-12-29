@@ -3,7 +3,10 @@
 namespace App\Services\Analytics;
 
 use App\Services\AttendanceSummaryService;
+use App\Services\Company\CompanyAccess;
+use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -17,12 +20,24 @@ class AttendanceAnalyticsService
     {
     }
 
+    /** HR limited to some group companies: only their people. */
+    private function mine(Builder $query, string $userColumn): Builder
+    {
+        return app(CompanyAccess::class)->limit($query, $userColumn);
+    }
+
+    /** Cache key part of such an HR user (their own reportees count too, so one per person); empty for everybody else. */
+    private function companies(): string
+    {
+        return app(CompanyAccess::class)->limited() ? ':hr' . Auth::id() : '';
+    }
+
     /** Employees currently clocked in (open row today, within a sane cap). */
     public function presentNow(int $tenantId): array
     {
-        return Cache::remember("analytics:presentnow:{$tenantId}", 60, function () use ($tenantId) {
+        return Cache::remember("analytics:presentnow:{$tenantId}".$this->companies(), 60, function () use ($tenantId) {
             $today = now()->toDateString();
-            $rows = DB::table('attendances')
+            $rows = $this->mine(DB::table('attendances'), 'attendances.user_id')
                 ->where('tenant_id', $tenantId)
                 ->where('date', $today)
                 ->whereNotNull('clock_in')
@@ -31,7 +46,7 @@ class AttendanceAnalyticsService
                 })
                 ->count();
 
-            $expected = DB::table('users')->where('tenant_id', $tenantId)->where('status', 1)->count();
+            $expected = $this->mine(DB::table('users'), 'users.id')->where('tenant_id', $tenantId)->where('status', 1)->count();
 
             return ['present_now' => $rows, 'active_headcount' => $expected, 'as_of' => now()->toIso8601String()];
         });
@@ -44,10 +59,10 @@ class AttendanceAnalyticsService
      */
     public function trends(int $tenantId, string $from, string $to, ?int $departmentId = null): array
     {
-        $key = "analytics:trends:{$tenantId}:{$from}:{$to}:" . ($departmentId ?? 'all');
+        $key = "analytics:trends:{$tenantId}:{$from}:{$to}:" . ($departmentId ?? 'all') . $this->companies();
 
         return Cache::remember($key, 600, function () use ($tenantId, $from, $to, $departmentId) {
-            $userIds = DB::table('users as u')
+            $userIds = $this->mine(DB::table('users as u'), 'u.id')
                 ->when($departmentId, fn ($q) => $q->join('user_job_details as jd', 'jd.user_id', '=', 'u.id')
                     ->where('jd.department', $departmentId))
                 ->where('u.tenant_id', $tenantId)
@@ -87,7 +102,7 @@ class AttendanceAnalyticsService
     /** Overtime cost for a month = Σ overtime_hours × hourly_rate × multiplier. */
     public function overtimeCost(int $tenantId, string $yearMonth): array
     {
-        $users = DB::table('users')->where('tenant_id', $tenantId)->where('status', 1)->pluck('id');
+        $users = $this->mine(DB::table('users'), 'users.id')->where('tenant_id', $tenantId)->where('status', 1)->pluck('id');
         $hours = 0.0;
         foreach ($users as $uid) {
             $m = $this->summaries->getMonthly((int) $uid, $yearMonth, $tenantId, allowStale: true);
@@ -103,7 +118,7 @@ class AttendanceAnalyticsService
             // uses for payroll_calculation_type='hour_based' templates).
             // This is an estimate for the analytics widget, not an
             // authoritative payroll figure.
-            $avgCtc = (float) (DB::table('payroll_employee_structures')
+            $avgCtc = (float) ($this->mine(DB::table('payroll_employee_structures'), 'payroll_employee_structures.user_id')
                 ->where('tenant_id', $tenantId)
                 ->where('is_current', 1)
                 ->avg('ctc') ?? 0);
@@ -111,7 +126,7 @@ class AttendanceAnalyticsService
         } else {
             // user_payrolls itself has no hourly_rate column — that lives on
             // the linked payroll_masters template (hourly_rate_applied).
-            $rate = (float) (DB::table('user_payrolls')
+            $rate = (float) ($this->mine(DB::table('user_payrolls'), 'user_payrolls.user_id')
                 ->join('payroll_masters', 'user_payrolls.payroll_master_id', '=', 'payroll_masters.id')
                 ->where('user_payrolls.tenant_id', $tenantId)
                 ->where('user_payrolls.is_current', 1)

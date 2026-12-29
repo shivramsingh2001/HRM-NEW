@@ -5,7 +5,6 @@ namespace App\Services\Payroll;
 use App\Models\PayrollEmployeeStructure;
 use App\Models\StatutoryPtSlab;
 use App\Models\StatutoryRateConfig;
-use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Expense\ExpenseReimbursementPayrollService;
 use Carbon\Carbon;
@@ -40,7 +39,7 @@ use RuntimeException;
  */
 class PayrollCalculationEngine
 {
-    public function __construct(private PayrollAttendanceContextBuilder $contextBuilder)
+    public function __construct(private PayrollAttendanceContextBuilder $contextBuilder, private PayslipCompany $payslipCompany)
     {
     }
 
@@ -60,7 +59,7 @@ class PayrollCalculationEngine
         $context['ctc'] = (float) $structure->ctc;
         $context['tenant_id'] = $tenantId;
         $context['month_end_date'] = $monthEnd;
-        $context['state_code'] = Tenant::withoutGlobalScopes()->whereKey($tenantId)->value('state');
+        $context['state_code'] = $this->payslipCompany->stateFor((int) $employee->id, $tenantId, $yearMonth);
 
         $resolved = []; // code => resolved amount
         $lineItems = [];
@@ -362,7 +361,7 @@ class PayrollCalculationEngine
             'ctc' => (float) $structure->ctc,
             'tenant_id' => (int) $structure->tenant_id,
             'month_end_date' => $asOf,
-            'state_code' => Tenant::withoutGlobalScopes()->whereKey($structure->tenant_id)->value('state'),
+            'state_code' => $this->payslipCompany->stateFor((int) $structure->user_id, (int) $structure->tenant_id),
         ];
 
         $resolved = [];
@@ -586,7 +585,7 @@ class PayrollCalculationEngine
             'ctc' => (float) $structure->ctc,
             'tenant_id' => $tenantId,
             'month_end_date' => $month->copy()->endOfMonth()->toDateString(),
-            'state_code' => Tenant::withoutGlobalScopes()->whereKey($tenantId)->value('state'),
+            'state_code' => $this->payslipCompany->stateFor((int) $employee->id, $tenantId, $yearMonth),
         ]), $month->daysInMonth);
     }
 
@@ -626,7 +625,7 @@ class PayrollCalculationEngine
             'ctc' => (float) $structure->ctc,
             'tenant_id' => $tenantId,
             'month_end_date' => $monthEnd,
-            'state_code' => Tenant::withoutGlobalScopes()->whereKey($tenantId)->value('state'),
+            'state_code' => $this->payslipCompany->stateFor((int) $employee->id, $tenantId, $yearMonth),
         ];
 
         return $this->resolveComponentRaw($ec, [], null, $context);

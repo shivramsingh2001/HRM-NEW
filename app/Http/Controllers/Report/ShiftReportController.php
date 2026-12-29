@@ -125,7 +125,7 @@ class ShiftReportController extends Controller
         $dateStrings = $dates->map(fn ($d) => $d->format('Y-m-d'))->all();
 
         // Employees — same scope as the Shift Roster.
-        $userQuery = User::where('tenant_id', $tenantId)
+        $userQuery = User::mine()->where('tenant_id', $tenantId)
             ->where('status', 1)
             ->where('role', '!=', 'admin')
             ->with(['jobDetails.departmentRel', 'jobDetails.designationRel', 'jobDetails.branch', 'jobDetails.attendanceLocation', 'attendanceLocations']);

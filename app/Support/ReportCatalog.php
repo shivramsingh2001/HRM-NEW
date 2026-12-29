@@ -273,6 +273,9 @@ class ReportCatalog
     public static function filterQuery(?array $filters): array
     {
         $q = [];
+        if (! empty($filters['company_id'])) {
+            $q['company'] = (string) (int) $filters['company_id'];
+        }
         if (! empty($filters['branch_id'])) {
             $q['branch_id'] = (string) (int) $filters['branch_id'];
         }

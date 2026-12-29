@@ -13,6 +13,9 @@ use Illuminate\Database\Eloquent\Model;
 class ShiftRequest extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
+
+    protected string $companyOwnerColumn = 'requester_id';
 
     public const STATUS_PENDING_PEER = 'pending_peer';
     public const STATUS_PENDING_APPROVAL = 'pending_approval';

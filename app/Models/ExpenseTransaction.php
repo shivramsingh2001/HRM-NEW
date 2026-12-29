@@ -10,6 +10,7 @@ use App\Traits\TenantTrait;
 class ExpenseTransaction extends Model
 {
     use TenantTrait, HasFactory;
+    use \App\Traits\LimitedToHrCompanies;
     
     protected $fillable = [
         'tenant_id',

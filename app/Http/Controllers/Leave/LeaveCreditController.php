@@ -23,7 +23,7 @@ class LeaveCreditController extends Controller
         $authUser = Auth::user();
     
         // Get summary data (keep these as is)
-        $totalUsers = User::where('tenant_id', $tenantId)->where('role', "!=", "admin")->where('status', 1)->count();
+        $totalUsers = User::mine()->where('tenant_id', $tenantId)->where('role', "!=", "admin")->where('status', 1)->count();
         $usersWithBalance = LeaveBalance::where('tenant_id', $tenantId)->distinct('user_id')->count('user_id');
         $totalBalance = LeaveBalance::where('tenant_id', $tenantId)->sum('balance');
         $totalUsed = LeaveTransaction::where('tenant_id', $tenantId)->where('transaction_type', 'sub')->sum('leaves_count');
@@ -39,14 +39,14 @@ class LeaveCreditController extends Controller
         $leaveTypes = LeaveType::where('tenant_id', $tenantId)->where('status', 1)->get();
 
         // For the "Manual Credit" modal's employee select
-        $users = User::with(['jobDetails', 'leaveBalance'])
+        $users = User::mine()->with(['jobDetails', 'leaveBalance'])
             ->where('tenant_id', $tenantId)
             ->where('status', 1)
             ->orderBy('name')
             ->get();
 
         // Get PAGINATED users with their leave balances
-        $allUsers = User::with(['jobDetails', 'leaveBalance.leaveType'])
+        $allUsers = User::mine()->with(['jobDetails', 'leaveBalance.leaveType'])
             ->withSum('leaveBalance as total_balance', 'balance')
             ->where('tenant_id', $tenantId)
             ->where('role', "!=", "admin")
@@ -60,14 +60,14 @@ class LeaveCreditController extends Controller
         }
     
         // Count users with balance (for the badge)
-        $usersWithBalanceCount = User::where('tenant_id', $tenantId)
+        $usersWithBalanceCount = User::mine()->where('tenant_id', $tenantId)
             ->where('status', 1)
             ->where('role', "!=", "admin")
             ->whereHas('leaveBalance')
             ->count();
     
         // Get users without balance (for separate section)
-        $usersWithoutBalance = User::where('tenant_id', $tenantId)
+        $usersWithoutBalance = User::mine()->where('tenant_id', $tenantId)
             ->where('status', 1)
             ->where('role', "!=", "admin")
             ->whereDoesntHave('leaveBalance')
@@ -95,7 +95,7 @@ class LeaveCreditController extends Controller
     {
         $tenantId = session('tenant_id');
 
-        $users = User::with(['jobDetails', 'leaveBalance'])
+        $users = User::mine()->with(['jobDetails', 'leaveBalance'])
             ->where('tenant_id', $tenantId)
             ->where('status', 1)
             ->orderBy('name')
@@ -156,7 +156,7 @@ class LeaveCreditController extends Controller
             ->withQueryString(); // Preserve query parameters in pagination links
 
         // Get users for filter dropdown
-        $users = User::where('tenant_id', $tenantId)
+        $users = User::mine()->where('tenant_id', $tenantId)
             ->where('status', 1)
             ->orderBy('name')
             ->get();
@@ -198,7 +198,7 @@ class LeaveCreditController extends Controller
     {
         $tenantId = session('tenant_id');
 
-        $user = User::with('jobDetails')
+        $user = User::mine()->with('jobDetails')
             ->where('tenant_id', $tenantId)
             ->findOrFail($userId);
 
@@ -241,7 +241,7 @@ class LeaveCreditController extends Controller
         $userId= Auth::id();
         $tenantId = session('tenant_id');
 
-        $user = User::with('jobDetails')
+        $user = User::mine()->with('jobDetails')
             ->where('tenant_id', $tenantId)
             ->findOrFail($userId);
 
@@ -305,7 +305,7 @@ class LeaveCreditController extends Controller
             }
 
             // Get all active users with their job details
-            $users = User::with('jobDetails')
+            $users = User::mine()->with('jobDetails')
                 ->where('tenant_id', $tenantId)
                 ->where('status', 1)
                 ->get();

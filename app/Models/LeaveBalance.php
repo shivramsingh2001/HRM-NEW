@@ -14,6 +14,7 @@ use App\Traits\TenantTrait;
 class LeaveBalance extends Model
 {
      use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
     protected $guarded=[];
     
     /** @return BelongsTo<LeaveType, $this> */

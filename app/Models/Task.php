@@ -111,6 +111,15 @@ class Task extends Model
         });
     }
 
+    /** Tasks given to someone of the company picked in a page's Company filter (see EmployeeCompany); empty = all. */
+    public function scopeOfCompany($query, mixed $picked)
+    {
+        $companies = app(\App\Services\Company\EmployeeCompany::class);
+        $id = $companies->picked($picked);
+
+        return $id === null ? $query : $query->whereHas('assignments', fn ($q) => $companies->only($q, 'assigned_to', $id));
+    }
+
     /**
      * Scope for tasks assigned by a specific user
      */

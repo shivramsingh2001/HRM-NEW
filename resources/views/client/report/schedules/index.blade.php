@@ -88,6 +88,7 @@
                             @php
                                 $json = [
                                     'id' => $s->id, 'name' => $s->name, 'report_key' => $s->report_key, 'period' => $s->period,
+                                    'company_id' => $s->filters['company_id'] ?? '',
                                     'branch_id' => $s->filters['branch_id'] ?? '', 'department_id' => $s->filters['department_id'] ?? '',
                                     'frequency' => $s->frequency, 'weekdays' => $s->weekdays ?? [], 'day_of_month' => $s->day_of_month,
                                     'send_time' => substr($s->send_time, 0, 5), 'recipients' => $s->recipients,
@@ -99,7 +100,7 @@
                                 <td class="text-center text-muted">{{ $loop->iteration }}</td>
                                 <td>
                                     <div class="rs-name">{{ $s->name }}</div>
-                                    <div class="rs-sub">{{ \App\Support\ReportCatalog::label($s->report_key) }}</div>
+                                    <div class="rs-sub">{{ \App\Support\ReportCatalog::label($s->report_key) }}@if ($companyName = $options['companies'][$s->filters['company_id'] ?? 0] ?? null) · {{ $companyName }}@endif</div>
                                 </td>
                                 <td class="text-nowrap">{{ $s->period ? ($periodLabels[$s->period] ?? $s->period) : 'Current data' }}</td>
                                 <td class="text-nowrap">{{ $describe($s) }}</td>

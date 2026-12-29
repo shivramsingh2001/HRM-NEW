@@ -17,6 +17,7 @@ use App\Models\UserBankDetail;
 use App\Models\UserBasicDetail;
 use App\Models\UserJobDetail;
 use App\Models\UserLocation;
+use App\Services\Company\EmployeeCompany;
 use App\Services\Payroll\PayrollStructureAssignmentService;
 use App\Services\User\EmployeeIdService;
 use Illuminate\Http\Request;
@@ -177,6 +178,7 @@ class EmployeeCreateController extends Controller
                 'status' => 0,
                 'role' => $validated['role'],
             ]);
+            app(EmployeeCompany::class)->startOf($user);
             $employeeId = EmployeeIdService::assign($user, $validated['custom_employee_id'] ?? null);
         }
 
@@ -298,17 +300,7 @@ class EmployeeCreateController extends Controller
         ]);
 
         $user = User::where('employee_id', $employeeId)->firstOrFail();
-        $leaveAssignedJson = null;
-        if (isset($validated['leave_type_assigned']) && is_array($validated['leave_type_assigned'])) {
-            // Remove any empty values
-            $leaveTypes = array_filter($validated['leave_type_assigned']);
-            // ✅ Convert each value to integer
-            $leaveTypes = array_map('intval', $leaveTypes);
-            // Reindex the array
-            $leaveTypes = array_values($leaveTypes);
-            // Convert to JSON
-            $leaveAssignedJson = json_encode($leaveTypes);
-        }
+        $company = $this->groupCompanyInput($request, $user);
 
         $primaryReportingHeadId = $this->syncReportingHeads($user, $validated['reporting_head'] ?? []);
 
@@ -322,7 +314,8 @@ class EmployeeCreateController extends Controller
             'office_branch' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->sync($user, $validated['branch'] ?? []),
             'branch_id' => $validated['company_branch'] ?? null,
             'joining_date' => $validated['joining_date'] ?? null,
-            'leave_assigned' => $leaveAssignedJson,
+            'leave_assigned' => $this->leaveTypesJson($validated),
+            ...$company,
         ]);
 
         $jobDetails->user_id = $user->id;
@@ -530,6 +523,7 @@ class EmployeeCreateController extends Controller
             $reportingHeads = $user->reportingHeads()->orderByDesc('is_primary')->get();
             $jobData = $user->jobDetails;
             if ($jobData) {
+                $jobData->group_company = app(EmployeeCompany::class)->enabled() ? app(EmployeeCompany::class)->idOf($jobData->company_id) : null;
                 $jobData->reporting_head_ids = $reportingHeads->pluck('id')->all();
                 $jobData->attendance_locations = $user->attendanceLocations()->get(['attendance_locations.id', 'name', 'status', 'geofence_enabled']);
                 $jobData->reporting_head_primary_id = optional($reportingHeads->first())->id;

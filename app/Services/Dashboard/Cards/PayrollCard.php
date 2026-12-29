@@ -4,6 +4,8 @@ namespace App\Services\Dashboard\Cards;
 
 use App\Models\MonthlyPayroll;
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
+use App\Services\Payroll\PayslipCompany;
 use Carbon\Carbon;
 
 /**
@@ -17,13 +19,14 @@ class PayrollCard
      * Payroll usually lags, so a month with no payslips yet falls back to the
      * latest month that has some (`fell_back`).
      */
-    public function forMonth(Carbon $month): array
+    public function forMonth(Carbon $month, ?int $companyId = null): array
     {
+        $payslips = fn () => app(PayslipCompany::class)->limit(MonthlyPayroll::query(), $companyId);
         $key = $month->format('Y-m');
         $fellBack = false;
 
-        if (! MonthlyPayroll::where('payroll_month', $key)->exists()) {
-            $latest = MonthlyPayroll::max('payroll_month');
+        if (! $payslips()->where('payroll_month', $key)->exists()) {
+            $latest = $payslips()->max('payroll_month');
             if (! $latest) {
                 return ['has' => false, 'month_label' => $month->format('M Y')];
             }
@@ -31,7 +34,7 @@ class PayrollCard
             $fellBack = true;
         }
 
-        $rows = MonthlyPayroll::where('payroll_month', $key)
+        $rows = $payslips()->where('payroll_month', $key)
             ->selectRaw('payment_status, COUNT(*) as slips, SUM(net_payable) as total')
             ->groupBy('payment_status')
             ->get()
@@ -40,9 +43,9 @@ class PayrollCard
         $slips = fn (string $status) => (int) ($rows[$status]->slips ?? 0);
         $live = $rows->except('cancelled');
 
-        $withSlip = MonthlyPayroll::where('payroll_month', $key)->where('payment_status', '!=', 'cancelled')
+        $withSlip = $payslips()->where('payroll_month', $key)->where('payment_status', '!=', 'cancelled')
             ->distinct()->count('user_id');
-        $activeEmployees = User::where('status', 1)->where('role', '!=', 'admin')->count();
+        $activeEmployees = app(EmployeeCompany::class)->only(User::where('status', 1)->where('role', '!=', 'admin'), 'users.id', $companyId)->count();
 
         return [
             'has' => true,

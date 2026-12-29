@@ -171,8 +171,7 @@ trait TeamAttendanceStatus
      */
     private function getTeamMembers($authUser, $currentDate, $managerId = null, $search = null, $branchId = null, $departmentId = null, $designationId = null)
     {
-        $query = User::query()
-            ->with(['jobDetails.department', 'jobDetails.designation', 'jobDetails.branch', 'basicDetails'])
+        $query = User::mine()->with(['jobDetails.department', 'jobDetails.designation', 'jobDetails.branch', 'basicDetails'])
             ->where('status', 1)
             ->where('role', '!=', 'admin');
 

@@ -12,6 +12,7 @@ use App\Traits\TenantTrait;
 class Request extends Model
 {
     use HasFactory, TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $table = 'requests';
 

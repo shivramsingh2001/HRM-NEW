@@ -30,7 +30,7 @@ class DailyAttendanceSummary
     public const BUCKETS = ['present', 'half_day', 'on_leave', 'holiday', 'week_off', 'absent'];
 
     /**
-     * Per-day rows for $start..$end (days after $today are dropped).
+     * Per-day rows for $start..$end (days after $today are dropped), of one group company when given.
      *
      * @return array{
      *   days: array<int,array{date:string,holiday_name:?string,total:int,present:int,half_day:int,on_leave:int,holiday:int,week_off:int,absent:int}>,
@@ -39,9 +39,9 @@ class DailyAttendanceSummary
      *   employee_ids: Collection,
      * }
      */
-    public function forRange(Carbon $start, Carbon $end, ?Carbon $today = null): array
+    public function forRange(Carbon $start, Carbon $end, ?Carbon $today = null, ?int $companyId = null): array
     {
-        return $this->classify($start, $end, $today, false);
+        return $this->classify($start, $end, $today, false, $companyId);
     }
 
     /**
@@ -53,7 +53,7 @@ class DailyAttendanceSummary
         return $this->classify($start, $end, $today, true);
     }
 
-    private function classify(Carbon $start, Carbon $end, ?Carbon $today, bool $withUsers): array
+    private function classify(Carbon $start, Carbon $end, ?Carbon $today, bool $withUsers, ?int $companyId = null): array
     {
         $today = ($today ?? Carbon::today())->copy()->startOfDay();
         $start = $start->copy()->startOfDay();
@@ -61,7 +61,7 @@ class DailyAttendanceSummary
         $from = $start->toDateString();
         $to = $lastDay->toDateString();
 
-        $employees = User::where('users.status', 1)->where('users.role', '!=', 'admin')
+        $employees = app(\App\Services\Company\EmployeeCompany::class)->only(User::where('users.status', 1)->where('users.role', '!=', 'admin'), 'users.id', $companyId)
             ->leftJoin('user_job_details as j', 'j.user_id', '=', 'users.id')
             ->toBase()->get(['users.id', 'j.joining_date as joined_on'])
             ->mapWithKeys(fn ($u) => [(int) $u->id => $u->joined_on ? substr((string) $u->joined_on, 0, 10) : null]);

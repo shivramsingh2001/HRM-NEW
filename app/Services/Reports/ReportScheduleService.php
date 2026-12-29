@@ -6,6 +6,7 @@ use App\Models\CompanyBranch;
 use App\Models\Department;
 use App\Models\ReportSchedule;
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
 use App\Services\FeatureService;
 use App\Support\ReportCatalog;
 use Carbon\CarbonImmutable;
@@ -41,7 +42,7 @@ class ReportScheduleService
     /**
      * Options for the add/edit drawer.
      *
-     * @return array{reports: array<string, mixed>, branches: \Illuminate\Support\Collection<int, mixed>, departments: \Illuminate\Support\Collection<int, mixed>}
+     * @return array{reports: array<string, mixed>, companies: \Illuminate\Support\Collection<int, string>, branches: \Illuminate\Support\Collection<int, mixed>, departments: \Illuminate\Support\Collection<int, mixed>}
      */
     public function formOptions(User $user): array
     {
@@ -49,6 +50,7 @@ class ReportScheduleService
 
         return [
             'reports' => ReportCatalog::availableFor($user),
+            'companies' => app(EmployeeCompany::class)->filterNames(),
             'branches' => $branchesOn
                 ? CompanyBranch::query()->where('tenant_id', $user->tenant_id)->where('status', 1)->orderBy('name')->get(['id', 'name'])
                 : collect(),
@@ -73,6 +75,7 @@ class ReportScheduleService
             'report_key' => $data['report_key'],
             'period' => in_array($data['period'] ?? null, $periods, true) ? $data['period'] : ($periods[0] ?? null),
             'filters' => array_filter([
+                'company_id' => isset($data['company_id']) ? (int) $data['company_id'] : null,
                 'branch_id' => isset($data['branch_id']) ? (int) $data['branch_id'] : null,
                 'department_id' => isset($data['department_id']) ? (int) $data['department_id'] : null,
             ]) ?: null,

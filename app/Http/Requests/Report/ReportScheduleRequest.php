@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Report;
 
+use App\Services\Company\EmployeeCompany;
 use App\Support\ReportCatalog;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,7 @@ class ReportScheduleRequest extends FormRequest
             'subject' => $this->filled('subject') ? trim((string) $this->input('subject')) : null,
             'message' => $this->filled('message') ? trim((string) $this->input('message')) : null,
             'send_time' => substr((string) $this->input('send_time'), 0, 5),
+            'company_id' => $this->filled('company_id') ? $this->input('company_id') : null,
             'branch_id' => $this->filled('branch_id') ? $this->input('branch_id') : null,
             'department_id' => $this->filled('department_id') ? $this->input('department_id') : null,
         ]);
@@ -55,6 +57,7 @@ class ReportScheduleRequest extends FormRequest
                 }
             }],
             'period' => ['nullable', Rule::in(array_keys(ReportCatalog::PERIODS))],
+            'company_id' => ['nullable', 'integer', Rule::in(app(EmployeeCompany::class)->filterNames()->keys()->all())],
             'branch_id' => ['nullable', 'integer', Rule::exists('company_branches', 'id')->where('tenant_id', $tenantId)],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('tenant_id', $tenantId)],
             'frequency' => ['required', Rule::in(['daily', 'weekly', 'monthly'])],
@@ -93,6 +96,7 @@ class ReportScheduleRequest extends FormRequest
             'recipients.required' => 'Add at least one email address (or tick "Send to me").',
             'recipients.min' => 'Add at least one email address (or tick "Send to me").',
             'recipients.max' => 'Up to '.self::MAX_RECIPIENTS.' email addresses per schedule.',
+            'company_id.in' => 'Choose a company from the list.',
             'send_time.date_format' => 'Pick the time to send.',
             'weekly_day.required_if' => 'Pick the day of the week.',
             'day_of_month.required_if' => 'Pick the day of the month.',

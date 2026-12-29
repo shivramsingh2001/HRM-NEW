@@ -81,7 +81,7 @@ class AssetController extends Controller
         $types = AssetType::active()->orderBy('name')->get();
         $branches = CompanyBranch::active()->orderBy('name')->get();
         $vendors = Vendor::active()->orderBy('name')->get();
-        $users = User::where('status', 1)->orderBy('name')->get();
+        $users = User::mine()->where('status', 1)->orderBy('name')->get();
 
         return view('client.asset.index', compact(
             'assets', 'stats', 'categories', 'types', 'branches', 'vendors', 'users', 'scope'
@@ -97,7 +97,7 @@ class AssetController extends Controller
             'repairs.vendor', 'damageReports', 'disposal', 'histories.actor', 'attachments.uploadedBy',
         ])->findOrFail($id);
 
-        $users = User::where('status', 1)->orderBy('name')->get();
+        $users = User::mine()->where('status', 1)->orderBy('name')->get();
         $branches = CompanyBranch::active()->orderBy('name')->get();
         $vendors = Vendor::active()->orderBy('name')->get();
 

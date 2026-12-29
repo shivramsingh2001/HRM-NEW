@@ -8,6 +8,7 @@ use App\Models\Expense;
 use App\Models\ExpensePayment;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Company\EmployeeCompany;
 use App\Services\Expense\ExpenseAgeingService;
 use App\Services\RbacService;
 use App\Support\Money;
@@ -78,6 +79,7 @@ class ExpenseReportController extends Controller
             ->whereBetween('expense_payments.payment_date', [$from, $to]);
 
         $this->applyScope($query, 'expenses.user_id', $user, 'expenses', 'export');
+        app(EmployeeCompany::class)->onlyPicked($query, 'expenses.user_id', $request->query('company'));
 
         if ($request->filled('user_id')) {
             $query->where('expenses.user_id', (int) $request->user_id);
@@ -139,6 +141,7 @@ class ExpenseReportController extends Controller
             ->whereBetween('expenses.date', [$from, $to]);
 
         $this->applyScope($query, 'expenses.user_id', $user, 'expenses', 'export');
+        app(EmployeeCompany::class)->onlyPicked($query, 'expenses.user_id', $request->query('company'));
 
         if ($type === 'spend') {
             $query->whereIn('expenses.requirement_type', ['settlement', 'reimbursement']);
@@ -203,6 +206,11 @@ class ExpenseReportController extends Controller
         if ($request->filled('branch_id')) {
             $branchUserIds = DB::table('user_job_details')->where('branch_id', (int) $request->branch_id)->pluck('user_id')->all();
             $userIds = $userIds === null ? $branchUserIds : array_values(array_intersect($userIds, $branchUserIds));
+        }
+
+        if ($companyId = app(EmployeeCompany::class)->picked($request->query('company'))) {
+            $companyUserIds = app(EmployeeCompany::class)->limit(User::query(), $companyId)->pluck('id')->all();
+            $userIds = $userIds === null ? $companyUserIds : array_values(array_intersect($userIds, $companyUserIds));
         }
 
         $snapshot = $this->ageing->snapshot((int) $user->tenant_id, $userIds);
@@ -289,7 +297,7 @@ class ExpenseReportController extends Controller
     {
         $ids = $this->scopedUserIds($user);
 
-        return User::where('status', 1)->when($ids !== null, fn ($q) => $q->whereIn('id', $ids))
+        return User::mine()->where('status', 1)->when($ids !== null, fn ($q) => $q->whereIn('id', $ids))
             ->orderBy('name')->get(['id', 'name', 'employee_id']);
     }
 

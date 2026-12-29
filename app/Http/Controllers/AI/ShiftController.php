@@ -96,7 +96,7 @@ class ShiftController extends Controller
      */
     private function getAllEmployeesShiftPlan($authUser, $startDate, $endDate)
     {
-        $users = User::where('status', 1)
+        $users = User::mine()->where('status', 1)
             ->with(['jobDetails.designationRel', 'jobDetails.departmentRel'])
             ->get();
 

@@ -1116,7 +1116,7 @@ class LoanController extends Controller
                 ->get();
 
             // Get employees for filter dropdown (only for admin/hr/manager)
-            $employees = User::with('loans')
+            $employees = User::mine()->with('loans')
                 ->where('status', '1')
                 ->whereHas('loans')
                 ->get();

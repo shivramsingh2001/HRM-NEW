@@ -103,6 +103,7 @@
                     @endforeach
                 </select>
             </div>
+            @include('client.report.partials.company-filter', ['selectClass' => 'form-control', 'wrapClass' => 'col-md-3'])
         </form>
 </x-ui.filter-card>
 

@@ -15,6 +15,7 @@
         @include('client.report.partials.report-subnav', ['group' => 'asset'])
         <x-ui.filter-card title="Filter Report">
 <form method="GET" class="d-flex flex-wrap gap-2 filter-row">
+                @include('client.report.partials.company-filter', ['selectClass' => 'form-control form-control-sm', 'wrapClass' => '', 'style' => 'width:auto;'])
                 <select name="branch_id" class="form-control form-control-sm" style="width:auto;" onchange="this.form.submit()">
                     <option value="">All Branches</option>
                     @foreach ($branches as $b)

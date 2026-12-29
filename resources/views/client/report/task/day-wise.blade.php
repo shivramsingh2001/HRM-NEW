@@ -245,6 +245,7 @@
                         if(request('project_id') && request('project_id') != 'all') $activeFilters++;
                         if(request('status') && request('status') != 'all') $activeFilters++;
                         if(request('branch_id') && request('branch_id') != 'all') $activeFilters++;
+                        if(request('company')) $activeFilters++;
                         if(request('search')) $activeFilters++;
                     @endphp
                     @if($activeFilters > 0)
@@ -298,6 +299,7 @@
                         </select>
                     </div>
 
+                    @include('client.report.partials.company-filter', ['selectClass' => 'filter-select', 'wrapClass' => 'filter-item grow'])
                     <div class="filter-item grow">
                         <select name="branch_id" class="filter-select auto-submit">
                             <option value="all">All Branches</option>

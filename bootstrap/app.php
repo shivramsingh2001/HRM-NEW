@@ -53,6 +53,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'field.tracking' => \App\Http\Middleware\EnsureFieldTrackingEnabled::class,
             'feature' => \App\Http\Middleware\EnsureFeatureEnabled::class,
             'permission' => \App\Http\Middleware\EnsurePermission::class,
+            // Group Companies: HR users limited to some companies.
+            'hr.companies' => \App\Http\Middleware\LimitHrCompanies::class,
             // Tier 2 / public API
             'apiv1' => \App\Http\Middleware\ApiV1::class,
             'apikey' => \App\Http\Middleware\ResolveApiClient::class,

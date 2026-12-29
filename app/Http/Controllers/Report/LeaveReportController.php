@@ -348,6 +348,7 @@ class LeaveReportController extends Controller
     {
         $scope = app(RbacService::class)->scopeFor($user, $module, 'view');
         abort_if($scope === null, 403, 'You do not have permission to view this report.');
+        app(\App\Services\Company\EmployeeCompany::class)->onlyPicked($query, $column, request()->query('company'));
 
         if ($scope === 'company') {
             return;

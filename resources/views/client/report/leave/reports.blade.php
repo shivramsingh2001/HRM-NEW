@@ -181,6 +181,7 @@
                         </div>
                     @endif
 
+                    @include('client.report.partials.company-filter', ['selectClass' => 'form-control-sm-custom'])
                     <div class="filter-item">
                         <select name="department_id" class="form-control-sm-custom auto-submit">
                             <option value="">-- All Departments --</option>

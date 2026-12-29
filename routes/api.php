@@ -63,7 +63,7 @@ Route::middleware('tenant')->group(function () {
     Route::post('/send-otp', [AuthController::class, 'otp'])->middleware('throttle:otp-request');
     Route::post('/login-otp', [AuthController::class, 'login_otp'])->middleware('throttle:otp-verify');
 
-    Route::middleware(['auth:api', 'singleLogin'])->group(function () {
+    Route::middleware(['auth:api', 'singleLogin', 'hr.companies'])->group(function () {
         
         Route::get('/verify-token', function (Request $request) {
             // Return authenticated user info

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Services\Company\CompanyAccess;
 use Illuminate\Contracts\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -50,8 +51,8 @@ class ApproverScope
     public function constrain($query, string $ownerColumn, User $user, string $module, string $action = 'approve')
     {
         return match ($this->scope($user, $module, $action)) {
-            'company' => $query->whereIn($ownerColumn, fn ($q) => $q->select('id')->from('users')
-                ->where('tenant_id', $user->tenant_id)->where('id', '!=', $user->id)),
+            'company' => app(CompanyAccess::class)->limit($query->whereIn($ownerColumn, fn ($q) => $q->select('id')->from('users')
+                ->where('tenant_id', $user->tenant_id)->where('id', '!=', $user->id)), $ownerColumn),
             'team' => $query->whereIn($ownerColumn, fn ($q) => $q->select('user_id')->from('user_reporting_heads')
                 ->where('reporting_head_id', $user->id)->where('user_id', '!=', $user->id)),
             default => $query->whereRaw('1 = 0'),

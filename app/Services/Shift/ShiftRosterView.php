@@ -96,7 +96,7 @@ class ShiftRosterView
     /** Employee → self; manager → self + direct reports; admin / HR → everyone active. Viewer first. */
     private function visibleUsers(User $viewer, ?string $search)
     {
-        $q = User::where('tenant_id', $viewer->tenant_id)->where('status', 1);
+        $q = User::mine()->where('tenant_id', $viewer->tenant_id)->where('status', 1);
 
         if ($viewer->role === 'manager') {
             $q->where(fn ($w) => $w->where('id', $viewer->id)->orWhereHas('reportingHeads', fn ($r) => $r->where('reporting_head_id', $viewer->id)));

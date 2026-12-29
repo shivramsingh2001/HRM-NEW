@@ -56,7 +56,7 @@ class PaymentBatchController extends Controller
         $authUser = Auth::user();
 
         return view('client.expense.expense.batch', [
-            'employees' => User::where('status', 1)->select('id', 'name', 'employee_id')->orderBy('name')->get(),
+            'employees' => User::mine()->where('status', 1)->select('id', 'name', 'employee_id')->orderBy('name')->get(),
             'expenseTypes' => ExpenseType::forPicker(),
             'projects' => Project::where('status', '!=', 'cancelled')->orderBy('name')->get(['id', 'name', 'project_code']),
             'paymentModes' => self::MODES,

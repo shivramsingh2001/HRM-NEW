@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Log;
 class PayrollEmployeeStructure extends Model
 {
     use TenantTrait, HasFactory, SoftDeletes, LogsPayrollActivity;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $guarded = ['id'];
 

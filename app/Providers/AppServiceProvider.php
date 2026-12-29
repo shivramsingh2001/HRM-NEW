@@ -33,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(FeatureService::class);
         // Leave-year anchor per tenant — read once per request / command run.
         $this->app->scoped(\App\Services\LeaveYearService::class);
+        // Group companies an HR user is limited to — asked by every employee query, one lookup per request.
+        $this->app->scoped(\App\Services\Company\CompanyAccess::class);
         // Collects the past days whose shift changed during a request, re-graded once after the response.
         $this->app->scoped(\App\Services\Attendance\ShiftChangeRegrader::class);
         // Audit log: one batch id / source / actor resolver per request, queued job or command run.

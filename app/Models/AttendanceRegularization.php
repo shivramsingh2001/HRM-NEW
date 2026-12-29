@@ -19,6 +19,7 @@ use App\Traits\TenantTrait;
 class AttendanceRegularization extends Model
 {
      use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
      protected $guarded = [];
      
      Public function user()

@@ -226,8 +226,8 @@ class ApprovalService
     {
         return match ($step->approver_type) {
             'user' => collect([(int) $step->approver_ref]),
-            'role' => User::where('tenant_id', $subjectUser?->tenant_id)
-                ->where('role', $step->approver_ref)->pluck('id'),
+            'role' => $this->concerned(User::where('tenant_id', $subjectUser?->tenant_id)
+                ->where('role', $step->approver_ref)->get(), $subjectUser),
             'department_head' => $this->departmentHead($subjectUser),
             default => $this->reportingHead($subjectUser), // 'reporting_head'
         };
@@ -327,8 +327,13 @@ class ApprovalService
         }
         // Heuristic: an HR/admin in the same tenant. Tenants that need a true
         // department head map it via approver_type 'user'.
-        return User::where('tenant_id', $user->tenant_id)
-            ->whereIn('role', ['hr', 'admin'])->pluck('id');
+        return $this->concerned(User::where('tenant_id', $user->tenant_id)->whereIn('role', ['hr', 'admin'])->get(), $user);
+    }
+
+    /** Ids without the HR users who are limited to other group companies. */
+    private function concerned(Collection $approvers, ?User $employee): Collection
+    {
+        return ($employee ? app(\App\Services\Company\CompanyAccess::class)->onlyConcerned($approvers, (int) $employee->id) : $approvers)->pluck('id');
     }
 
     private function notifyLevel(ApprovalRequest $request): void

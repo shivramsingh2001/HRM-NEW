@@ -10,6 +10,9 @@ use App\Traits\TenantTrait;
 class OffboardingRequest extends Model
 {
     use TenantTrait, SoftDeletes;
+    use \App\Traits\LimitedToHrCompanies;
+
+    protected string $companyOwnerColumn = 'employee_id';
 
     protected $table = 'offboarding_requests';
 

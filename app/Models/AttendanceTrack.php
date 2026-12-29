@@ -9,6 +9,7 @@ use App\Traits\TenantTrait;
 class AttendanceTrack extends Model
 {
      use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
     protected $guarded = [];
     
        public function attendance(): BelongsTo

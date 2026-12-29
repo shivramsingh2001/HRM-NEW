@@ -19,13 +19,13 @@ use Illuminate\Support\Facades\Auth;
  */
 class PayslipWriter
 {
-    public function __construct(private PayrollLoanApplier $loans) {}
+    public function __construct(private PayrollLoanApplier $loans, private PayslipCompany $company) {}
 
     /** Persist a LegacyPayrollCalculator::calculate() result for one employee. */
     public function createLegacy(array $calc, $employee, string $yearMonth, ?int $tenantId, bool $includeLoanDeductions): MonthlyPayroll
     {
         // Eloquent create() auto-sets tenant_id via BelongsToTenant.
-        $monthlyPayroll = MonthlyPayroll::create($calc['columns']);
+        $monthlyPayroll = MonthlyPayroll::create($calc['columns'] + $this->company->columnsFor((int) $employee->id, $tenantId, $yearMonth));
 
         $this->savePayrollComponents($monthlyPayroll->id, $calc['earnings'], $calc['employee_deductions'], $calc['employer_contributions'],
             $calc['earning_names']);
@@ -77,7 +77,7 @@ class PayslipWriter
             'payment_status' => 'pending',
             'processed_by' => Auth::id(),
             'remarks' => 'Processed via dynamic payroll engine (Phase 8).',
-        ]);
+        ] + $this->company->columnsFor((int) $employee->id, $tenantId, $yearMonth));
 
         $this->writeDynamicComponents($monthlyPayroll->id, $result);
 

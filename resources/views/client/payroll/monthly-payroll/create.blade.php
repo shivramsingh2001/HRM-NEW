@@ -693,6 +693,9 @@
                                     <input type="hidden" name="force_reprocess" value="1">
                                     <input type="hidden" name="payroll_month" value="{{ old('payroll_month') }}">
                                     <input type="hidden" name="employee_selection" value="{{ old('employee_selection', 'all') }}">
+                                    @if (old('company'))
+                                        <input type="hidden" name="company" value="{{ old('company') }}">
+                                    @endif
                                     @foreach ((array) old('selected_employees', []) as $selectedId)
                                         <input type="hidden" name="selected_employees[]" value="{{ $selectedId }}">
                                     @endforeach
@@ -755,6 +758,17 @@
                                             </option>
                                         @endforeach
                                     </select>
+                                    @if ($groupCompanies->isNotEmpty())
+                                        <select name="company" id="payroll_company" class="form-control mt-3" aria-label="Company">
+                                            <option value="">All Companies</option>
+                                            @foreach ($groupCompanies as $id => $name)
+                                                <option value="{{ $id }}" @selected((int) old('company') === $id)>{{ $name }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('company')
+                                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                                        @enderror
+                                    @endif
                                 </div>
                             </div>
                         </div>
@@ -840,7 +854,7 @@
 
                                 <div class="employee-list-container" id="employeeList">
                                     @forelse ($employees ?? [] as $employee)
-                                        <div class="employee-item">
+                                        <div class="employee-item" data-company="{{ $companyOf[$employee->id] ?? '' }}">
                                             <div class="employee-info">
                                                 <div class="employee-avatar">
                                                     {{ $employee->name ? strtoupper(substr($employee->name, 0, 2)) : 'NA' }}
@@ -988,6 +1002,33 @@
 
             let workingDaysCache = {};
 
+            // Group Companies: people who were in the chosen company at the end of the payroll month ('' = all)
+            const companyOf = @json((object) $companyOf), companyMoves = @json((object) $companyMoves);
+            const inCompany = id => {
+                const company = $('#payroll_company').val();
+                if (!company) return true;
+                const later = (companyMoves[id] || []).find(move => move.date > $('#payroll_month').val() + '-31');
+                return String(later ? later.from : companyOf[id]) === company;
+            };
+
+            function showCompanyEmployees() {
+                $('.employee-item').each(function() {
+                    const box = $(this).find('.employee-checkbox');
+                    const show = inCompany(box.val());
+                    $(this).toggle(show);
+                    box.prop('disabled', !show);
+                    if (!show) box.prop('checked', false);
+                });
+                $('#selectAllEmployees').prop('checked', false);
+                $('#totalEmployeesCount').text($('.employee-checkbox:enabled').length + ' total');
+            }
+
+            $('#payroll_company').change(function() {
+                showCompanyEmployees();
+                updateSelectedCount();
+                updateCalculationSummary();
+            });
+
             // Show/hide employee selection based on radio
             $('input[name="employee_selection"]').change(function() {
                 if ($(this).val() === 'selected') {
@@ -1004,6 +1045,7 @@
 
             // Month selection change - fetch working days and update summary
             $('#payroll_month').change(function() {
+                if ($('#payroll_company').val()) showCompanyEmployees();
                 let month = $(this).find('option:selected').text();
                 let monthValue = $(this).val();
 
@@ -1045,7 +1087,7 @@
 
             // Select/Deselect All functionality
             $('#selectAllEmployees').change(function() {
-                $('.employee-checkbox').prop('checked', $(this).is(':checked'));
+                $('.employee-checkbox:enabled').prop('checked', $(this).is(':checked'));
                 updateSelectedCount();
                 updateCalculationSummary();
             });
@@ -1056,7 +1098,7 @@
                 updateCalculationSummary();
 
                 // Update select all checkbox
-                let totalCheckboxes = $('.employee-checkbox').length;
+                let totalCheckboxes = $('.employee-checkbox:enabled').length;
                 let checkedCheckboxes = $('.employee-checkbox:checked').length;
 
                 if (checkedCheckboxes === totalCheckboxes) {
@@ -1103,7 +1145,7 @@
                     }
                 } else if (selectionType === 'all') {
                     // For all employees, we can show estimates based on all active employees
-                    let allEmployeeIds = employeesData.map(emp => emp.id);
+                    let allEmployeeIds = employeesData.map(emp => emp.id).filter(inCompany);
                     calculateEstimates(allEmployeeIds, includeOvertime, includeLoans);
                 }
             }
@@ -1261,6 +1303,7 @@
             });
 
             // Initialize on page load
+            if ($('#payroll_company').val()) showCompanyEmployees();
             updateSelectedCount();
 
             // If there was an old selection, restore it

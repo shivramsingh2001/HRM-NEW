@@ -5,6 +5,8 @@ namespace App\Http\Controllers\User;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\BulkUpdateEmployeesRequest;
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
+use App\Services\Company\GroupCompanyException;
 use App\Services\User\AssignableReportees;
 use App\Services\User\EmployeeBulkUpdater;
 use App\Services\User\EmployeeBulkValues;
@@ -48,21 +50,28 @@ class EmployeeBulkController extends Controller
         return response()->json(['status' => true] + $reportees->for($user));
     }
 
-    /** Department / designation / branch page → Remove: the employee is left without one. */
-    public function removeFromGroup(Request $request, OrgGroupMembers $members): JsonResponse
+    /** Department / designation / branch page → Remove: the employee is left without one. Group company page: back to the main company. */
+    public function removeFromGroup(Request $request, OrgGroupMembers $members, EmployeeCompany $companies): JsonResponse
     {
         $data = $request->validate([
             'field' => ['required', 'string', Rule::in(array_keys(OrgGroupMembers::FIELDS))],
             'group_id' => ['required', 'integer'],
             'user_id' => ['required', 'integer'],
-        ]);
+        ] + BulkUpdateEmployeesRequest::transferRules(), BulkUpdateEmployeesRequest::transferMessages());
         // Branches are a plan module with their own permission; the other two are open to every admin / HR.
         abort_if($data['field'] === 'branch' && ! $members->canManageBranches(Auth::user()), 403, 'You do not have permission for this action.');
-        if (! $members->remove($data['field'], (int) $data['group_id'], (int) $data['user_id'], Auth::user())) {
+        abort_if($data['field'] === 'company' && ! $companies->enabled(), 403, 'Group Companies is not included in your current plan.');
+        try {
+            $removed = $members->remove($data['field'], (int) $data['group_id'], (int) $data['user_id'], Auth::user(), $data);
+        } catch (GroupCompanyException $e) {
+            return response()->json(['status' => false, 'message' => $e->getMessage()], 422);
+        }
+        if (! $removed) {
             return response()->json(['status' => false, 'message' => "This employee is not in this {$data['field']} any more. Reload the page."], 422);
         }
 
-        return response()->json(['status' => true, 'message' => "Employee removed from the {$data['field']}."]);
+        return response()->json(['status' => true, 'message' => $data['field'] === 'company'
+            ? 'Employee moved back to '.$companies->nameOf(null).'.' : "Employee removed from the {$data['field']}."]);
     }
 
     /** What the chosen employees have now, for the popup. */

@@ -60,7 +60,7 @@ class RosterController extends Controller
             $dateStrings = $dates->map(fn ($d) => $d->format('Y-m-d'))->all();
 
             // Employees (paginated)
-            $userQuery = User::where('tenant_id', $tenantId)
+            $userQuery = User::mine()->where('tenant_id', $tenantId)
                 ->where('status', 1)
                 ->where('role', '!=', 'admin')
                 ->with(['jobDetails.department', 'jobDetails.designation', 'basicDetails']);
@@ -157,7 +157,7 @@ class RosterController extends Controller
             $departments = Department::where('status', 1)->orderBy('name')->get(['id', 'name']);
 
             // Full employee list for the assign modal + the assignments-list filter.
-            $allUsers = User::where('tenant_id', $tenantId)
+            $allUsers = User::mine()->where('tenant_id', $tenantId)
                 ->where('status', 1)
                 ->where('role', '!=', 'admin')
                 ->orderBy('name')
@@ -221,8 +221,7 @@ class RosterController extends Controller
                 ], 422);
             }
 
-            $query = User::query()
-                ->where('status', 1)
+            $query = User::mine()->where('status', 1)
                 ->select('id', 'name', 'email', 'employee_id');
 
             if ($request->type === 'department' && $request->department_id) {

@@ -650,7 +650,7 @@
                     <i class="feather-filter"></i>
                     Filter Payroll Records
                     @php
-                        $filterKeys = ['month', 'user_id', 'status', 'search', 'department', 'branch_id'];
+                        $filterKeys = ['month', 'user_id', 'status', 'search', 'department', 'branch_id', ...($groupCompanies->isNotEmpty() ? ['company'] : [])];
                         $activeFilterCount = collect(request()->only($filterKeys))
                             ->filter()
                             ->count();
@@ -740,8 +740,19 @@
                         </select>
                     </div>
 
+                    @if ($groupCompanies->isNotEmpty())
+                        <div class="filter-item">
+                            <select class="filter-select" name="company" aria-label="Company">
+                                <option value="">All Companies</option>
+                                @foreach ($groupCompanies as $id => $name)
+                                    <option value="{{ $id }}" @selected((int) request('company') === $id)>{{ $name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
+
                     <!-- Branch / Department: the same dropdowns as the reports (Branch only with the Branches module) -->
-                    @include('client.report.partials.employee-filters', ['selectClass' => 'filter-select', 'except' => ['designation', 'location']])
+                    @include('client.report.partials.employee-filters', ['selectClass' => 'filter-select', 'except' => ['company', 'designation', 'location']])
 
                     <!-- Status Filter -->
                     <div class="filter-item">
@@ -794,6 +805,14 @@
                             <i class="feather-map-pin"></i>
                             Branch: {{ $branchName }}
                             <a href="{{ route('monthly-payrolls.index', request()->except(['branch_id', 'page'])) }}" class="remove-tag"><i class="feather-x"></i></a>
+                        </span>
+                    @endif
+
+                    @if ($groupCompanies->has((int) request('company')))
+                        <span class="filter-tag">
+                            <i class="feather-briefcase"></i>
+                            Company: {{ $groupCompanies[(int) request('company')] }}
+                            <a href="{{ route('monthly-payrolls.index', request()->except(['company', 'page'])) }}" class="remove-tag"><i class="feather-x"></i></a>
                         </span>
                     @endif
 
@@ -907,6 +926,9 @@
                                 <input type="checkbox" id="selectAll">
                             </th>
                             <th>Employee</th>
+                            @if ($groupCompanies->isNotEmpty())
+                                <th>Company</th>
+                            @endif
                             <th>Month</th>
                             <th>Attendance</th>
                             <th>Earnings</th>
@@ -936,6 +958,9 @@
                                         </div>
                                     </div>
                                 </td>
+                                @if ($groupCompanies->isNotEmpty())
+                                    <td>{{ $payslipCompany->nameOf($payroll) }}</td>
+                                @endif
                                 <td>
                                     <span
                                         class="attendance-days">{{ \Carbon\Carbon::createFromFormat('Y-m', $payroll->payroll_month)->format('M Y') }}</span>
@@ -1025,7 +1050,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="10" class="text-center py-5">
+                                <td colspan="{{ $groupCompanies->isNotEmpty() ? 11 : 10 }}" class="text-center py-5">
                                     <div class="empty-state">
                                         <i class="feather-inbox"></i>
                                         <h6>No Payroll Records Found</h6>

@@ -148,7 +148,7 @@
                     <i class="feather-filter"></i>
                     Filter Team
                     @php
-                        $activeFilterCount = collect(request()->only(['search', 'branch_id', 'department_id', 'designation_id', 'employee_id']))
+                        $activeFilterCount = collect(request()->only(['search', 'company', 'branch_id', 'department_id', 'designation_id', 'employee_id']))
                             ->filter()
                             ->count();
                     @endphp

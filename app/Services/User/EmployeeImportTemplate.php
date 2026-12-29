@@ -54,6 +54,9 @@ class EmployeeImportTemplate
         'esic_no' => 'ESIC No',
     ];
 
+    /** Extra column after Role when the company has the Group Companies feature. */
+    private const COMPANY = ['company' => 'Company'];
+
     /** Columns kept as Text: long numbers lose digits and dates get re-read by locale otherwise. */
     private const TEXT = ['employee_id', 'contact', 'alternate_phone', 'joining_date', 'dob', 'aadhaar_no', 'pin_code',
         'account_number', 'uan_no', 'pf_no', 'esic_no'];
@@ -67,20 +70,30 @@ class EmployeeImportTemplate
     ) {
     }
 
+    /** @return array<string, string> COLUMNS, with Company when group companies are in use */
+    public function columns(): array
+    {
+        $after = (int) array_search('role', array_keys(self::COLUMNS), true) + 1;
+
+        return $this->options->companies()
+            ? array_slice(self::COLUMNS, 0, $after) + self::COMPANY + self::COLUMNS
+            : self::COLUMNS;
+    }
+
     /** @return string path of a temporary .xlsx (caller deletes it) */
     public function build(int $tenantId): string
     {
         [$lists, $names] = $this->lists();
 
         return $this->writer->write([
-            'Employees' => [array_values(self::COLUMNS), $this->sampleRow($tenantId)],
+            'Employees' => [array_values($this->columns()), $this->sampleRow($tenantId)],
             'How to fill' => $this->help($tenantId),
             'Lists' => $lists,
         ], [
             'hidden' => ['Lists'],
             'names' => $names,
             'dropdowns' => ['Employees' => $this->dropdowns()],
-            'text' => ['Employees' => array_keys(array_intersect(array_keys(self::COLUMNS), self::TEXT))],
+            'text' => ['Employees' => array_keys(array_intersect(array_keys($this->columns()), self::TEXT))],
         ]);
     }
 
@@ -106,6 +119,10 @@ class EmployeeImportTemplate
             $columns['City_'.$s['code']] = array_column(array_filter($this->options->cities(), fn ($c) => $c['state'] === $s['code']), 'name');
         }
 
+        if ($companies = array_keys($this->options->companies())) {
+            $columns['Companies'] = $companies;
+        }
+
         $headers = array_keys($columns);
         $height = max(1, ...array_values(array_map('count', $columns)));
         $rows = [$headers];
@@ -118,6 +135,9 @@ class EmployeeImportTemplate
         $range = fn (string $h) => SpreadsheetWriter::listRange('Lists', $col[$h], 2, count($columns[$h]) + 1);
         $names['Languages'] = $range('Languages');
         $names['Countries'] = $range('Countries');
+        if (isset($columns['Companies'])) {
+            $names['Companies'] = $range('Companies');
+        }
         $names['AllStates'] = $range('States');
         // two-column lookups: name → code
         $names['CountryKeys'] = $this->pair($col['Countries'], $col['Country code'], count($columns['Countries']) + 1);
@@ -140,11 +160,13 @@ class EmployeeImportTemplate
     /** @return array<int,array{range:string, source:string|string[], error?:string}> */
     private function dropdowns(): array
     {
-        $at = fn (string $field) => SpreadsheetWriter::column(array_search($field, array_keys(self::COLUMNS), true));
+        $fields = array_keys($this->columns());
+        $at = fn (string $field) => SpreadsheetWriter::column(array_search($field, $fields, true));
         $range = fn (string $field) => $at($field).'2:'.$at($field).self::LAST_ROW;
 
         return [
             ['range' => $range('role'), 'source' => array_keys(EmployeeImportOptions::ROLES), 'error' => 'Pick Employee, Manager or HR (blank = Employee).'],
+            ...($this->options->companies() ? [['range' => $range('company'), 'source' => 'Companies', 'error' => 'Pick a company from the list (blank = main company).']] : []),
             ['range' => $range('employment_type'), 'source' => array_keys(EmployeeImportOptions::EMPLOYMENT_TYPES), 'error' => 'Pick Full-Time, Part-Time or Contract.'],
             ['range' => $range('gender'), 'source' => array_keys(EmployeeImportOptions::GENDERS)],
             ['range' => $range('blood_group'), 'source' => EmployeeImportOptions::BLOOD_GROUPS],
@@ -174,6 +196,7 @@ class EmployeeImportTemplate
             'contact' => '9876543210',
             'password' => 'Pass@123',
             'role' => 'Employee',
+            'company' => (string) array_key_first($this->options->companies()),
             'personal_email' => 'rahul.personal@example.com',
             'alternate_phone' => '',
             'gender' => 'Male',
@@ -206,7 +229,7 @@ class EmployeeImportTemplate
             'esic_no' => '',
         ];
 
-        return array_map(fn ($field) => $sample[$field], array_keys(self::COLUMNS));
+        return array_map(fn ($field) => $sample[$field], array_keys($this->columns()));
     }
 
     /** "How to fill" sheet. @return array<int,array<int,string>> */
@@ -224,6 +247,7 @@ class EmployeeImportTemplate
             ['Mobile No', 'Yes', '10 digits, not used by another employee.'],
             ['Password', 'Yes', '6 to 10 characters (the employee logs in with it).'],
             ['Role', 'No', 'Pick from the list: Employee, Manager or HR. Blank = Employee.'],
+            ...($this->options->companies() ? [['Company', 'No', 'Pick the company the employee works for from the list. Blank = '.array_key_first($this->options->companies()).'.']] : []),
             ['Date of Joining', 'No', 'DD-MM-YYYY, e.g. 01-04-2025 (an Excel date also works). A future date is allowed.'],
             ['Employment Type', 'No', 'Pick from the list: Full-Time, Part-Time or Contract.'],
             ['Gender / Blood Group / Marital Status', 'No', 'Pick from the list.'],

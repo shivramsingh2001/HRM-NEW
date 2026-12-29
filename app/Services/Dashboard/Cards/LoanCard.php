@@ -2,6 +2,7 @@
 
 namespace App\Services\Dashboard\Cards;
 
+use App\Services\Company\EmployeeCompany;
 use Carbon\Carbon;
 
 /**
@@ -11,10 +12,11 @@ use Carbon\Carbon;
 class LoanCard
 {
     /** Loans card: what is still owed, salary advances recovered from this month's salary, requests waiting. */
-    public function forMonth(Carbon $month): array
+    public function forMonth(Carbon $month, ?int $companyId = null): array
     {
-        $active = \App\Models\Loan::where('status', 'active');
-        $advances = \App\Models\Loan::where('loan_kind', 'salary_advance')
+        $loans = fn () => app(EmployeeCompany::class)->only(\App\Models\Loan::query(), 'user_id', $companyId);
+        $active = $loans()->where('status', 'active');
+        $advances = $loans()->where('loan_kind', 'salary_advance')
             ->where('advance_month', $month->format('Y-m'))
             ->whereIn('status', ['approved', 'active']);
 
@@ -24,7 +26,7 @@ class LoanCard
             'outstanding' => (float) (clone $active)->sum('remaining_amount'),
             'advance_count' => (clone $advances)->count(),
             'advance_amount' => (float) (clone $advances)->sum('amount'),
-            'pending' => \App\Models\Loan::where('status', 'pending')->count(),
+            'pending' => $loans()->where('status', 'pending')->count(),
         ];
     }
 }

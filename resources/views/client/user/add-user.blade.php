@@ -612,6 +612,7 @@
                                     @include('client.user.partials.attendance-locations-select', ['locations' => $branches])
                                 </div>
 
+                                @include('client.user.partials.group-company-select')
                                 <div class="form-group">
                                     <label class="form-label">Branch</label>
                                     <select name="company_branch" class="form-control">
@@ -628,6 +629,7 @@
                                     <label class="form-label">Date of Joining</label>
                                     <input type="date" class="form-control" name="joining_date">
                                 </div>
+                                @include('client.user.partials.first-hire-date')
                                 <div class="form-group">
                                     <label class="form-label">Leave Types Assigned <span class="required">*</span></label>
                                     <select name="leave_type_assigned[]" class="form-control select2" multiple required>
@@ -1465,7 +1467,9 @@
                 $('select[name="type"]').val(data.job.type);
                 AttendanceLocationsField.set($('.js-attendance-locations'), data.job.attendance_locations);
                 $('select[name="company_branch"]').val(data.job.branch_id || '');
+                if (data.job.group_company) $('select[name="group_company"]').val(data.job.group_company);
                 $('input[name="joining_date"]').val(data.job.joining_date);
+                $('input[name="first_hire_date"]').val(data.job.first_hire_date);
                 // $('select[name="status"]').val(data.job.status);
             }
 

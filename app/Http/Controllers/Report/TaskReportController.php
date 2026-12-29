@@ -9,6 +9,7 @@ use App\Models\Task;
 use App\Models\TaskApproval;
 use App\Models\TaskUpdate;
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ class TaskReportController extends Controller
         [$year, $monthNum] = explode('-', $month);
         $departmentFilter = $request->get('department', '');
 
-        $tasksQuery = Task::whereYear('task_date', $year)->whereMonth('task_date', $monthNum);
+        $tasksQuery = Task::ofCompany($request->query('company'))->whereYear('task_date', $year)->whereMonth('task_date', $monthNum);
 
         $totalTasks = (clone $tasksQuery)->count();
         $completedTasks = (clone $tasksQuery)->whereIn('status', ['completed', 'approved'])->count();
@@ -54,9 +55,8 @@ class TaskReportController extends Controller
             ->whereYear('tasks.task_date', $year)
             ->whereMonth('tasks.task_date', $monthNum);
 
-        if ($departmentFilter) {
-            $workloadQuery->where('departments.id', $departmentFilter);
-        }
+        $workloadQuery->when($departmentFilter, fn ($q) => $q->where('departments.id', $departmentFilter));
+        app(EmployeeCompany::class)->onlyPicked($workloadQuery, 'users.id', $request->query('company'));
 
         $workload = $workloadQuery
             ->select(
@@ -123,17 +123,15 @@ class TaskReportController extends Controller
      * Users visible to logged-in user:
      *  - admin/hr : all active users
      *  - manager  : self + direct reporting members
+     * …and only those of the company picked in the Company filter.
      */
     private function getVisibleUserIds($authUser): array
     {
-        if (in_array($authUser->role, ['admin', 'hr'])) {
-            return User::where('status', 1)->pluck('id')->toArray();
-        }
+        $users = in_array($authUser->role, ['admin', 'hr'])
+            ? User::where('status', 1)
+            : User::where(fn ($q) => $q->managedBy($authUser->id)->orWhere('id', $authUser->id));
 
-        $ids   = User::managedBy($authUser->id)->pluck('id')->toArray();
-        $ids[] = $authUser->id;
-
-        return array_values(array_unique($ids));
+        return app(EmployeeCompany::class)->onlyPicked($users, 'users.id', request()->query('company'))->pluck('id')->toArray();
     }
 
     /**
@@ -197,7 +195,7 @@ class TaskReportController extends Controller
      */
     private function getAllUsersForFilter($authUser)
     {
-        $query = User::join('user_basic_details', 'users.id', '=', 'user_basic_details.user_id')
+        $query = User::mine()->join('user_basic_details', 'users.id', '=', 'user_basic_details.user_id')
             ->select('users.id', 'users.name', 'users.employee_id', 'users.email')
             ->where('users.status', 1);
 
@@ -415,7 +413,7 @@ class TaskReportController extends Controller
         [$from, $to] = $this->resolveDateRange($request);
         $visibleUserIds = $this->getVisibleUserIds($authUser);
 
-        $query = Task::query()
+        $query = Task::ofCompany($request->query('company'))
             ->select([
                 'tasks.id',
                 'tasks.task_code',

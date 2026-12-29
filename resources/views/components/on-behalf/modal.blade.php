@@ -23,7 +23,7 @@
         'regularization' => ['title' => 'Regularize attendance for an employee', 'route' => 'attendance-regularization.on-behalf', 'note' => 'Saved as approved and the attendance is corrected right away. Any past date; request limits do not apply.'],
     ][$module];
 
-    $employees = \App\Models\User::withoutGlobalScopes()->where('tenant_id', auth()->user()->tenant_id)->where('status', 1)
+    $employees = \App\Models\User::mine()->where('status', 1)
         ->orderBy('name')->get(['id', 'name', 'employee_id', 'email']);
 
     $loanCategories = $module === 'loan' ? \App\Models\LoanCategory::where('status', 1)->orderBy('name')->get() : collect();

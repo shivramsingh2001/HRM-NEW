@@ -15,6 +15,7 @@ class UserBankDetail extends Model
     protected array $auditMask = ['account_number'];
 
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
      protected $guarded = [];
      
      public function user(): BelongsTo

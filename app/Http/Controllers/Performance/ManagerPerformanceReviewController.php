@@ -45,7 +45,7 @@ class ManagerPerformanceReviewController extends Controller
         $perPage = $request->get('per_page', config('app.per_page'));
 
         // Build query for employees
-        $query = User::where('status', '1')
+        $query = User::mine()->where('status', '1')
             ->whereIn('role', ['employee','manager']);
 
         // If manager, only show team members
@@ -379,7 +379,7 @@ class ManagerPerformanceReviewController extends Controller
         $month = \App\Support\PerformanceMonth::default();
         $reportingMonth = $month . '-01';
 
-        $employeeQuery = User::where('status', '1')->whereIn('role', ['employee', 'manager']);
+        $employeeQuery = User::mine()->where('status', '1')->whereIn('role', ['employee', 'manager']);
         if ($user->role == 'manager') {
             $employeeQuery->managedBy($user->id);
         }

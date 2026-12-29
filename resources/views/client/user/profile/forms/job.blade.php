@@ -42,6 +42,7 @@
             <label class="form-label">Joining date</label>
             <input type="date" name="joining_date" class="form-control" value="{{ $v('joining_date') ? \Carbon\Carbon::parse($v('joining_date'))->toDateString() : '' }}">
         </div>
+        @include('client.user.partials.first-hire-date', ['stored' => $job?->first_hire_date, 'class' => 'col-md-6'])
         <div class="col-md-4">
             <label class="form-label">Work type</label>
             <select name="type" class="form-control">
@@ -54,6 +55,7 @@
             <label class="form-label">Attendance location</label>
             @include('client.user.partials.attendance-locations-select', ['selected' => $selectedLocations])
         </div>
+        @include('client.user.partials.group-company-select', ['stored' => $job?->company_id, 'class' => 'col-md-4', 'existing' => true])
         <div class="col-md-4">
             <label class="form-label">Branch</label>
             <select name="company_branch" class="form-control">

@@ -35,7 +35,7 @@ trait NotifiesExpenseEvents
      */
     protected function notifyAllHr($expense)
     {
-        $hrUsers = User::where('role', 'hr')->where('status', 1)->get();
+        $hrUsers = app(\App\Services\Company\CompanyAccess::class)->onlyConcerned(User::where('role', 'hr')->where('status', 1)->get(), (int) $expense->user_id);
         
         foreach ($hrUsers as $hr) {
             $hr->notify(new \App\Notifications\ExpenseSubmittedNotification($expense));

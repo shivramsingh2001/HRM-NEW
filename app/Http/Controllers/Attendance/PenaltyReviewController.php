@@ -134,6 +134,6 @@ class PenaltyReviewController extends Controller
     {
         $user = Auth::user();
 
-        return $this->applyScope(User::where('status', 1)->where('id', '!=', $user->id), 'id', $user, 'attendance', 'approve');
+        return $this->applyScope(User::mine()->where('status', 1)->where('id', '!=', $user->id), 'id', $user, 'attendance', 'approve');
     }
 }

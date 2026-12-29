@@ -19,6 +19,7 @@
                     <option value="90" {{ request('days', 90) == 90 ? 'selected' : '' }}>90 days</option>
                     <option value="180" {{ request('days', 90) == 180 ? 'selected' : '' }}>180 days</option>
                 </select>
+                @include('client.report.partials.company-filter', ['selectClass' => 'form-control form-control-sm', 'wrapClass' => '', 'style' => 'width:auto;', 'title' => 'Company of the employee who has the asset'])
                 <select name="branch_id" class="form-control form-control-sm" style="width:auto;" onchange="this.form.submit()">
                     <option value="">All Branches</option>
                     @foreach ($branches as $b)

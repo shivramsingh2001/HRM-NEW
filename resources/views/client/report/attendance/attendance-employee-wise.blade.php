@@ -401,6 +401,7 @@
                             @endforeach
                         </select>
                     </div>
+                    @include('client.report.partials.company-filter', ['selectClass' => 'form-control-sm-custom', 'style' => 'width: 160px;'])
                     <div class="filter-item">
                         <select name="branch_id" class="form-control-sm-custom" onchange="this.form.submit()" style="width: 160px;">
                             <option value="">-- All Branches --</option>

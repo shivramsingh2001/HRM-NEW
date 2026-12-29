@@ -1,7 +1,7 @@
 {{--
     Search, filters and the Table / Cards switch of the Department and Designation pages.
     Works on every `.js-org-item` inside #orgList (see `data-*` there); script: public/assets/js/org-list.js.
-    $label (e.g. "Departments"), $total, $searchHint, $withHead (bool)
+    $label (e.g. "Departments"), $total, $searchHint, $withHead (bool), $withCards (default true; false = table only)
 --}}
 <style>
     .org-view-switch .btn { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
@@ -55,11 +55,13 @@
         <div class="filter-item" style="min-width: auto;">
             <button type="button" class="reset-btn" id="orgReset" title="Reset filters" aria-label="Reset filters"><i class="feather-refresh-cw"></i></button>
         </div>
+        @if ($withCards ?? true)
         <div class="filter-item" style="min-width: auto;">
             <div class="btn-group org-view-switch" role="group" aria-label="View">
                 <button type="button" class="btn active" data-org-view="table" title="Table view" aria-label="Table view" aria-pressed="true"><i class="feather-list"></i></button>
                 <button type="button" class="btn" data-org-view="cards" title="Card view" aria-label="Card view" aria-pressed="false"><i class="feather-grid"></i></button>
             </div>
         </div>
+        @endif
     </div>
 </div>

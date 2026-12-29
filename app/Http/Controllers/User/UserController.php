@@ -67,7 +67,7 @@ class UserController extends Controller
                     'user_job_details.employment_type',
                     'user_job_details.salary',
                     'user_job_details.type',
-                    'user_job_details.office_branch',
+                    'user_job_details.office_branch', 'user_job_details.company_id',
                     'user_job_details.face_register',
                     'user_job_details.location_tracking_enabled',
                     'user_bank_details.bank_name',
@@ -99,41 +99,41 @@ class UserController extends Controller
                 ->orderBy('name', 'ASC')
                 ->get(['id', 'name']);
 
-            $totalEmployees = User::where('role', '!=', 'admin')
+            $totalEmployees = User::mine()->where('role', '!=', 'admin')
                 ->count();
 
-            $activeEmployees = User::where('role', '!=', 'admin')
+            $activeEmployees = User::mine()->where('role', '!=', 'admin')
                 ->where('status', 1)
                 ->count();
 
-            $inactiveEmployees = User::where('role', '!=', 'admin')
+            $inactiveEmployees = User::mine()->where('role', '!=', 'admin')
                 ->where('status', 0)
                 ->count();
 
-            $fieldEmployees = User::where('role', '!=', 'admin')
+            $fieldEmployees = User::mine()->where('role', '!=', 'admin')
                 ->whereHas('jobDetails', fn ($q) => $q->where('type', 'field'))
                 ->count();
 
-            $officeEmployees = User::where('role', '!=', 'admin')
+            $officeEmployees = User::mine()->where('role', '!=', 'admin')
                 ->whereHas('jobDetails', fn ($q) => $q->where('type', '!=', 'field')->orWhereNull('type'))
                 ->count();
 
-            $faceRegisteredEmployees = User::where('role', '!=', 'admin')
+            $faceRegisteredEmployees = User::mine()->where('role', '!=', 'admin')
                 ->whereHas('jobDetails', fn ($q) => $q->where('face_register', 1))
                 ->count();
 
-            $hrCount = User::where('role', 'hr')->count();
-            $managerCount = User::where('role', 'manager')->count();
-            $employeeCount = User::where('role', 'employee')->count();
+            $hrCount = User::mine()->where('role', 'hr')->count();
+            $managerCount = User::mine()->where('role', 'manager')->count();
+            $employeeCount = User::mine()->where('role', 'employee')->count();
 
-            $allEmployees = User::where('role', '!=', 'admin')
+            $allEmployees = User::mine()->where('role', '!=', 'admin')
                 ->select('id', 'name', 'email', 'employee_id')
                 ->orderBy('name')
                 ->get();
 
             $selectedEmployeeData = null;
             if ($request->has('user_id') && !empty($request->user_id)) {
-                $selectedEmployeeData = User::where('id', $request->user_id)
+                $selectedEmployeeData = User::mine()->where('id', $request->user_id)
                     ->select('id', 'name', 'email', 'employee_id', 'status')
                     ->first();
             }
@@ -178,7 +178,7 @@ class UserController extends Controller
         try {
             $id = decrypt($id);
 
-            $user = User::with([
+            $user = User::mine()->with([
                 'basicDetails',
                 'jobDetails',
                 'bankDetails',

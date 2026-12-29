@@ -253,6 +253,7 @@
                 data.department_ids = form.find('select[name="department_ids[]"]').val() || [];
                 data.designation_ids = form.find('select[name="designation_ids[]"]').val() || [];
                 data.branch_ids = form.find('select[name="branch_ids[]"]').val() || [];
+                data.company_ids = form.find('select[name="company_ids[]"]').val() || [];
                 data.user_ids = form.find('select[name="user_ids[]"]').val() || [];
                 return data;
             }

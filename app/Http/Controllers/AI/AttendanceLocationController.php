@@ -124,6 +124,8 @@ class   AttendanceLocationController extends Controller
             });
         }
 
+        app(\App\Services\Company\CompanyAccess::class)->limit($query, 'u.id'); // HR limited to some group companies
+
         // Apply specific user filter
         if ($specificUserId) {
             $query->where('u.id', $specificUserId);

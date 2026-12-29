@@ -643,7 +643,7 @@ class RequestController extends Controller
             // Get all employees for filter (only for admin/hr)
             $employees = [];
             if ($user->role == 'admin' || $user->role == 'hr') {
-                $employees = User::where('status', 1)
+                $employees = User::mine()->where('status', 1)
                     ->where('role', '!=', 'admin')
                     ->orderBy('name')
                     ->get(['id', 'name', 'employee_id']);

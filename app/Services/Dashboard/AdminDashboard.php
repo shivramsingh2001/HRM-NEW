@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Models\UserJobDetail;
 use App\Services\Attendance\DailyAttendanceSummary;
+use App\Services\Company\EmployeeCompany;
 use App\Services\RbacService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -36,9 +37,14 @@ class AdminDashboard
      * - Filter applied: all of those count only what happened in the period.
      * Pending approvals, today's celebrations, upcoming birthdays/holidays, the
      * department split and the 6-month company trend always show "now".
+     *
+     * $companyId (Group Companies) limits everything about people and money to that
+     * company; projects, assets, meetings, announcements and holidays are shared.
      */
-    public function build(): array
+    public function build(?int $companyId = null): array
     {
+        $companies = app(EmployeeCompany::class);
+        $ofCompany = fn ($query, string $userColumn = 'users.id') => $companies->only($query, $userColumn, $companyId);
         $today = Carbon::today();
         $range = $this->dashboardRange();
         $applied = $range['applied'];
@@ -73,9 +79,9 @@ class AdminDashboard
         ];
 
         // Employees (headcount is "now"; joinings follow the period)
-        $activeEmployees = User::where('status', 1)->where('role', '!=', 'admin')->count();
-        $inactiveEmployees = User::where('status', 0)->where('role', '!=', 'admin')->count();
-        $periodJoinings = UserJobDetail::join('users', 'users.id', '=', 'user_job_details.user_id')
+        $activeEmployees = $ofCompany(User::where('status', 1)->where('role', '!=', 'admin'))->count();
+        $inactiveEmployees = $ofCompany(User::where('status', 0)->where('role', '!=', 'admin'))->count();
+        $periodJoinings = $ofCompany(UserJobDetail::join('users', 'users.id', '=', 'user_job_details.user_id'))
             ->where('users.role', '!=', 'admin')
             ->whereBetween('user_job_details.joining_date', $applied
                 ? [$from->toDateString(), $to->toDateString()]
@@ -83,10 +89,10 @@ class AdminDashboard
             ->count();
 
         // Attendance over the period (today when no filter): present / leave / holiday / week-off / absent + daily chart series
-        $attendance = $this->adminAttendanceBreakdown($from, $to);
+        $attendance = $this->adminAttendanceBreakdown($from, $to, $companyId);
         if (! $applied) {
             // No filter: the chart keeps its usual last-7-days view while the cards show today.
-            $attendance['chart'] = $this->adminAttendanceBreakdown($today->copy()->subDays(6), $today)['chart'];
+            $attendance['chart'] = $this->adminAttendanceBreakdown($today->copy()->subDays(6), $today, $companyId)['chart'];
         }
 
         // Department distribution (now)
@@ -94,6 +100,7 @@ class AdminDashboard
             ->leftJoin('users', 'user_job_details.user_id', '=', 'users.id')
             ->select('departments.id', 'departments.name', DB::raw('COUNT(DISTINCT users.id) as users_count'))
             ->where('users.status', 1)
+            ->tap($ofCompany)
             ->groupBy('departments.id', 'departments.name')
             ->having('users_count', '>', 0)
             ->orderBy('users_count', 'desc')
@@ -113,6 +120,7 @@ class AdminDashboard
             ->select('users.id', 'users.name', 'users.employee_id', 'users.created_at', 'user_job_details.joining_date as joined_on',
                 'user_basic_details.profile_image', 'designations.name as designation_name')
             ->where('users.status', 1)->where('users.role', '!=', 'admin')
+            ->tap($ofCompany)
             ->orderBy('users.created_at', 'desc')->limit(5)->get();
 
         $upcomingHolidays = $show['holiday']
@@ -127,6 +135,7 @@ class AdminDashboard
                 ->select('leaves.id', 'leaves.user_id', 'leaves.start_date', 'leaves.end_date', 'leaves.status', 'leaves.created_at',
                     'users.name as user_name', 'users.employee_id', 'user_basic_details.profile_image', 'leave_types.name as leave_type_name')
                 ->when($between, fn ($q) => $q->whereBetween('leaves.created_at', $between))
+                ->tap(fn ($q) => $ofCompany($q, 'leaves.user_id'))
                 ->orderBy('leaves.created_at', 'desc')->limit(5)->get()
             : collect();
 
@@ -142,47 +151,47 @@ class AdminDashboard
             'present_today' => $attendance['present'],
             'absent_today' => $attendance['absent'],
             'on_leave_today' => $attendance['on_leave'],
-            'pending_approvals' => app(Cards\PendingApprovalsCard::class)->build($on),
+            'pending_approvals' => app(Cards\PendingApprovalsCard::class)->build($on, $companyId),
             // Payroll / loans / overtime follow the period's month (this month when no filter); assets / meetings are "now".
-            'payroll_snapshot' => $show['payroll'] ? app(Cards\PayrollCard::class)->forMonth(($applied ? $to : $today)->copy()->startOfMonth()) : null,
-            'loan_snapshot' => $show['loans'] ? app(Cards\LoanCard::class)->forMonth(($applied ? $to : $today)->copy()->startOfMonth()) : null,
-            'overtime_snapshot' => $show['overtime'] ? app(Cards\OvertimeCard::class)->forMonth(($applied ? $to : $today)->copy()->startOfMonth()) : null,
+            'payroll_snapshot' => $show['payroll'] ? app(Cards\PayrollCard::class)->forMonth(($applied ? $to : $today)->copy()->startOfMonth(), $companyId) : null,
+            'loan_snapshot' => $show['loans'] ? app(Cards\LoanCard::class)->forMonth(($applied ? $to : $today)->copy()->startOfMonth(), $companyId) : null,
+            'overtime_snapshot' => $show['overtime'] ? app(Cards\OvertimeCard::class)->forMonth(($applied ? $to : $today)->copy()->startOfMonth(), $companyId) : null,
             'asset_snapshot' => $show['assets'] ? app(Cards\AssetCard::class)->build() : null,
             'meeting_snapshot' => $show['meetings'] ? app(Cards\MeetingCard::class)->build() : null,
             'department_distribution' => $departmentDistribution,
             'recent_announcements' => $recentAnnouncements,
             'recent_joinings' => $recentJoinings,
             'upcoming_holidays' => $upcomingHolidays,
-            'today_celebrations' => app(\App\Services\CelebrationService::class)->today(), // card shows only when someone has one today
-            'upcoming_birthdays' => app(Cards\CelebrationCards::class)->upcomingBirthdays(),
-            'upcoming_anniversaries' => app(Cards\CelebrationCards::class)->upcomingAnniversaries(),
+            'today_celebrations' => app(\App\Services\CelebrationService::class)->today(companyId: $companyId), // card shows only when someone has one today
+            'upcoming_birthdays' => app(Cards\CelebrationCards::class)->upcomingBirthdays($companyId),
+            'upcoming_anniversaries' => app(Cards\CelebrationCards::class)->upcomingAnniversaries($companyId),
             'recent_leaves' => $recentLeaves,
             'attendance_chart_data' => $show['attendance'] ? $attendance['chart'] : null,
             'top_performers' => [],
             'performance_month_options' => [],
             'selected_performance_month' => null,
-            'company_overview_trend' => app(Cards\CompanyTrendCard::class)->build(6),
+            'company_overview_trend' => app(Cards\CompanyTrendCard::class)->build(6, $companyId),
             'calendar_holidays' => app(Cards\HolidayCalendarCard::class)->build(),
             'colorPalette' => ['#3454d1', '#0d519e', '#1976d2', '#1e88e5', '#2196f3', '#42a5f5', '#64b5f6', '#90caf9'],
         ];
 
         if ($show['attendance']) {
             $data['selected_performance_month'] = request('performance_month') ?: Carbon::now()->format('Y-m');
-            $data['top_performers'] = app(Cards\PerformanceCards::class)->topPerformers($data['selected_performance_month']);
+            $data['top_performers'] = app(Cards\PerformanceCards::class)->topPerformers($data['selected_performance_month'], $companyId);
             $data['performance_month_options'] = app(Cards\PerformanceCards::class)->monthOptions();
         }
 
         if ($show['regularization']) {
-            $data['most_regularization_requests'] = app(Cards\RegularizationCard::class)->mostRequests($between);
+            $data['most_regularization_requests'] = app(Cards\RegularizationCard::class)->mostRequests($between, $companyId);
         }
 
         if ($show['tasks']) {
-            $data = array_merge($data, app(Cards\TaskCards::class)->statistics($between));
-            $data['least_tasks_employees'] = app(Cards\TaskCards::class)->leastTasksEmployees($between);
+            $data = array_merge($data, app(Cards\TaskCards::class)->statistics($between, $companyId));
+            $data['least_tasks_employees'] = app(Cards\TaskCards::class)->leastTasksEmployees($between, $companyId);
         }
 
         if ($show['expenses']) {
-            $data = array_merge($data, app(Cards\ExpenseCard::class)->statistics($applied ? [$from->toDateString(), $to->toDateString()] : null));
+            $data = array_merge($data, app(Cards\ExpenseCard::class)->statistics($applied ? [$from->toDateString(), $to->toDateString()] : null, $companyId));
         }
 
         if ($show['projects']) {
@@ -277,14 +286,15 @@ class AdminDashboard
      * shift-aware minutes stored on the attendance row. Also returns the
      * per-day series for the chart.
      */
-    private function adminAttendanceBreakdown(Carbon $start, Carbon $end): array
+    private function adminAttendanceBreakdown(Carbon $start, Carbon $end, ?int $companyId = null): array
     {
+        $companies = app(EmployeeCompany::class);
         $today = Carbon::today();
         $lastDay = $end->copy()->min($today); // no future days
         $from = $start->toDateString();
         $to = $lastDay->toDateString();
 
-        $summary = app(DailyAttendanceSummary::class)->forRange($start, $lastDay, $today);
+        $summary = app(DailyAttendanceSummary::class)->forRange($start, $lastDay, $today, $companyId);
         $employeeIds = $summary['employee_ids'];
 
         $counts = array_intersect_key($summary['totals'], array_flip(DailyAttendanceSummary::BUCKETS));
@@ -324,7 +334,7 @@ class AdminDashboard
         $rate = $workingDays > 0 ? (int) round(($counts['present'] + 0.5 * $counts['half_day']) / $workingDays * 100) : 0;
         $chart['average'] = $rate;
 
-        $inRange = fn () => Attendance::join('users', 'users.id', '=', 'attendances.user_id')
+        $inRange = fn () => $companies->only(Attendance::join('users', 'users.id', '=', 'attendances.user_id'), 'users.id', $companyId)
             ->where('users.status', 1)->where('users.role', '!=', 'admin')
             ->whereBetween('attendances.date', [$from, $to]);
 
@@ -343,7 +353,7 @@ class AdminDashboard
                 ->orderByDesc('late_days')->orderByDesc('late_minutes')->limit(5)->get(),
             'early_count' => $inRange()->whereNotNull('attendances.clock_out')->where('attendances.early_departure_minutes', '>', 0)->count(),
             // clocked in but never out, on days already over (today is still open)
-            'missed_clock_out' => Attendance::join('users', 'users.id', '=', 'attendances.user_id')
+            'missed_clock_out' => $companies->only(Attendance::join('users', 'users.id', '=', 'attendances.user_id'), 'users.id', $companyId)
                 ->where('users.status', 1)->where('users.role', '!=', 'admin')
                 ->whereBetween('attendances.date', [
                     $start->isSameDay($today) && $end->isSameDay($today) ? $today->copy()->subDay()->toDateString() : $from,

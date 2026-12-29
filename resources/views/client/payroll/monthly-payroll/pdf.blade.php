@@ -42,13 +42,16 @@
                         <td style="padding: 8px; padding-bottom: 0px; text-align: center; width: 10%;">
                             @if($logoPath)
                                 <img src="{{ $logoPath }}" alt="{{ $company->company_name ?? 'Logo' }}" style="width: 48px; height: 48px; object-fit: contain;">
-                            @else
+                            @elseif (empty($company->is_group_company)) {{-- never our logo on another company's payslip --}}
                                 <img src="{{ asset('assets/images/logo/shurt_logo_black.png') }}" alt="Default Logo" style="width: 48px; height: 48px; object-fit: contain;">
                             @endif
                         </td>
                         <td style="padding: 8px; width: 80%;">
                             <h3 style="text-align: center; padding-right: 80px; font-size: 30px; color: #000000; margin-bottom: 2px;">{{ $company->company_name ?? 'Company Name' }}</h3>
                             <h5 style="text-align: center; padding-right: 80px; font-size: 11px; font-weight: 400; color: #475569;">{{ $company->address ?? 'Company Address' }}</h5>
+                            @if (! empty($company->numbers))
+                                <h5 style="text-align: center; padding-right: 80px; font-size: 10px; font-weight: 400; color: #475569;">{{ collect($company->numbers)->map(fn ($number, $label) => $label.' No: '.$number)->implode(' | ') }}</h5>
+                            @endif
                         </td>
                     </tr>
                     <tr>

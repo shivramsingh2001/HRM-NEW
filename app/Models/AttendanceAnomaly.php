@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class AttendanceAnomaly extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
 
     public $timestamps = false;
 

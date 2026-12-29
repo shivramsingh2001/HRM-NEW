@@ -405,7 +405,7 @@ class PerformanceController extends Controller
             $departments = $managerDept ? Department::where('id', $managerDept)->get() : collect();
         }
 
-        $employeeQuery = User::where('status', '1')
+        $employeeQuery = User::mine()->where('status', '1')
             ->where('role', 'employee')
             ->where('tenant_id', $user->tenant_id);
 

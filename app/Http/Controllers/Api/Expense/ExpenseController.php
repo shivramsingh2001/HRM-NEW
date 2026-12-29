@@ -323,7 +323,7 @@ class ExpenseController extends Controller
 
             $teamMembers = ($scope === 'team'
                 ? User::managedBy($authUser->id)
-                : User::where('status', 1))
+                : User::mine()->where('status', 1))
                 ->select('users.id', 'users.name', 'users.email', 'users.employee_id')
                 ->get();
 

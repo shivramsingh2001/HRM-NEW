@@ -10,6 +10,8 @@ use App\Models\MonthlyPayroll;
 use App\Models\PayrollEmployeeStructure;
 use App\Models\PayrollStructure;
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
+use App\Services\Payroll\PayslipCompany;
 use App\Services\RbacService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -74,6 +76,7 @@ class PayrollReportController extends Controller
             ->where('monthly_payrolls.payroll_month', $month);
 
         $this->scopeByUser($query, 'monthly_payrolls.user_id', $user, 'payroll');
+        app(PayslipCompany::class)->limit($query, (int) $request->query('company')); // the company on the payslip, not today's
 
         if ($request->filled('department_id')) {
             $query->where('ujd.department', (int) $request->query('department_id'));
@@ -86,15 +89,17 @@ class PayrollReportController extends Controller
             ->get([
                 'users.name', 'users.employee_id', 'd.name as department', 'monthly_payrolls.gross_earnings',
                 'monthly_payrolls.total_deductions', 'monthly_payrolls.net_payable', 'monthly_payrolls.payment_status',
-                'monthly_payrolls.payment_date',
+                'monthly_payrolls.payment_date', 'monthly_payrolls.company_id', 'monthly_payrolls.company_details',
             ]);
+        $slipCompany = app(PayslipCompany::class);
+        $grouped = app(EmployeeCompany::class)->enabled(); // Group Companies: one column more
 
         return [
             'title' => 'Monthly Payroll — ' . Carbon::createFromFormat('Y-m', $month)->format('F Y'),
             'month' => $month,
-            'headers' => ['Employee ID', 'Employee', 'Department', 'Gross', 'Deductions', 'Net Payable', 'Status', 'Paid On'],
+            'headers' => ['Employee ID', 'Employee', ...($grouped ? ['Company'] : []), 'Department', 'Gross', 'Deductions', 'Net Payable', 'Status', 'Paid On'],
             'rows' => $rows->map(fn ($r) => [
-                $r->employee_id, $r->name, $r->department ?? '—', $this->m($r->gross_earnings), $this->m($r->total_deductions),
+                $r->employee_id, $r->name, ...($grouped ? [$slipCompany->nameOf($r)] : []), $r->department ?? '—', $this->m($r->gross_earnings), $this->m($r->total_deductions),
                 $this->m($r->net_payable), ucfirst($r->payment_status), $r->payment_date ? Carbon::parse($r->payment_date)->format('d M Y') : '—',
             ])->all(),
             'summary' => [
@@ -118,6 +123,7 @@ class PayrollReportController extends Controller
             ->whereNull('payroll_employee_structures.deleted_at');
 
         $this->scopeByUser($query, 'payroll_employee_structures.user_id', $user, 'payroll');
+        app(EmployeeCompany::class)->onlyPicked($query, 'payroll_employee_structures.user_id', $request->query('company'));
 
         if ($request->filled('department_id')) {
             $query->where('ujd.department', (int) $request->query('department_id'));
@@ -159,6 +165,7 @@ class PayrollReportController extends Controller
             ->leftJoin('loan_categories as lc', 'lc.id', '=', 'loans.loan_type_id');
 
         $this->scopeByUser($query, 'loans.user_id', $user, 'loans');
+        app(EmployeeCompany::class)->onlyPicked($query, 'loans.user_id', $request->query('company'));
 
         if ($request->filled('department_id')) {
             $query->where('ujd.department', (int) $request->query('department_id'));
@@ -202,6 +209,7 @@ class PayrollReportController extends Controller
             ->where('monthly_payrolls.payroll_month', $month);
 
         $this->scopeByUser($query, 'monthly_payrolls.user_id', $user, 'payroll');
+        app(PayslipCompany::class)->limit($query, (int) $request->query('company')); // the company on the payslip, not today's
 
         $rows = $query->groupBy('d.id', 'd.name')
             ->orderBy('d.name')

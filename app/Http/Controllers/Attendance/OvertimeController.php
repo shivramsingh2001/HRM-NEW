@@ -445,7 +445,7 @@ class OvertimeController extends Controller
                 ->withQueryString();
 
             // Get employees for filter dropdown (role-based)
-            $employeesQuery = User::where('status', 1)
+            $employeesQuery = User::mine()->where('status', 1)
                 ->select('id', 'name', 'email', 'employee_id');
 
             if ($overtimeScope === 'team') {

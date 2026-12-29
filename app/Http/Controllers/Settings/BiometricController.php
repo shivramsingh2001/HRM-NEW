@@ -412,6 +412,7 @@ class BiometricController extends Controller
         $q = trim((string) $request->input('q', ''));
 
         $punches = BiometricPunch::where('tenant_id', $tenantId)
+            ->tap(fn ($query) => app(\App\Services\Company\CompanyAccess::class)->limit($query, 'biometric_punches.user_id'))
             ->with(['user:id,name,employee_id', 'device:id,name'])
             ->when($request->input('status'), fn ($query, $s) => $query->where('status', $s))
             ->when($q !== '', function ($query) use ($q) {

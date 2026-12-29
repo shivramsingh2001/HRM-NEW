@@ -98,6 +98,16 @@
                         @endforeach
                     </select>
                 </div>
+                @if ($groupCompanies->count() > 1)
+                    <div>
+                        <label class="bcast-form-label">Company</label>
+                        <select name="company_ids[]" class="form-control select2 bcast-audience-input" multiple>
+                            @foreach ($groupCompanies as $id => $name)
+                                <option value="{{ $id }}">{{ $name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
                 @if ($branchesEnabled)
                     <div>
                         <label class="bcast-form-label">Branch</label>

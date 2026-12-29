@@ -133,6 +133,7 @@ class EmployeeEditController extends Controller
                 'pin_code' => 'nullable|digits:6',
             ]);
 
+            $company = $this->groupCompanyInput($request, $user, true);
             DB::beginTransaction();
 
             $filePaths = $this->handleFileUploads($request, $user->employee_id);
@@ -196,7 +197,6 @@ class EmployeeEditController extends Controller
                 UserBankDetail::create($bankData);
             }
 
-            // Update or Create Job Details
             $primaryReportingHeadId = $this->syncReportingHeads($user, $validated['reporting_head'] ?? []);
             $jobData = [
                 'designation' => $validated['designation'] ?? null,
@@ -208,6 +208,7 @@ class EmployeeEditController extends Controller
                 'type' => $validated['type'] ?? $user->jobDetails->type ?? UserJobDetail::DEFAULT_TYPE,
                 'office_branch' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->sync($user, $validated['branch'] ?? []),
                 'branch_id' => $validated['company_branch'] ?? null,
+                ...$this->saveGroupCompany($request, $user, $company),
             ];
 
             if ($user->jobDetails) {
@@ -217,7 +218,6 @@ class EmployeeEditController extends Controller
                 UserJobDetail::create($jobData);
             }
 
-            // Update or Create Address Details
             $locationData = [
                 'address' => $validated['current_address'] ?? null,
                 'country' => $validated['country'] ?? null,
@@ -441,17 +441,7 @@ class EmployeeEditController extends Controller
             'leave_type_assigned.*' => 'exists:leave_types,id',
         ]);
 
-        $leaveAssignedJson = null;
-        if (isset($validated['leave_type_assigned']) && is_array($validated['leave_type_assigned'])) {
-            // Remove any empty values
-            $leaveTypes = array_filter($validated['leave_type_assigned']);
-            // ✅ Convert each value to integer
-            $leaveTypes = array_map('intval', $leaveTypes);
-            // Reindex the array
-            $leaveTypes = array_values($leaveTypes);
-            // Convert to JSON
-            $leaveAssignedJson = json_encode($leaveTypes);
-        }
+        $company = $this->saveGroupCompany($request, $user, $this->groupCompanyInput($request, $user, true));
 
         $primaryReportingHeadId = $this->syncReportingHeads($user, $validated['reporting_head'] ?? []);
 
@@ -465,7 +455,8 @@ class EmployeeEditController extends Controller
             'office_branch' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->sync($user, $validated['branch'] ?? []),
             'branch_id' => $validated['company_branch'] ?? null,
             'joining_date' => $validated['joining_date'] ?? null,
-            'leave_assigned' => $leaveAssignedJson,
+            'leave_assigned' => $this->leaveTypesJson($validated),
+            ...$company,
         ]);
 
         $jobDetails->user_id = $user->id;

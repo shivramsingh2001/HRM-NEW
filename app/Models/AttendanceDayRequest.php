@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class AttendanceDayRequest extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
 
     public const LATE_WAIVER = 'late_waiver';
 

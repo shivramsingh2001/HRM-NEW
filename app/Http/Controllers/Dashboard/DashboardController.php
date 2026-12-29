@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Services\Company\EmployeeCompany;
 use App\Services\Dashboard\AdminDashboard;
 use App\Services\Dashboard\EmployeeDashboard;
 use App\Services\Dashboard\ManagerDashboard;
@@ -18,7 +19,7 @@ class DashboardController extends Controller
     public function index()
     {
         return match (Auth::user()->role) {
-            'admin', 'hr' => view('client.dashboard.admin', app(AdminDashboard::class)->build()),
+            'admin', 'hr' => view('client.dashboard.admin', app(AdminDashboard::class)->build(app(EmployeeCompany::class)->picked(request('company')))),
             'manager' => view('client.dashboard.manager', app(ManagerDashboard::class)->build()),
             default => view('client.dashboard.employee', app(EmployeeDashboard::class)->build()),
         };

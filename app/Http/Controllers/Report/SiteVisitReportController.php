@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Report;
 use App\Http\Controllers\Controller;
 use App\Models\Site;
 use App\Models\SiteVisit;
+use App\Services\Company\EmployeeCompany;
 use App\Services\Site\SiteException;
 use App\Services\Site\SiteVisitReportService;
 use App\Services\Site\SiteVisitService;
@@ -56,7 +57,7 @@ class SiteVisitReportController extends Controller
         $userId = $request->integer('user_id') ?: null;
 
         return view('client.report.site-visit.monthly', [
-            'rows' => $this->reports->monthlySummary(Auth::user(), $month, $userId),
+            'rows' => $this->reports->monthlySummary(Auth::user(), $month, $userId, $this->company($request)),
             'month' => $month,
             'userId' => $userId,
             'employees' => $this->reports->employeeOptions(Auth::user()),
@@ -67,7 +68,7 @@ class SiteVisitReportController extends Controller
     {
         $month = SiteVisitReportService::month($request->input('month'));
         $rows = [['Employee', 'Employee ID', 'Total Visits', 'Different Outlets', 'Days with a Visit', 'Last Visit']];
-        foreach ($this->reports->monthlySummary(Auth::user(), $month, $request->integer('user_id') ?: null) as $r) {
+        foreach ($this->reports->monthlySummary(Auth::user(), $month, $request->integer('user_id') ?: null, $this->company($request)) as $r) {
             $rows[] = [$r['name'], $r['employee_id'], $r['visits'], $r['sites'], $r['days'],
                 $r['last_visit'] ? date('d-m-Y h:i A', strtotime($r['last_visit'])) : ''];
         }
@@ -91,9 +92,15 @@ class SiteVisitReportController extends Controller
     private function dayFilters(Request $request): array
     {
         $filters = SiteVisitService::cleanFilters($request->only(['date', 'user_id', 'site_id']));
+        $filters['company'] = $this->company($request);
         $filters['date'] = min($filters['date'] ?? now()->toDateString(), now()->toDateString());
 
         return $filters;
+    }
+
+    private function company(Request $request): ?int
+    {
+        return app(EmployeeCompany::class)->picked($request->query('company'));
     }
 
     /** @param array<string,array<int,array<int,mixed>>> $sheets */

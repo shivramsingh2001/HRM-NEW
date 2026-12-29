@@ -62,7 +62,7 @@ class ShiftRequestService
     public function canManage(User $actor, array $userIds): bool
     {
         if (in_array($actor->role, ['admin', 'hr'], true)) {
-            return true;
+            return ! collect($userIds)->contains(fn ($id) => ! app(\App\Services\Company\CompanyAccess::class)->allows((int) $id, $actor));
         }
         if ($actor->role !== 'manager') {
             return false;
@@ -82,7 +82,7 @@ class ShiftRequestService
             return false;
         }
         if (in_array($actor->role, ['admin', 'hr'], true)) {
-            return true;
+            return app(\App\Services\Company\CompanyAccess::class)->allows((int) $req->requester_id, $actor);
         }
 
         return $actor->role === 'manager'
@@ -93,7 +93,8 @@ class ShiftRequestService
     public function approverIds(ShiftRequest $req): array
     {
         $heads = DB::table('user_reporting_heads')->where('user_id', $req->requester_id)->pluck('reporting_head_id')->map(fn ($i) => (int) $i)->all();
-        $hr = User::where('tenant_id', $req->tenant_id)->whereIn('role', ['hr', 'admin'])->where('status', 1)->pluck('id')->map(fn ($i) => (int) $i)->all();
+        $hr = User::where('tenant_id', $req->tenant_id)->whereIn('role', ['hr', 'admin'])->where('status', 1)->get()
+            ->filter(fn (User $user) => app(\App\Services\Company\CompanyAccess::class)->allows((int) $req->requester_id, $user))->pluck('id')->map(fn ($i) => (int) $i)->all();
 
         return array_values(array_diff(array_unique(array_merge($heads, $hr)), $req->involvedUserIds()));
     }

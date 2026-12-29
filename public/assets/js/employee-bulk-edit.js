@@ -210,7 +210,8 @@
             }
             default: {
                 const value = field(action).value;
-                return value ? { data: { value: value === 'none' ? null : value }, ids } : 'Choose a value first.';
+                const move = action === 'company' ? { transfer_date: field('transfer_date').value || null, transfer_reason: field('transfer_reason').value || null } : {};
+                return value ? { data: Object.assign({ value: value === 'none' ? null : value }, move), ids } : 'Choose a value first.';
             }
         }
     }

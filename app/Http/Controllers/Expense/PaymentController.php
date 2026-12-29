@@ -53,7 +53,7 @@ class PaymentController extends Controller
             // payable lists. (Previously every viewer got ALL users and ALL
             // approved advances/reimbursements in the company.)
             $employees = $canManage
-                ? User::where('status', 1)->select('id', 'name', 'employee_id', 'email')->orderBy('name')->get()
+                ? User::mine()->where('status', 1)->select('id', 'name', 'employee_id', 'email')->orderBy('name')->get()
                 : collect();
 
             // Payments joined to their expense / employee / voucher, in the viewer's permission scope

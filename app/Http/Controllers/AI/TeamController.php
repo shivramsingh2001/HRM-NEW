@@ -29,7 +29,7 @@ class TeamController extends Controller
             $assignmentService = app(PayrollStructureAssignmentService::class);
 
             // Base query for users
-            $query = User::where('status', 1)
+            $query = User::mine()->where('status', 1)
                 ->with([
                     'basicDetails',
                     'bankDetails',

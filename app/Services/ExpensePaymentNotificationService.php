@@ -194,7 +194,7 @@ class ExpensePaymentNotificationService
             $employee->notify(new ExpensePaymentNotification($expense, $payment, 'payment_updated', $remarks));
 
             // Notify admins and HR about the update
-            $adminRecipients = $this->getAdminAndHRUsers();
+            $adminRecipients = $this->getAdminAndHRUsers((int) $employee->id);
             $adminTitle = '✏️ Payment Updated - ' . $employee->name;
             $adminBody = 'Payment for ' . $requirementType . ' request (' . $expense->expense_number . 
                 ') of ' . $employee->name . ' updated from ₹' . number_format($oldAmount, 2) . 
@@ -251,7 +251,7 @@ class ExpensePaymentNotificationService
             $employee->notify(new ExpensePaymentNotification($expense, null, 'payment_deleted', $remarks));
 
             // Notify admins and HR
-            $adminRecipients = $this->getAdminAndHRUsers();
+            $adminRecipients = $this->getAdminAndHRUsers((int) $employee->id);
             $adminTitle = '🗑️ Payment Deleted - ' . $employee->name;
             $adminBody = 'Payment of ₹' . number_format($paymentAmount, 2) . ' for ' . 
                 $requirementType . ' request (' . $expense->expense_number . ') of ' . 
@@ -301,7 +301,7 @@ class ExpensePaymentNotificationService
             $employee->notify(new ExpensePaymentNotification($expense, null, 'expense_fully_paid'));
 
             // Notify admins and HR
-            $adminRecipients = $this->getAdminAndHRUsers();
+            $adminRecipients = $this->getAdminAndHRUsers((int) $employee->id);
             $adminTitle = '✅ ' . $requirementType . ' Fully ' . ucfirst($actionText) . ' - ' . $employee->name;
             $adminBody = $requirementType . ' request (' . $expense->expense_number . ') of ' . 
                 $employee->name . ' has been fully ' . $actionText . '. Amount: ₹' . 
@@ -389,7 +389,7 @@ class ExpensePaymentNotificationService
         $recipients = $recipients->merge($reportingHeads);
 
         // 3. All Admin and HR users
-        $adminHRUsers = $this->getAdminAndHRUsers();
+        $adminHRUsers = $this->getAdminAndHRUsers((int) $expense->user_id);
         foreach ($adminHRUsers as $user) {
             $recipients->push($user);
         }
@@ -398,13 +398,13 @@ class ExpensePaymentNotificationService
     }
 
     /**
-     * Get all Admin and HR users
+     * All Admin and HR users, without HR limited to other group companies than this employee's
      */
-    private function getAdminAndHRUsers()
+    private function getAdminAndHRUsers(int $employeeId)
     {
-        return User::whereIn('role', ['admin', 'hr'])
+        return app(\App\Services\Company\CompanyAccess::class)->onlyConcerned(User::whereIn('role', ['admin', 'hr'])
             ->where('status', 1)
-            ->get();
+            ->get(), $employeeId);
     }
 
     /**

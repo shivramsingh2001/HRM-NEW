@@ -3,6 +3,7 @@
 namespace App\Services\User;
 
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -11,7 +12,11 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class EmployeeListQuery
 {
-    public const FILTERS = ['search', 'department', 'designation', 'role', 'status', 'attendance_type', 'user_id'];
+    public const FILTERS = ['search', 'department', 'designation', 'role', 'status', 'attendance_type', 'company', 'user_id'];
+
+    public function __construct(private EmployeeCompany $companies)
+    {
+    }
 
     /**
      * @param  array<string, mixed>  $filters
@@ -22,7 +27,7 @@ class EmployeeListQuery
         $filled = fn (string $key) => ! empty($filters[$key]) ? $filters[$key] : null;
         $given = fn (string $key) => ($filters[$key] ?? '') !== '' ? $filters[$key] : null; // status "0" is a filter too
 
-        return User::leftJoin('user_job_details', 'users.id', '=', 'user_job_details.user_id')
+        return User::mine()->leftJoin('user_job_details', 'users.id', '=', 'user_job_details.user_id')
             ->leftJoin('departments', 'user_job_details.department', '=', 'departments.id')
             ->leftJoin('designations', 'user_job_details.designation', '=', 'designations.id')
             ->where('users.role', '!=', 'admin')
@@ -37,6 +42,7 @@ class EmployeeListQuery
             ->when($given('status') !== null, fn ($q) => $q->where('users.status', $filters['status']))
             ->when($filled('attendance_type'), fn ($query, $type) => $query->where(fn ($q) => $q->where('user_job_details.attendance_type', $type)
                 ->when($type === 'manual_attendance', fn ($q) => $q->orWhereNull('user_job_details.attendance_type')))) // no job row yet = the default, as the list shows
+            ->when($filled('company') && $this->companies->enabled(), fn ($q) => $this->companies->limit($q, (int) $filters['company']))
             ->when($given('user_id') !== null, fn ($q) => $q->where('users.id', $filters['user_id']))
             ->orderBy('users.name', 'ASC');
     }

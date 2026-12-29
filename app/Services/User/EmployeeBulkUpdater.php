@@ -5,6 +5,8 @@ namespace App\Services\User;
 use App\Models\User;
 use App\Models\UserJobDetail;
 use App\Services\Attendance\EmployeeAttendanceLocations;
+use App\Services\Company\CompanyTransfers;
+use App\Services\Company\GroupCompanyException;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -27,10 +29,11 @@ class EmployeeBulkUpdater
         'joining_date' => null,
         'employment_type' => 'employment_type',
         'branch' => 'branch_id',
+        'company' => null,
         'attendance_type' => 'attendance_type',
     ];
 
-    public function __construct(private EmployeeReportingHeads $heads, private EmployeeAttendanceLocations $locations)
+    public function __construct(private EmployeeReportingHeads $heads, private EmployeeAttendanceLocations $locations, private CompanyTransfers $transfers)
     {
     }
 
@@ -42,7 +45,7 @@ class EmployeeBulkUpdater
     public function update(string $action, array $userIds, array $data, User $actor): array
     {
         $result = ['updated' => [], 'unchanged' => [], 'failed' => []];
-        $names = User::where('tenant_id', $actor->tenant_id)->whereIn('id', $userIds)->pluck('name', 'id');
+        $names = User::mine()->where('tenant_id', $actor->tenant_id)->whereIn('id', $userIds)->pluck('name', 'id');
 
         foreach ($userIds as $userId) {
             $row = ['user_id' => $userId, 'name' => (string) ($names[$userId] ?? '#'.$userId)];
@@ -65,6 +68,9 @@ class EmployeeBulkUpdater
     {
         $user = User::where('tenant_id', $actor->tenant_id)->where('role', '!=', 'admin')->lockForUpdate()->find($userId)
             ?? throw new BulkUpdateSkipped('Employee not found.');
+        if ($action === 'company') {
+            return $this->setCompany($user, $data, $actor);
+        }
         $job = UserJobDetail::firstOrNew(['user_id' => $user->id], ['tenant_id' => $user->tenant_id]);
 
         $listChanged = match ($action) {
@@ -87,6 +93,20 @@ class EmployeeBulkUpdater
         $job->setAttribute($column, $value);
 
         return false;
+    }
+
+    /**
+     * A transfer to another group company, with its date and reason.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function setCompany(User $user, array $data, User $actor): bool
+    {
+        try {
+            return $this->transfers->move($user, (int) $data['value'], $data['transfer_date'] ?? null, $data['transfer_reason'] ?? null, (int) $actor->id);
+        } catch (GroupCompanyException $e) {
+            throw new BulkUpdateSkipped($e->getMessage());
+        }
     }
 
     /** @param array<string, mixed> $data */

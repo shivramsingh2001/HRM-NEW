@@ -32,7 +32,7 @@ class PayrollEmployeeStructureController extends Controller
 {
     public function index(Request $request)
     {
-        $query = User::query()->where('status', 1);
+        $query = User::mine()->where('status', 1);
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {

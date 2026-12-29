@@ -28,6 +28,7 @@ class Expense extends Model
     // Soft deletes: an employee "deleting" a never-actioned claim keeps the row (audit trail);
     // every Eloquent query excludes deleted claims automatically.
     use TenantTrait, SoftDeletes;
+    use \App\Traits\LimitedToHrCompanies;
 
     public const STATUS_PENDING = 'pending';
     public const STATUS_APPROVED = 'approved';

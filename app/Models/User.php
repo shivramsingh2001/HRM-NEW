@@ -212,6 +212,16 @@ class User extends Authenticatable implements JWTSubject
     }
 
     /**
+     * Employees the signed-in user may work with: everyone, except for an HR user limited to some group
+     * companies (App\Services\Company\CompanyAccess). For pages that show or change employee data;
+     * plain name lists (reporting heads, project members) stay complete.
+     */
+    public function scopeMine($query)
+    {
+        return app(\App\Services\Company\CompanyAccess::class)->limit($query, 'users.id');
+    }
+
+    /**
      * Canonical "my team" query: users who report to $headId via ANY of
      * their reporting heads, not just the primary. Replaces ad hoc
      * UserJobDetail::where('reporting_head', $headId) call sites.

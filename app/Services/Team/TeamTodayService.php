@@ -84,7 +84,7 @@ class TeamTodayService
     private function members(User $viewer, string $scope, array $input): Collection
     {
         $query = $scope === 'company'
-            ? User::where('status', 1)->whereNotIn('role', ['admin'])
+            ? User::mine()->where('status', 1)->whereNotIn('role', ['admin'])
             : User::managedBy($viewer->id)->where('status', 1);
 
         $search = trim((string) ($input['search'] ?? ''));

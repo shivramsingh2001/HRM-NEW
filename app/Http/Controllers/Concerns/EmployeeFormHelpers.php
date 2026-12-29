@@ -2,14 +2,19 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Http\Requests\User\BulkUpdateEmployeesRequest;
 use App\Models\EmployeeDocument;
 use App\Models\User;
 use App\Models\UserBasicDetail;
 use App\Services\Attendance\EmployeeAttendanceLocations;
+use App\Services\Company\CompanyTransfers;
+use App\Services\Company\EmployeeCompany;
 use App\Services\Payroll\PayrollStructureAssignmentService;
 use App\Services\User\EmployeeReportingHeads;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Shared by the Add / Edit Employee wizards: file uploads, job location input,
@@ -59,6 +64,71 @@ trait EmployeeFormHelpers
             'type' => 'nullable|in:office,field',
             ...EmployeeAttendanceLocations::rules((int) auth()->user()->tenant_id),
         ];
+    }
+
+    /**
+     * Group Companies: the chosen company (when it changes) and the first hire date as job columns.
+     * Nothing when the feature is off or for others than admin / HR. An inactive company is only accepted
+     * when the employee is already in it. For an existing employee a new company is a transfer: its date
+     * is checked here and saveGroupCompany() saves it.
+     *
+     * @return array{company_id?: int, first_hire_date?: string|null}
+     */
+    private function groupCompanyInput(Request $request, User $user, bool $existing = false): array
+    {
+        $companies = app(EmployeeCompany::class);
+        if (! $companies->enabled() || ! in_array(auth()->user()->role, ['admin', 'hr'], true)) {
+            return [];
+        }
+        $columns = $request->has('first_hire_date') ? $request->validate(
+            ['first_hire_date' => ['nullable', 'date', 'after:1950-01-01', 'before_or_equal:today', ...($request->filled('joining_date') ? ['before_or_equal:joining_date'] : [])]],
+            ['first_hire_date.before_or_equal' => 'The first hire date cannot be after the joining date or today.']
+        ) : [];
+        if (! $request->filled('group_company')) {
+            return $columns;
+        }
+        $now = $companies->idOf(data_get($user, 'jobDetails.company_id'));
+        $id = (int) $request->validate(
+            ['group_company' => ['integer', Rule::in([...$companies->choices()->keys(), $now])]],
+            ['group_company.in' => 'Choose an active company from the list.']
+        )['group_company'];
+
+        if ($id === $now) {
+            return $columns;
+        }
+        if ($existing) {
+            $transfer = $request->validate(BulkUpdateEmployeesRequest::transferRules(), BulkUpdateEmployeesRequest::transferMessages());
+            if ($problem = app(CompanyTransfers::class)->problem($user, $id, $transfer['transfer_date'] ?? null)) {
+                throw ValidationException::withMessages(['transfer_date' => $problem]);
+            }
+        }
+
+        return $columns + ['company_id' => $id];
+    }
+
+    /**
+     * Saves the transfer of an existing employee; returns the job columns that are left to save.
+     *
+     * @param  array{company_id?: int, first_hire_date?: string|null}  $columns  from groupCompanyInput()
+     * @return array{first_hire_date?: string|null}
+     */
+    private function saveGroupCompany(Request $request, User $user, array $columns): array
+    {
+        if (isset($columns['company_id'])) {
+            app(CompanyTransfers::class)->move($user, $columns['company_id'], $request->input('transfer_date'), $request->input('transfer_reason'), (int) auth()->id());
+            $user->unsetRelation('jobDetails'); // may just have been made: read again when needed
+            unset($columns['company_id']);
+        }
+
+        return $columns;
+    }
+
+    /** @param array<string, mixed> $validated with the optional `leave_type_assigned` ids */
+    private function leaveTypesJson(array $validated): ?string
+    {
+        $ids = $validated['leave_type_assigned'] ?? null;
+
+        return is_array($ids) ? (string) json_encode(array_values(array_map('intval', array_filter($ids)))) : null;
     }
 
     /**

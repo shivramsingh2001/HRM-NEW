@@ -187,6 +187,7 @@
         .dash-period-chip.muted { background: #f1f5f9; color: #64748b; }
         .dash-reset { text-decoration: none; }
         .dash-reset i { font-size: 13px; }
+        .dash-company { height: 30px; max-width: 220px; padding: 0 8px; border-radius: 8px; border: 1px solid #dfe5f0; background: #fff; color: #334155; font-size: 12px; font-weight: 600; }
         .dash-kebab { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #dfe5f0; background: #fff; color: #475569;
             display: inline-flex; align-items: center; justify-content: center; padding: 0; transition: background .15s, color .15s, border-color .15s; }
         .dash-kebab:hover, .dash-kebab[aria-expanded="true"] { background: #EFF6FF; color: #0D6EFD; border-color: #93c5fd; }
@@ -469,11 +470,25 @@
         $rg = $range ?? ['preset' => 'none', 'label' => 'All data', 'from' => now()->toDateString(), 'to' => now()->toDateString(), 'note' => null, 'is_today' => true, 'days' => 1, 'applied' => false];
         $ap = $rg['applied'] ?? false; // a period filter is applied
         $presets = ['today' => ['Today', 'sun'], 'last_7_days' => ['Last 7 days', 'clock'], 'this_month' => ['This month', 'calendar'], 'previous_month' => ['Previous month', 'rotate-ccw']];
-        $keep = request()->only('performance_month'); // other widgets' own choices survive a period change
+        $keep = request()->only('performance_month', 'company'); // other widgets' own choices survive a period change
         $rangeText = \Carbon\Carbon::parse($rg['from'])->format('d M Y') . ($rg['from'] !== $rg['to'] ? ' – ' . \Carbon\Carbon::parse($rg['to'])->format('d M Y') . ' (' . $rg['days'] . ' days)' : '');
     @endphp
     <x-ui.page-header title="Admin Dashboard" :back="false">
         <x-slot:actions>
+            {{-- Group Companies: numbers of one company --}}
+            @php $dashCompanies = app(\App\Services\Company\EmployeeCompany::class)->filterNames(); @endphp
+            @if ($dashCompanies->isNotEmpty())
+                <form method="GET" action="{{ route('dashboard') }}" class="mb-0">
+                    @foreach (request()->only('range', 'from', 'to', 'performance_month') as $k => $v)@if (is_string($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif @endforeach
+                    <select name="company" class="dash-company" onchange="this.form.submit()" aria-label="Company"
+                        title="Projects, assets, meetings, announcements and holidays always show all companies">
+                        <option value="">All Companies</option>
+                        @foreach ($dashCompanies as $id => $name)
+                            <option value="{{ $id }}" @selected((int) request('company') === $id)>{{ $name }}</option>
+                        @endforeach
+                    </select>
+                </form>
+            @endif
             {{-- Period filter: current period chip + ⋮ menu (Today / Last 7 days / This month / Previous month / Custom range) --}}
             @if ($ap)
                 <span class="dash-period-chip" title="{{ $rangeText }}"><i class="feather-calendar"></i> {{ $rg['label'] }}</span>

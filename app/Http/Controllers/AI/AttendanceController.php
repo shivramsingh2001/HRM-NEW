@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use App\Models\AttendanceTrackingPoint;
+use App\Models\User;
+use App\Services\Company\CompanyAccess;
 use App\Services\RbacService;
 use Exception;
 
@@ -162,12 +164,16 @@ class AttendanceController extends Controller
             return [" AND ($reportsToMe OR u.id = ?) ", [$me, $me]];
         }
 
-        // company
+        // company; HR limited to some group companies: only their people
+        $mine = '';
+        if (app(CompanyAccess::class)->limited()) {
+            $mine = ' AND u.id IN ('.(User::mine()->pluck('id')->map(fn ($id) => (int) $id)->implode(',') ?: '0').') ';
+        }
         if ($requestUserId) {
-            return [' AND u.id = ? ', [$requestUserId]];
+            return [$mine.' AND u.id = ? ', [$requestUserId]];
         }
 
-        return ['', []];
+        return [$mine, []];
     }
 
     /**

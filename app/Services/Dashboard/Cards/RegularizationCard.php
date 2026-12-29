@@ -3,6 +3,7 @@
 namespace App\Services\Dashboard\Cards;
 
 use App\Models\AttendanceRegularization;
+use App\Services\Company\EmployeeCompany;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -12,9 +13,9 @@ use Illuminate\Support\Facades\DB;
 class RegularizationCard
 {
     /** @param array|null $between only requests raised in that period (null = all time) */
-    public function mostRequests(?array $between = null)
+    public function mostRequests(?array $between = null, ?int $companyId = null)
     {
-        return AttendanceRegularization::join('users', 'attendance_regularizations.user_id', '=', 'users.id')
+        return app(EmployeeCompany::class)->only(AttendanceRegularization::query(), 'attendance_regularizations.user_id', $companyId)->join('users', 'attendance_regularizations.user_id', '=', 'users.id')
             ->when($between, fn ($q) => $q->whereBetween('attendance_regularizations.created_at', $between))
             ->leftJoin('user_basic_details', 'users.id', '=', 'user_basic_details.user_id')
             ->leftJoin('user_job_details', 'users.id', '=', 'user_job_details.user_id')

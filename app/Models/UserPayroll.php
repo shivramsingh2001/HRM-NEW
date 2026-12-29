@@ -10,6 +10,7 @@ use App\Traits\LogsPayrollActivity;
 class UserPayroll extends Model
 {
     use TenantTrait, HasFactory, SoftDeletes, LogsPayrollActivity;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $fillable = [
         'tenant_id',

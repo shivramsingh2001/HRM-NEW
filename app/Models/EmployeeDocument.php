@@ -9,6 +9,7 @@ use App\Traits\TenantTrait;
 class EmployeeDocument extends Model
 {
     use TenantTrait, SoftDeletes;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $table = 'employee_documents';
 

@@ -7,6 +7,7 @@ use App\Models\UserBankDetail;
 use App\Models\UserBasicDetail;
 use App\Models\UserJobDetail;
 use App\Models\UserLocation;
+use App\Services\Company\EmployeeCompany;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -22,13 +23,14 @@ use Illuminate\Support\Facades\Validator;
  * Same format rules as the wizard; personal email must be new (as in the wizard),
  * Aadhaar / PAN / account number must not belong to another employee of the company.
  * save() then writes user_basic_details + user_locations + user_bank_details for the new employee,
- * and user_job_details when a joining date or employment type was given.
+ * and user_job_details when a joining date, employment type or a group company other than the main one was given.
  */
 class EmployeeImportDetails
 {
     /** Header aliases (lower-cased, letters/digits only) → field. */
     public const HEADERS = [
         'role' => 'role', 'userrole' => 'role',
+        'company' => 'company', 'companyname' => 'company', 'groupcompany' => 'company', // read only with the Group Companies feature
         'dateofjoining' => 'joining_date', 'joiningdate' => 'joining_date', 'doj' => 'joining_date', 'dateofjoiningddmmyyyy' => 'joining_date',
         'employmenttype' => 'employment_type', 'employeetype' => 'employment_type',
         'personalemail' => 'personal_email', 'personalemailid' => 'personal_email', 'personalmail' => 'personal_email',
@@ -65,7 +67,7 @@ class EmployeeImportDetails
     ];
 
     public const FIELDS = [
-        'role', 'joining_date', 'employment_type', 'personal_email', 'alternate_phone', 'gender', 'dob', 'blood_group', 'marital_status',
+        'role', 'company', 'joining_date', 'employment_type', 'personal_email', 'alternate_phone', 'gender', 'dob', 'blood_group', 'marital_status',
         'father_name', 'mother_name', 'aadhaar_no', 'pan_no', 'passport_number', 'language_1', 'language_2',
         'nationality', 'about', 'country', 'state', 'city', 'pin_code', 'permanent_address', 'current_address',
         'bank_name', 'account_number', 'ifsc', 'branch_name', 'uan_no', 'pf_no', 'esic_no',
@@ -120,6 +122,11 @@ class EmployeeImportDetails
         $out['role'] = $this->pick($row['role'], EmployeeImportOptions::ROLES) ?? 'employee';
         if ($out['role'] === false) {
             $messages[] = 'Role must be Employee, Manager or HR (blank = Employee).';
+        }
+        $companies = $this->options->companies();
+        $out['company'] = $companies ? $this->pick($row['company'], $companies) : null;
+        if ($out['company'] === false) {
+            $messages[] = 'Company must be one of: '.implode(', ', array_keys($companies)).' (blank = '.array_key_first($companies).').';
         }
         $out['joining_date'] = $this->anyDate($row['joining_date']);
         if ($out['joining_date'] === false || ($out['joining_date'] !== null && $out['joining_date'] <= '1950-01-01')) {
@@ -206,8 +213,11 @@ class EmployeeImportDetails
             'esi_no' => $values['esic_no'], // the wizard's column name
         ])->save();
 
-        // Job details only when the row has some.
-        $job = array_filter(['joining_date' => $values['joining_date'], 'employment_type' => $values['employment_type']]);
+        // Job details only when the row has some; none = the main company, so that one needs no row.
+        // Company left empty: the first one this user works with (the main one, unless an HR user has no access to it).
+        $company = (int) ($values['company'] ?? array_values($this->options->companies())[0] ?? 0);
+        $company = $company && $company !== app(EmployeeCompany::class)->mainId() ? $company : null;
+        $job = array_filter(['joining_date' => $values['joining_date'], 'employment_type' => $values['employment_type'], 'company_id' => $company]);
         if ($job) {
             (new UserJobDetail())->forceFill($tenant + $job)->save();
         }

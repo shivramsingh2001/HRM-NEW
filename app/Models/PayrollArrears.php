@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 class PayrollArrears extends Model
 {
     use TenantTrait, LogsPayrollActivity;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $table = 'payroll_arrears';
 

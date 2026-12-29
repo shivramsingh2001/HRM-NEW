@@ -398,7 +398,7 @@ class OvertimeNotificationService
         $recipients = $recipients->merge($this->getReportingHeads($employeeId));
 
         // 2. Get all HR users
-        $hrUsers = $this->getUsersByRole('hr', $tenantId);
+        $hrUsers = app(\App\Services\Company\CompanyAccess::class)->onlyConcerned($this->getUsersByRole('hr', $tenantId), (int) $employeeId);
         foreach ($hrUsers as $hr) {
             $recipients->push($hr);
         }

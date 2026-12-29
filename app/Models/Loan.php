@@ -15,6 +15,7 @@ class Loan extends Model
     protected string $auditModule = 'loan';
 
     use TenantTrait, HasFactory, SoftDeletes;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $table = 'loans';
 

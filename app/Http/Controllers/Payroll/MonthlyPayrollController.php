@@ -10,6 +10,9 @@ use App\Services\Payroll\LoanDeductionService;
 use App\Services\Payroll\PayrollEditException;
 use App\Services\Payroll\PayrollEditService;
 use App\Services\Payroll\PayrollEstimator;
+use App\Services\Company\CompanyTransfers;
+use App\Services\Company\EmployeeCompany;
+use App\Services\Payroll\PayslipCompany;
 use App\Services\Payroll\PayslipContext;
 use App\Services\Payroll\PayrollRunException;
 use App\Services\Payroll\PayrollRunService;
@@ -18,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use App\Traits\ResolvesCurrentTenant;
 
 /**
@@ -44,6 +48,8 @@ class MonthlyPayrollController extends Controller
         private PayrollEditService $editor,
         private PayrollEstimator $estimator,
         private PayslipContext $context,
+        private EmployeeCompany $companies,
+        private PayslipCompany $payslipCompany,
     ) {
     }
 
@@ -69,19 +75,21 @@ class MonthlyPayrollController extends Controller
             // Branch / department (same filters as the reports) + employee search.
             $f = $this->reportEmployeeFilters($request);
             \App\Services\Payroll\MonthlyPayrollCardsService::scopePeople($query, $f['branch_id'], $f['department'], $request->input('search'));
+            $companyId = $request->filled('company') ? (int) $request->input('company') : null;
+            $this->payslipCompany->limit($query, $companyId);
 
             // Summary cards: one payroll month (the filtered one, else the latest),
             // counting different employees — not payslip rows of every month.
             $cards = app(\App\Services\Payroll\MonthlyPayrollCardsService::class)->forList(
                 $request->input('month'), $request->input('status'), $request->filled('user_id') ? (int) $request->user_id : null,
-                $f['branch_id'], $f['department'], $request->input('search')
+                $f['branch_id'], $f['department'], $request->input('search'), $companyId
             );
 
             $monthlyPayrolls = $query->orderBy('payroll_month', 'desc')
                 ->orderBy('created_at', 'desc')
                 ->paginate(config('app.per_page'));
 
-            $users = User::where('status', 1)
+            $users = User::mine()->where('status', 1)
                 ->where('role', '!=', 'admin')
                 ->orderBy('name')
                 ->get(['id', 'name', 'employee_id']);
@@ -91,7 +99,11 @@ class MonthlyPayrollController extends Controller
                 ->orderBy('payroll_month', 'desc')
                 ->pluck('payroll_month');
 
-            return view('client.payroll.monthly-payroll.index', compact('monthlyPayrolls', 'users', 'months', 'cards'));
+            // Group Companies: filter + column (inactive ones too, they may have old payslips); empty = feature off.
+            $groupCompanies = $this->companies->enabled() ? $this->companies->mine($this->companies->names()) : collect();
+            $payslipCompany = $this->payslipCompany;
+
+            return view('client.payroll.monthly-payroll.index', compact('monthlyPayrolls', 'users', 'months', 'cards', 'groupCompanies', 'payslipCompany'));
         } catch (\Exception $e) {
             Log::error('Monthly payroll index error: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Error loading payroll data: ' . $e->getMessage());
@@ -117,7 +129,12 @@ class MonthlyPayrollController extends Controller
                 ->orderBy('name')
                 ->get(['id', 'name', 'employee_id', 'email']);
 
-            return view('client.payroll.monthly-payroll.create', compact('months', 'employees'));
+            // Group Companies: run the payroll of one company; empty = feature off.
+            $groupCompanies = $this->companies->choices();
+            $companyOf = $groupCompanies->isEmpty() ? [] : $employees->mapWithKeys(fn (User $u) => [$u->id => $this->companies->idOf(data_get($u, 'jobDetails.company_id'))])->all();
+            $companyMoves = $groupCompanies->isEmpty() ? [] : app(CompanyTransfers::class)->movesOf($employees->pluck('id')->all());
+
+            return view('client.payroll.monthly-payroll.create', compact('months', 'employees', 'groupCompanies', 'companyOf', 'companyMoves'));
         } catch (\Exception $e) {
             Log::error('Monthly payroll create error: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Error loading form: ' . $e->getMessage());
@@ -136,7 +153,8 @@ class MonthlyPayrollController extends Controller
             'selected_employees.*'   => 'exists:users,id',
             'include_overtime'       => 'nullable|boolean',
             'include_loan_deductions' => 'nullable|boolean',
-        ]);
+            'company'                => ['nullable', 'integer', Rule::in($this->companies->choices()->keys()->all())],
+        ], ['company.in' => 'Choose a company from the list.']);
 
         try {
             $result = $this->runner->run(
@@ -147,7 +165,8 @@ class MonthlyPayrollController extends Controller
                 (bool) ($request->include_overtime ?? false),
                 (bool) ($request->include_loan_deductions ?? false),
                 // The form always sends this field (0 or 1): read its value.
-                $request->boolean('force_reprocess')
+                $request->boolean('force_reprocess'),
+                $request->filled('company') ? (int) $request->input('company') : null
             );
         } catch (PayrollRunException $e) {
             $back = redirect()->back()->with($e->flash, $e->getMessage());

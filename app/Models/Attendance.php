@@ -16,6 +16,7 @@ use App\Traits\TenantTrait;
 class Attendance extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $guarded = [];
 

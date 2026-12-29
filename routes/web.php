@@ -137,7 +137,7 @@ Route::group(['middleware' => ['tenant']], function () {
     // Super Admin Panel impersonation handoff (login mechanism — no auth guard).
     Route::get('/impersonate/consume', [\App\Http\Controllers\Impersonation\ImpersonationController::class, 'consume'])->name('impersonate.consume');
 
-    Route::middleware(['auth'])->group(function () {
+    Route::middleware(['auth', 'hr.companies'])->group(function () {
 
         Route::get('/test-fcm', function () {
             $firebase = app(\App\Services\FirebaseService::class);
@@ -297,7 +297,7 @@ Route::group(['middleware' => ['tenant']], function () {
                 Route::post('/bulk-values', 'values')->name('bulk-values');
                 Route::get('/bulk-ids', 'ids')->name('bulk-ids');
                 Route::get('/assignable-reportees/{manager}', 'assignableReportees')->whereNumber('manager')->name('assignable-reportees');
-                Route::post('/remove-from-group', 'removeFromGroup')->name('remove-from-group'); // department / designation / branch page
+                Route::post('/remove-from-group', 'removeFromGroup')->name('remove-from-group'); // department / designation / branch / group company page
             });
         });
 
@@ -578,6 +578,19 @@ Route::group(['middleware' => ['tenant']], function () {
             Route::post('/store', [BranchController::class, 'store'])->name('store')->middleware(['role:admin,hr', 'permission:branches,create']);
             Route::post('/update/{id}', [BranchController::class, 'update'])->name('update')->middleware(['role:admin,hr', 'permission:branches,edit']);
             Route::delete('/delete/{id}', [BranchController::class, 'destroy'])->name('delete')->middleware(['role:admin,hr', 'permission:branches,delete']);
+        });
+
+        // Group Companies — several legal companies inside this account.
+        Route::prefix('group-companies')->name('group-company.')->middleware(['feature:group_companies', 'role:admin,hr'])->group(function () {
+            Route::get('/', [\App\Http\Controllers\Company\GroupCompanyController::class, 'index'])->name('index');
+            Route::get('/{id}', [\App\Http\Controllers\Company\GroupCompanyController::class, 'show'])->whereNumber('id')->name('show');
+            Route::post('/transfers/{userId}/{transfer}/undo', [\App\Http\Controllers\Company\GroupCompanyController::class, 'undoTransfer'])->whereNumber(['userId', 'transfer'])->name('undo-transfer');
+            Route::middleware('role:admin')->group(function () {
+                Route::post('/access', [\App\Http\Controllers\Company\GroupCompanyController::class, 'access'])->name('access');
+                Route::post('/', [\App\Http\Controllers\Company\GroupCompanyController::class, 'store'])->name('store');
+                Route::post('/{id}', [\App\Http\Controllers\Company\GroupCompanyController::class, 'update'])->whereNumber('id')->name('update');
+                Route::post('/{id}/status', [\App\Http\Controllers\Company\GroupCompanyController::class, 'status'])->whereNumber('id')->name('status');
+            });
         });
 
         // Sites — company site master (admin / HR). Employees and managers only

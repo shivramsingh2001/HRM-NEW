@@ -6,11 +6,13 @@
 --}}
 @php
     $beMethods = array_filter(\App\Services\Attendance\AttendanceMethods::LABELS, fn ($m) => app(\App\Services\Attendance\AttendanceMethods::class)->inPlan($m), ARRAY_FILTER_USE_KEY);
+    $beCompanies = app(\App\Services\Company\EmployeeCompany::class)->choices();
     $beSingles = array_filter([
         'department' => ['Department', $departments->pluck('name', 'id')],
         'designation' => ['Designation', $designations->pluck('name', 'id')],
         'employment_type' => ['Employment Type', collect(['full-time' => 'Full-Time', 'part-time' => 'Part-Time', 'contract' => 'Contract'])],
         'branch' => app(\App\Services\FeatureService::class)->enabledForCurrentTenant('branches') ? ['Branch', $companyBranches->pluck('name', 'id')] : null,
+        'company' => $beCompanies->isNotEmpty() ? ['Company', $beCompanies] : null,
         'attendance_type' => $beMethods ? ['Attendance Type', collect($beMethods)] : null,
     ]);
 @endphp
@@ -41,6 +43,7 @@
                                 @if ($action === 'branch')<option value="none">None (remove branch)</option>@endif
                                 @foreach ($options as $value => $text)<option value="{{ $value }}">{{ $text }}</option>@endforeach
                             </select>
+                            @includeWhen($action === 'company', 'client.user.partials.transfer-fields', ['prefix' => 'beTransfer'])
                         </div>
                     @endforeach
 

@@ -915,6 +915,7 @@
                                     @enderror
                                 </div>
 
+                                @include('client.user.partials.group-company-select', ['stored' => $user->jobDetails->company_id ?? null, 'existing' => true])
                                 <div class="form-group">
                                     <label class="form-label">Branch</label>
                                     <select name="company_branch" class="form-control">
@@ -944,6 +945,7 @@
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
                                 </div>
+                                @include('client.user.partials.first-hire-date', ['stored' => $user->jobDetails->first_hire_date ?? null])
                                 <div class="form-group">
                                     <label class="form-label">Leave Types Assigned </label>
                                     <select name="leave_type_assigned[]" class="form-control select2" multiple>

@@ -21,7 +21,7 @@ class ProfileController extends Controller
             $currentYear = date('Y');
 
             // Get only the authenticated user
-            $member = User::where('status', 1)
+            $member = User::mine()->where('status', 1)
                 ->where('id', $authUser->id)
                 ->with([
                     'basicDetails',

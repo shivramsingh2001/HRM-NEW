@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class AttendanceDayAdjustment extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
 
     public const WAIVER = 'waiver';
 

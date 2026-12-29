@@ -114,7 +114,7 @@ class LeaveController extends Controller
 
             // If no leaves found but we need to show balances, get all users based on scope
             if (empty($userIds) && $leaveScope === 'company') {
-                $users = User::where('status', 1)->pluck('id')->toArray();
+                $users = User::mine()->where('status', 1)->pluck('id')->toArray();
                 $userIds = $users;
             } elseif (empty($userIds) && $leaveScope === 'team') {
                 // Get manager's team (any reporting head) + self

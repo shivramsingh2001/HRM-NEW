@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Payroll;
 
 use App\Http\Controllers\Controller;
 use App\Models\MonthlyPayroll;
+use App\Services\Company\EmployeeCompany;
+use App\Services\Payroll\PayslipCompany;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -14,6 +16,8 @@ use Illuminate\Support\Facades\Log;
  */
 class MonthlyPayrollExportController extends Controller
 {
+    public function __construct(private EmployeeCompany $companies, private PayslipCompany $payslipCompany) {}
+
     // =========================================================================
 
     public function export(Request $request)
@@ -59,12 +63,14 @@ class MonthlyPayrollExportController extends Controller
             ->header('Content-Disposition', 'attachment; filename="'.$filename.'"');
     }
 
-    /** Full columns (bulk export of the selected payslips). */
+    /** Full columns (bulk export of the selected payslips); Company only with the Group Companies feature. */
     private function writeDetailed($handle, $payrolls): void
     {
+        $withCompany = $this->companies->enabled();
         fputcsv($handle, [
             'Employee ID',
             'Employee Name',
+            ...($withCompany ? ['Company'] : []),
             'Month',
             'Present Days',
             'Half Days',
@@ -91,6 +97,7 @@ class MonthlyPayrollExportController extends Controller
             fputcsv($handle, [
                 $p->user->employee_id ?? 'N/A',
                 $p->user->name ?? 'N/A',
+                ...($withCompany ? [$this->payslipCompany->nameOf($p)] : []),
                 Carbon::createFromFormat('Y-m', $p->payroll_month)->format('F Y'),
                 $p->present_days,
                 $p->half_days ?? 0,

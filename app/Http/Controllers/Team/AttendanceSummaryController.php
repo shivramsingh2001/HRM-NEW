@@ -351,7 +351,7 @@ class AttendanceSummaryController extends Controller
     {
         $search = trim((string) $search);
 
-        $query = User::with(['jobDetails.Department', 'jobDetails.Designation', 'jobDetails.attendanceLocation', 'attendanceLocations'])
+        $query = User::mine()->with(['jobDetails.Department', 'jobDetails.Designation', 'jobDetails.attendanceLocation', 'attendanceLocations'])
             ->where('status', 1)
             ->where('role', '!=', 'admin')
             ->when($branchId, fn ($q) => $q->whereHas('jobDetails', fn ($j) => $j->where('branch_id', $branchId)))
@@ -374,7 +374,7 @@ class AttendanceSummaryController extends Controller
     private function getUserMonthlySummary($userId, $monthStart, $monthEnd, $dataEnd)
     {
         try {
-            $user = User::with(['jobDetails.Department', 'jobDetails.Designation'])
+            $user = User::mine()->with(['jobDetails.Department', 'jobDetails.Designation'])
                 ->find($userId);
 
             if (! $user) {

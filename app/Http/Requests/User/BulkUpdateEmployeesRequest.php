@@ -3,6 +3,8 @@
 namespace App\Http\Requests\User;
 
 use App\Services\Attendance\AttendanceMethods;
+use App\Services\Company\CompanyTransfers;
+use App\Services\Company\EmployeeCompany;
 use App\Services\FeatureService;
 use App\Services\User\EmployeeBulkUpdater;
 use Illuminate\Foundation\Http\FormRequest;
@@ -55,9 +57,25 @@ class BulkUpdateEmployeesRequest extends FormRequest
             'joining_date' => ['joining_date' => ['nullable', 'required_without:dates', ...$date], 'dates' => ['nullable', 'array'], 'dates.*' => ['required', ...$date]],
             'employment_type' => ['value' => ['required', Rule::in(['full-time', 'part-time', 'contract'])]],
             'branch' => ['value' => ['present', 'bail', 'nullable', 'integer', $active('company_branches')]],
+            'company' => ['value' => ['bail', 'required', 'integer', Rule::in(app(EmployeeCompany::class)->choices()->keys())], // none when the feature is off
+                ...self::transferRules()],
             'attendance_type' => ['value' => ['required', Rule::in(array_keys(AttendanceMethods::FEATURES))]],
             default => [],
         };
+    }
+
+    /** @return array<string, list<mixed>> date and reason of a move to another group company */
+    public static function transferRules(): array
+    {
+        return ['transfer_date' => ['nullable', 'date_format:Y-m-d', 'after:1950-01-01', 'before_or_equal:today'],
+            'transfer_reason' => ['nullable', 'string', 'max:'.CompanyTransfers::REASON_MAX]];
+    }
+
+    /** @return array<string, string> */
+    public static function transferMessages(): array
+    {
+        return ['transfer_date.before_or_equal' => 'The transfer date cannot be in the future.', 'transfer_date.*' => 'Enter a correct transfer date.',
+            'transfer_reason.max' => 'The reason can have at most '.CompanyTransfers::REASON_MAX.' characters.'];
     }
 
     public function after(): array
@@ -77,7 +95,7 @@ class BulkUpdateEmployeesRequest extends FormRequest
 
     public function messages(): array
     {
-        return [
+        return self::transferMessages() + [
             'user_ids.required' => 'Select at least one employee.',
             'user_ids.max' => 'At most '.self::MAX_EMPLOYEES.' employees can be updated at a time.',
             'type.required_if' => 'Choose a work type or a location to change.',
@@ -85,6 +103,7 @@ class BulkUpdateEmployeesRequest extends FormRequest
             'heads.*.exists' => 'A chosen reporting head is not active or cannot be a reporting head.',
             'value.required' => 'Choose a value.',
             'value.exists' => 'The chosen value is not active any more. Reload the page.',
+            'value.in' => 'The chosen value is not available. Reload the page.',
             'joining_date.required_without' => 'Enter a joining date.',
         ];
     }

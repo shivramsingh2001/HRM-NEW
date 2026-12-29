@@ -20,11 +20,11 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class CelebrationService
 {
-    public function today(?Carbon $date = null): array
+    public function today(?Carbon $date = null, ?int $companyId = null): array
     {
         $date = ($date ?? Carbon::today())->copy()->startOfDay();
 
-        $birthdays = $this->base()
+        $birthdays = $this->base($companyId)
             ->whereNotNull('b.dob')
             ->where(fn ($q) => $this->onDay($q, 'b.dob', $date))
             ->get()
@@ -32,7 +32,7 @@ class CelebrationService
             ->values()
             ->all();
 
-        $anniversaries = $this->base()
+        $anniversaries = $this->base($companyId)
             ->whereNotNull('j.joining_date')
             ->whereYear('j.joining_date', '<', $date->year)
             ->where(fn ($q) => $this->onDay($q, 'j.joining_date', $date))
@@ -49,9 +49,9 @@ class CelebrationService
         ];
     }
 
-    private function base(): Builder
+    private function base(?int $companyId = null): Builder
     {
-        return User::query()
+        return app(\App\Services\Company\EmployeeCompany::class)->only(User::query(), 'users.id', $companyId)
             ->join('user_basic_details as b', 'b.user_id', '=', 'users.id')
             ->leftJoin('user_job_details as j', 'j.user_id', '=', 'users.id')
             ->leftJoin('designations as ds', 'ds.id', '=', 'j.designation')

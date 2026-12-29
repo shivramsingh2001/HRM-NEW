@@ -183,7 +183,7 @@ class EmployeeSettingsController extends Controller
             $tenantId = (int) auth()->user()->tenant_id;
             $svc = app(\App\Services\FieldTracking\FieldTrackingService::class);
 
-            $users = User::where('tenant_id', $tenantId)
+            $users = User::mine()->where('tenant_id', $tenantId)
                 ->whereIn('id', $data['user_ids'])
                 ->orderBy('id')
                 ->get();
@@ -268,7 +268,7 @@ class EmployeeSettingsController extends Controller
                 return response()->json(['status' => false, 'message' => 'Device not found.']);
             }
 
-            $users = User::where('tenant_id', $tenantId)->whereIn('id', $data['user_ids'])->get();
+            $users = User::mine()->where('tenant_id', $tenantId)->whereIn('id', $data['user_ids'])->get();
             $result = DB::transaction(fn () => $roster->pushToDevice($device, $users));
 
             return response()->json([

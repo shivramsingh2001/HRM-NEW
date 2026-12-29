@@ -1157,7 +1157,7 @@ class UserController extends Controller
                 ], 401);
             }
 
-            $users = User::with([
+            $users = User::mine()->with([
                 'basicDetails',
                 'jobDetails.departmentRel',
                 'jobDetails.designationRel',

@@ -17,7 +17,7 @@ class MonthlyPayrollCardsService
     /**
      * @return array{month: ?string, month_label: ?string, employees: int, net: float, paid: float, pending: float, unpaid_count: int, progress: float}
      */
-    public function forList(?string $month, ?string $status, ?int $userId, ?int $branchId = null, ?int $departmentId = null, ?string $search = null): array
+    public function forList(?string $month, ?string $status, ?int $userId, ?int $branchId = null, ?int $departmentId = null, ?string $search = null, ?int $companyId = null): array
     {
         $month = $month ?: MonthlyPayroll::query()->max('payroll_month');
         if (! $month) {
@@ -28,6 +28,7 @@ class MonthlyPayrollCardsService
             ->when($status, fn ($q) => $q->where('payment_status', $status))
             ->when($userId, fn ($q) => $q->where('user_id', $userId));
         self::scopePeople($q, $branchId, $departmentId, $search);
+        app(PayslipCompany::class)->limit($q, $companyId);
 
         $net = (float) (clone $q)->sum('net_payable');
         $paid = (float) (clone $q)->where('payment_status', 'paid')->sum('net_payable');

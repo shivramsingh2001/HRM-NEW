@@ -5,6 +5,7 @@ namespace App\Services\Dashboard\Cards;
 use App\Models\Expense;
 use App\Models\User;
 use App\Models\UserExpenseBalance;
+use App\Services\Company\EmployeeCompany;
 use App\Services\RbacService;
 use Illuminate\Support\Facades\Auth;
 
@@ -15,15 +16,17 @@ use Illuminate\Support\Facades\Auth;
 class ExpenseCard
 {
     /** @param array|null $dates [Y-m-d, Y-m-d] — only expenses dated in that period (balances stay "now") */
-    public function statistics(?array $dates = null)
+    public function statistics(?array $dates = null, ?int $companyId = null)
     {
+        $companies = app(EmployeeCompany::class);
+        $balances = fn () => $companies->only(UserExpenseBalance::query(), 'user_id', $companyId);
         $authUser = Auth::user();
         $userId = $authUser->id;
 
-        $currentBalance = UserExpenseBalance::sum('current_balance');
-        $AdvanceBalance = UserExpenseBalance::sum('advance_balance');
-        $SettlementBalance = UserExpenseBalance::sum('settlement_balance');
-        $ReimbursementBalance = UserExpenseBalance::sum('reimbursement_balance');
+        $currentBalance = $balances()->sum('current_balance');
+        $AdvanceBalance = $balances()->sum('advance_balance');
+        $SettlementBalance = $balances()->sum('settlement_balance');
+        $ReimbursementBalance = $balances()->sum('reimbursement_balance');
 
         // Build the expenses query
         $expenseQuery = Expense::with(['user', 'expenseType', 'project', 'payments'])
@@ -42,6 +45,8 @@ class ExpenseCard
                 'user_job_details.designation',
                 'user_job_details.reporting_head'
             );
+
+        $companies->only($expenseQuery, 'expenses.user_id', $companyId);
 
         // Permission-based access
         if (app(RbacService::class)->scopeFor($authUser, 'expenses', 'view') !== 'company') {
@@ -150,7 +155,7 @@ class ExpenseCard
         });
 
         // Get employees for filter dropdown
-        $employeesQuery = User::where('status', 1)
+        $employeesQuery = User::mine()->where('status', 1)
             ->with(['jobDetails']);
 
         if (app(RbacService::class)->scopeFor($authUser, 'expenses', 'view') !== 'company') {

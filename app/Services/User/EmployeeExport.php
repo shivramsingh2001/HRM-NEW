@@ -17,6 +17,7 @@ use App\Models\UserBasicDetail;
 use App\Models\UserJobDetail;
 use App\Models\UserLocation;
 use App\Services\Attendance\AttendanceMethods;
+use App\Services\Company\EmployeeCompany;
 use Carbon\Carbon;
 use Generator;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,7 +42,9 @@ class EmployeeExport
     /** @var array<class-string, array<int|string, string>> */
     private array $names = [];
 
-    public function __construct(private EmployeeListQuery $employees)
+    private bool $withCompany = false;
+
+    public function __construct(private EmployeeListQuery $employees, private EmployeeCompany $companies)
     {
     }
 
@@ -65,6 +68,7 @@ class EmployeeExport
      */
     public function rows(array $ids, bool $full, bool $private = false): Generator
     {
+        $this->withCompany = $this->companies->enabled();
         $header = false;
         $number = 0;
         foreach (array_chunk($ids, self::CHUNK) as $chunk) {
@@ -96,6 +100,7 @@ class EmployeeExport
             'Email' => (string) $user->email,
             'Designation' => $this->name(Designation::class, data_get($user, 'jobDetails.designation')),
             'Department' => $this->name(Department::class, data_get($user, 'jobDetails.department')),
+        ] + ($this->withCompany ? ['Company' => $this->companies->nameOf(data_get($user, 'jobDetails.company_id'))] : []) + [
             'Role' => $user->role === 'hr' ? 'HR' : ucfirst((string) $user->role),
             'Contact' => (string) $user->contact,
             'Status' => (string) $user->status === '1' ? 'Active' : 'Inactive',
@@ -119,6 +124,7 @@ class EmployeeExport
             'Work Type' => ucfirst((string) $job('type')),
             'Employment Type' => ucwords((string) $job('employment_type'), '- '),
             'Joining Date' => $this->date($job('joining_date')),
+        ] + ($this->withCompany ? ['First Hire Date' => $this->date($job('first_hire_date'))] : []) + [
             'Leaving Date' => $this->date($job('leaving_date')),
             'Reporting Head' => $this->namesOf(User::class, $heads),
             'Branch' => $this->name(CompanyBranch::class, $job('branch_id')),

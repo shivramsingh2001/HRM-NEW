@@ -33,7 +33,7 @@ class ProjectReportController extends Controller
         return [
             'allProjects' => DB::table('projects')->where('tenant_id', $tenantId)->select('id', 'name', 'project_code')->orderBy('name')->get(),
             'allManagers' => DB::table('users')->whereIn('role', ['admin', 'hr', 'manager'])->where('tenant_id', $tenantId)->select('id', 'name')->orderBy('name')->get(),
-            'allEmployees' => DB::table('users')->where('tenant_id', $tenantId)->where('status', 1)->select('id', 'name', 'employee_id')->orderBy('name')->get(),
+            'allEmployees' => app(\App\Services\Company\CompanyAccess::class)->limit(DB::table('users'), 'users.id')->where('tenant_id', $tenantId)->where('status', 1)->select('id', 'name', 'employee_id')->orderBy('name')->get(),
             'allDepartments' => Department::where('tenant_id', $tenantId)->select('id', 'name')->orderBy('name')->get(),
             'allBranches' => DB::table('company_branches')->where('tenant_id', $tenantId)->select('id', 'name')->orderBy('name')->get(),
         ];

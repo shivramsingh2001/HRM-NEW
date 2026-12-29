@@ -5,6 +5,7 @@ namespace App\Services\Site;
 use App\Models\Site;
 use App\Models\SiteVisit;
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
 use App\Services\RbacService;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -100,7 +101,7 @@ class SiteVisitReportService
     {
         $ids = $this->scopedUserIds($viewer);
 
-        return User::where('tenant_id', $viewer->tenant_id)->where('status', 1)
+        return User::mine()->where('tenant_id', $viewer->tenant_id)->where('status', 1)
             ->when($ids !== null, fn ($q) => $q->whereIn('id', $ids))
             ->orderBy('name')->get(['id', 'name', 'employee_id']);
     }
@@ -133,9 +134,9 @@ class SiteVisitReportService
      *
      * @return Collection<int,array{user_id:int,name:string,employee_id:?string,visits:int,sites:int,days:int,last_visit:?string}>
      */
-    public function monthlySummary(User $viewer, string $month, ?int $userId = null): Collection
+    public function monthlySummary(User $viewer, string $month, ?int $userId = null, ?int $companyId = null): Collection
     {
-        $rows = $this->scoped($viewer, ['month' => $month, 'user_id' => $userId])
+        $rows = $this->scoped($viewer, ['month' => $month, 'user_id' => $userId, 'company' => $companyId])
             ->toBase()
             ->selectRaw('user_id, COUNT(*) as visits, COUNT(DISTINCT site_id) as sites, COUNT(DISTINCT visit_date) as days, MAX(visited_at) as last_visit')
             ->groupBy('user_id')
@@ -221,15 +222,17 @@ class SiteVisitReportService
     /**
      * Company visits limited to what the viewer may see, plus list filters.
      *
-     * @param array<string,mixed> $filters date | month, user_id, site_id
+     * @param array<string,mixed> $filters date | month, user_id, site_id, company
      * @return Builder<SiteVisit>
      */
     private function scoped(User $viewer, array $filters): Builder
     {
         $ids = $this->scopedUserIds($viewer);
 
+        $visits = SiteVisit::where('tenant_id', $viewer->tenant_id)->when($ids !== null, fn ($q) => $q->whereIn('user_id', $ids));
+
         return $this->visits->filtered(
-            SiteVisit::where('tenant_id', $viewer->tenant_id)->when($ids !== null, fn ($q) => $q->whereIn('user_id', $ids)),
+            app(EmployeeCompany::class)->only($visits, 'user_id', $filters['company'] ?? null),
             array_filter($filters)
         );
     }

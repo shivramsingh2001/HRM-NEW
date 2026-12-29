@@ -10,19 +10,24 @@ use App\Models\LeaveType;
 use App\Models\User;
 use App\Models\UserJobDetail;
 use App\Services\Attendance\AttendanceMethods;
+use App\Services\Company\EmployeeCompany;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /** What the chosen employees have now, shown in the bulk edit popup before a change. */
 class EmployeeBulkValues
 {
+    public function __construct(private EmployeeCompany $companies)
+    {
+    }
+
     /**
      * @param  list<int>  $userIds
      * @return list<array{user_id: int, name: string, employee_id: ?string, email: ?string, current: string, date: ?string}>
      */
     public function for(string $action, array $userIds, int $tenantId): array
     {
-        $users = User::where('tenant_id', $tenantId)->where('role', '!=', 'admin')->whereIn('id', $userIds)
+        $users = User::mine()->where('tenant_id', $tenantId)->where('role', '!=', 'admin')->whereIn('id', $userIds)
             ->with(['reportingHeads', 'attendanceLocations'])->orderBy('name')->get();
         $jobs = UserJobDetail::where('tenant_id', $tenantId)->whereIn('user_id', $users->pluck('id'))->get()->keyBy('user_id');
         $names = $this->names($action, $tenantId);
@@ -58,6 +63,9 @@ class EmployeeBulkValues
     {
         $list = fn (iterable $ids) => collect($ids)->map(fn ($id) => $names[(int) $id] ?? null)->filter()->implode(', ');
         $single = fn (string $column) => $list([(int) $job?->getAttribute($column)]);
+        if ($action === 'company') {
+            return $this->companies->nameOf($job?->getAttribute('company_id')); // nobody is without one
+        }
         if (! $job) {
             return '';
         }

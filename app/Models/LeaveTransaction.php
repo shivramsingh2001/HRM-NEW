@@ -8,6 +8,7 @@ use App\Traits\TenantTrait;
 class LeaveTransaction extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
     protected $guarded=[];
     
     public function user()

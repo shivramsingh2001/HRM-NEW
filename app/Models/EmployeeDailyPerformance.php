@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 class EmployeeDailyPerformance extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
 
     protected $table = 'employee_daily_performance';
 

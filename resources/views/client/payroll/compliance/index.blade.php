@@ -168,6 +168,17 @@
                 </div>
             @endif
 
+            @if ($statesWithoutSlabs->isNotEmpty())
+                <div class="alert alert-info d-flex align-items-start gap-2" style="font-size:12px;" role="alert">
+                    <i class="feather-info mt-1"></i>
+                    <div>
+                        Professional Tax follows the state of the employee's company. No slabs yet for:
+                        {{ $statesWithoutSlabs->map(fn ($names, $state) => "$state ($names)")->implode('; ') }}.
+                        Until they are added, the PT amount set on the salary component is used there.
+                    </div>
+                </div>
+            @endif
+
             <div class="table-responsive mb-3">
                 <table class="table mb-0" id="ptSlabsTable">
                     <thead>
@@ -213,7 +224,12 @@
                 @csrf
                 <div class="col-md-2">
                     <label>State</label>
-                    <input type="text" class="form-control" name="state_code" placeholder="e.g. Karnataka" required>
+                    <input type="text" class="form-control" name="state_code" placeholder="e.g. Karnataka" list="ptCompanyStates" required>
+                    <datalist id="ptCompanyStates">
+                        @foreach ($companyStates as $state => $names)
+                            <option value="{{ $state }}"></option>
+                        @endforeach
+                    </datalist>
                 </div>
                 <div class="col-md-2">
                     <label>Min Gross (₹)</label>

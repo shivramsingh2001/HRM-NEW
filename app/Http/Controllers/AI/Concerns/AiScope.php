@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\AI\Concerns;
 
 use App\Models\User;
+use App\Services\Company\CompanyAccess;
 use App\Services\RbacService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -29,7 +30,7 @@ trait AiScope
     protected function visibleUserIds(User $user, string $scope): ?array
     {
         return match ($scope) {
-            'company' => null,
+            'company' => $this->peopleOfMyCompanies(),
             'team' => array_values(array_unique(array_merge(
                 [(int) $user->id],
                 DB::table('user_reporting_heads')
@@ -38,6 +39,12 @@ trait AiScope
             ))),
             default => [(int) $user->id],
         };
+    }
+
+    /** null = everyone; ids for an HR user limited to some group companies. */
+    private function peopleOfMyCompanies(): ?array
+    {
+        return app(CompanyAccess::class)->limited() ? User::mine()->pluck('id')->map(fn ($id) => (int) $id)->all() : null;
     }
 
     /** Restrict $ids further to one requested user_id (null = no request). */

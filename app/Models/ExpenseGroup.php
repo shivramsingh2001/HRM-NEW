@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\DB;
 class ExpenseGroup extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
 
     public const PREFIX = 'GRP-';
 

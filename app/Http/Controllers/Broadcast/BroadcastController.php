@@ -79,6 +79,7 @@ class BroadcastController extends Controller
             'designations' => Designation::where('status', 1)->orderBy('name')->get(['id', 'name']),
             'branchesEnabled' => $branchesEnabled,
             'branches' => $branchesEnabled ? CompanyBranch::where('status', 1)->orderBy('name')->get(['id', 'name']) : collect(),
+            'groupCompanies' => app(\App\Services\Company\EmployeeCompany::class)->choices(),
             'users' => User::where('status', 1)->where('id', '!=', $user->id)->orderBy('name')->get(['id', 'name', 'employee_id']),
             // SMS is DLT-template-gated (see App\Channels\SmsChannel) — shown
             // but disabled with an explanation until an operator configures

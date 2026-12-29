@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class EmployeeKpiScore extends Model
 {
     use TenantTrait;
+    use \App\Traits\LimitedToHrCompanies;
     protected $table = 'employee_kpi_scores';
     
     protected $fillable = [

@@ -21,7 +21,7 @@ class AssignableReportees
     public function for(User $manager): array
     {
         $tenantId = (int) $manager->tenant_id;
-        $people = User::where('tenant_id', $tenantId)->where('status', 1)->where('role', '!=', 'admin')
+        $people = User::mine()->where('tenant_id', $tenantId)->where('status', 1)->where('role', '!=', 'admin')
             ->where('id', '!=', $manager->id)->orderBy('name')->pluck('name', 'id');
         $reporting = $this->reporting($people->keys()->all(), (int) $manager->id);
         $blocked = [...$reporting, ...$this->above((int) $manager->id, $tenantId)];

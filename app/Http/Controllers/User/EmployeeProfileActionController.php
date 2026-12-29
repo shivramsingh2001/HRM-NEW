@@ -51,6 +51,7 @@ class EmployeeProfileActionController extends EmployeeProfileController
         'login' => 'overview',
         'personal' => 'overview',
         'job' => 'overview',
+        'transfer-undo' => 'overview',
         'address' => 'overview',
         'bank' => 'overview',
         'payroll' => 'payroll',
@@ -104,6 +105,12 @@ class EmployeeProfileActionController extends EmployeeProfileController
     // ----------------------------------------------------------------- forms
 
     private function formLogin(User $user): array
+    {
+        return [];
+    }
+
+    /** Group Companies → take back the last transfer. */
+    private function formTransferUndo(User $user): array
     {
         return [];
     }

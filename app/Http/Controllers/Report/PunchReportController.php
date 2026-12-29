@@ -8,6 +8,7 @@ use App\Models\CompanyBranch;
 use App\Models\Department;
 use App\Models\Designation;
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
 use App\Services\Reports\UncountedMachinePunches;
 use Carbon\Carbon;
 use Exception;
@@ -145,6 +146,7 @@ class PunchReportController extends Controller
             'start' => $start,
             'end' => $end,
             'search' => trim((string) $request->query('search', '')),
+            'company' => app(EmployeeCompany::class)->picked($request->query('company')),
             'branch_id' => $int('branch_id'),
             'user_id' => $int('user_id'),
             'department_id' => $int('department_id'),
@@ -237,12 +239,12 @@ class PunchReportController extends Controller
             }
         }
 
-        return $q->when($f['location_id'] !== null, fn ($w) => \App\Models\AttendanceLocation::whereAssigned($w, $f['location_id'], 'j'));
+        return app(EmployeeCompany::class)->only($q, 'r.user_id', $f['company'])->when($f['location_id'] !== null, fn ($w) => \App\Models\AttendanceLocation::whereAssigned($w, $f['location_id'], 'j'));
     }
 
     private function options(int $tenantId): array
     {
-        $employees = User::where('tenant_id', $tenantId)->where('role', '!=', 'superadmin');
+        $employees = User::mine()->where('tenant_id', $tenantId)->where('role', '!=', 'superadmin');
         if (Auth::user()->role === 'manager') {
             $employees->managedBy(Auth::id());
         }

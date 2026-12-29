@@ -6,6 +6,7 @@ use App\Models\City;
 use App\Models\Country;
 use App\Models\Language;
 use App\Models\State;
+use App\Services\Company\EmployeeCompany;
 
 /**
  * The choices the employee import accepts, shared by the template (dropdowns)
@@ -27,6 +28,15 @@ class EmployeeImportOptions
 
     /** @var array{languages:array<int,array{id:int,name:string}>, countries:array<int,array{code:int,name:string}>, states:array<int,array{code:int,name:string,country:int}>, cities:array<int,array{code:int,name:string,state:int}>}|null */
     private ?array $lists = null;
+
+    /** @var array<string,string>|null */
+    private ?array $companies = null;
+
+    /** @return array<string,string> name => id of the active group companies (main first); empty when the feature is off */
+    public function companies(): array
+    {
+        return $this->companies ??= app(EmployeeCompany::class)->choices()->map(fn (string $name) => trim($name))->flip()->map(fn (int $id) => (string) $id)->all();
+    }
 
     /** @return array<int,array{id:int,name:string}> */
     public function languages(): array

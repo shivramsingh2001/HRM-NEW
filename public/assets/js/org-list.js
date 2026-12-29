@@ -85,7 +85,7 @@
 
     let saved = null;
     try { saved = localStorage.getItem(KEY); } catch (e) { /* no storage */ }
-    view(saved === 'cards' ? 'cards' : 'table');
+    view(saved === 'cards' && groups.some(group => group.pane.dataset.orgPane === 'cards') ? 'cards' : 'table');
     sort = { by: '', down: false };
     order('name'); // natural order (2 before 10), and applies filters the browser restored after going back
 })();

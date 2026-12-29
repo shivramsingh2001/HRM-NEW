@@ -1076,6 +1076,21 @@
                         </select>
                     </div>
 
+                    @php
+                        $groupCompany = app(\App\Services\Company\EmployeeCompany::class); // Group Companies feature: filter, column, bulk edit
+                        $groupCompanies = $groupCompany->enabled() ? $groupCompany->names() : collect();
+                    @endphp
+                    @if ($groupCompanies->isNotEmpty())
+                        <div class="filter-item">
+                            <select class="filter-select" name="company" aria-label="Company">
+                                <option value="">All Companies</option>
+                                @foreach ($groupCompanies as $id => $name)
+                                    <option value="{{ $id }}" @selected((int) request('company') === $id)>{{ $name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
+
                     <!-- Designation Filter -->
                     <div class="filter-item">
                         <select class="filter-select" name="designation">
@@ -1141,7 +1156,7 @@
             </form>
 
             <!-- Active Filter Tags -->
-            @if (request()->hasAny(['search', 'department', 'role', 'status', 'attendance_type']))
+            @if (request()->hasAny(['search', 'department', 'role', 'status', 'attendance_type', 'company']))
                 <div class="active-filters">
                     <span class="active-filters-label">Active:</span>
 
@@ -1199,6 +1214,16 @@
                         </span>
                     @endif
 
+                    @if ($groupCompanies->has((int) request('company')))
+                        <span class="filter-tag">
+                            <i class="feather-briefcase"></i>
+                            {{ $groupCompanies[(int) request('company')] }}
+                            <a href="{{ route('employee.index', request()->except(['company', 'page'])) }}" class="remove-tag">
+                                <i class="feather-x"></i>
+                            </a>
+                        </span>
+                    @endif
+
                     <a href="{{ route('employee.index') }}" class="filter-tag clear-all">
                         <i class="feather-refresh-cw"></i>
                         Clear All
@@ -1234,6 +1259,7 @@
                                         <ul class="dropdown-menu">
                                             @foreach (array_filter(['employment_type' => 'Employment Type',
                                                 'branch' => app(\App\Services\FeatureService::class)->enabledForCurrentTenant('branches') ? 'Branch' : null,
+                                                'company' => $groupCompanies->isNotEmpty() ? 'Company' : null,
                                                 'attendance_type' => 'Attendance Type']) as $action => $label)
                                                 <li><button type="button" class="dropdown-item" data-bulk-edit="{{ $action }}">{{ $label }}</button></li>
                                             @endforeach
@@ -1269,6 +1295,9 @@
                                         {{-- <th>Employee ID</th> --}}
                                         <th>Designation</th>
                                         <th>Department</th>
+                                        @if ($groupCompanies->isNotEmpty())
+                                            <th>Company</th>
+                                        @endif
                                         <th>Role</th>
                                         <th>Contact</th>
                                         <th>Status</th>
@@ -1314,6 +1343,9 @@
                                             </td> --}}
                                             <td>{{ $user->designation ?? 'N/A' }}</td>
                                             <td>{{ $user->department ?? 'N/A' }}</td>
+                                            @if ($groupCompanies->isNotEmpty())
+                                                <td>{{ $groupCompany->nameOf($user->company_id) }}</td>
+                                            @endif
                                             <td>
                                                 <span class="role-tag {{ $user->role }}">
                                                     {{ ucfirst($user->role) }}
@@ -1992,6 +2024,7 @@
         function resetWizardForm() {
             const formEl = document.getElementById('employeeForm');
             if (formEl) formEl.reset();
+            if (formEl && window.GroupCompanyField) GroupCompanyField.set(formEl, null, false);
             $('#employeeForm .is-invalid').removeClass('is-invalid');
             $('#employeeForm .invalid-feedback').remove();
             $('#employeeFormError').addClass('d-none').text('');
@@ -2593,7 +2626,10 @@
                 $('#employeeForm select[name="type"]').val(data.job.type);
                 AttendanceLocationsField.set($('#employeeForm .js-attendance-locations'), data.job.attendance_locations);
                 $('#employeeForm select[name="company_branch"]').val(data.job.branch_id || '');
+                // An inactive company is not in the list: nothing is chosen then, and the company stays as it is.
+                if (window.GroupCompanyField) GroupCompanyField.set(document.getElementById('employeeForm'), data.job.group_company, wizardMode === 'edit');
                 $('#employeeForm input[name="joining_date"]').val(data.job.joining_date);
+                $('#employeeForm input[name="first_hire_date"]').val(data.job.first_hire_date);
 
                 if (data.job.leave_assigned && $.fn.select2) {
                     try {

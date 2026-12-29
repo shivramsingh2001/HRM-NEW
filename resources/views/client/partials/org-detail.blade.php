@@ -1,9 +1,9 @@
 {{--
-    Body of the department / designation / branch detail pages: small information cards and the members table.
-    $field ('department' | 'designation' | 'branch'), $group (the record), $users, $canManage,
+    Body of the department / designation / branch / group company detail pages: small information cards and the members table.
+    $field ('department' | 'designation' | 'branch' | 'company'), $group (the record), $users, $canManage, $canRemove (default: $canManage),
     $cards: list of [icon, label, value], $notes: the same for longer texts (full width, shown only when filled). Add / Remove popups: client/partials/org-members
 --}}
-@php $other = $field === 'designation' ? 'Department' : 'Designation'; @endphp
+@php $other = $field === 'designation' ? 'Department' : 'Designation'; $canRemove ??= $canManage; @endphp
 <style>
     .org-detail { padding: 12px !important; }
     .org-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 8px; }
@@ -65,7 +65,7 @@
                     <th>Reporting Head</th>
                     <th>Joining Date</th>
                     <th>Status</th>
-                    @if ($canManage)
+                    @if ($canRemove)
                         <th class="text-center">Action</th>
                     @endif
                 </tr>
@@ -87,7 +87,7 @@
                         <td>{{ $employee->head_names }}</td>
                         <td class="text-nowrap">{{ $employee->jobDetails?->joining_date ? \Carbon\Carbon::parse($employee->jobDetails->joining_date)->format('d M Y') : '—' }}</td>
                         <td><x-ui.status-badge :status="$employee->status ? 'active' : 'inactive'" /></td>
-                        @if ($canManage)
+                        @if ($canRemove)
                             <td class="text-center">
                                 @if ($employee->role !== 'admin')
                                     <button type="button" class="action-btn danger js-org-remove" title="Remove" aria-label="Remove {{ $employee->name }}"

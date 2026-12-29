@@ -41,9 +41,7 @@ class EmployeeWiseAttendanceReportController extends Controller
 
             // Get filter values
             $search = $request->get('search');
-            $departmentFilter = $request->get('department');
             $employeeIdFilter = $request->get('employee_id');
-            $branchFilter = $request->get('branch_id');
 
             // Fetch all employees with details
             $employeesQuery = DB::table('users as u')
@@ -73,13 +71,7 @@ class EmployeeWiseAttendanceReportController extends Controller
                 $employeesQuery->where('u.id', (int) $employeeIdFilter);
             }
 
-            if ($departmentFilter) {
-                $employeesQuery->where('uj.department', (int) $departmentFilter);
-            }
-
-            if ($branchFilter) {
-                $employeesQuery->where('uj.branch_id', (int) $branchFilter);
-            }
+            $this->applyReportEmployeeFilters($employeesQuery, $request);
 
             if ($search) {
                 $employeesQuery->where(function ($q) use ($search) {
@@ -91,7 +83,7 @@ class EmployeeWiseAttendanceReportController extends Controller
             $employees = $employeesQuery->get();
 
             // Get all employees for dropdown
-            $allEmployees = DB::table('users')
+            $allEmployees = app(\App\Services\Company\CompanyAccess::class)->limit(DB::table('users'), 'users.id')
                 ->where('tenant_id', $tenantId)
                 ->where('status', 1)
                 ->where('role', '!=', 'admin')

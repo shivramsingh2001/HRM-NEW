@@ -122,6 +122,7 @@
                         </div>
                     @endif
 
+                    @include('client.report.partials.company-filter', ['selectClass' => 'form-control-sm-custom'])
                     @isset($branches)
                         <div class="filter-item">
                             <select name="branch_id" class="form-control-sm-custom auto-submit">

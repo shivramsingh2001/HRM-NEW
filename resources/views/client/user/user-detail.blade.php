@@ -668,6 +668,7 @@
                     ['mail', 'Personal email', $user->basicDetails->personal_email ?? null, ($user->basicDetails->personal_email ?? null) ? 'mailto:' . $user->basicDetails->personal_email : null],
                     ['calendar', 'Joined', $pcJoin ? $pcJoin->format('d M Y') . ($pcTenure ? ' · ' . $pcTenure : '') : null, null],
                     ['users', 'Reports to', $pcHeads ?: null, null],
+                    app(\App\Services\Company\EmployeeCompany::class)->enabled() ? ['briefcase', 'Company', app(\App\Services\Company\EmployeeCompany::class)->nameOf($pcJob?->company_id), null] : null,
                     app(\App\Services\FeatureService::class)->enabledForCurrentTenant('branches') ? ['git-branch', 'Branch', $pcJob?->branch?->name, null] : null,
                     ['map-pin', 'Attendance location', $pcLocation && $pcLocation !== '—' ? $pcLocation : null, null],
                 ]);
@@ -990,6 +991,12 @@
                                         @endif
                                     </div>
                                 </div>
+                                @if ($user->jobDetails?->first_hire_date && app(\App\Services\Company\EmployeeCompany::class)->enabled())
+                                    <div class="col-md-6">
+                                        <div class="detail-label">First Hire Date</div>
+                                        <div class="detail-value">{{ date('d M, Y', strtotime($user->jobDetails->first_hire_date)) }}</div>
+                                    </div>
+                                @endif
                                 <div class="col-md-6">
                                     <div class="detail-label">Salary</div>
                                     <div class="detail-value">

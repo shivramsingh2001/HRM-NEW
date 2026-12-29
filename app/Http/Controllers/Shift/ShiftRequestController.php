@@ -400,7 +400,7 @@ class ShiftRequestController extends Controller
 
     private function manageableUsers(User $user)
     {
-        $query = User::where('status', 1)->where('role', '!=', 'admin')->orderBy('name');
+        $query = User::mine()->where('status', 1)->where('role', '!=', 'admin')->orderBy('name');
         if ($user->role === 'manager') {
             $query->managedBy($user->id);
         }

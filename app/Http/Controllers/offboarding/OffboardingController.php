@@ -77,7 +77,7 @@ class OffboardingController extends Controller
                 'cancelled' => OffboardingRequest::where('status', 'cancelled')->count(),
             ];
 
-            $employees = User::where('status', '1')->orderBy('name')->get();
+            $employees = User::mine()->where('status', '1')->orderBy('name')->get();
 
             // For the "New Offboarding Request" side drawer on this page —
             // adminIndex() is always admin/hr (route-gated), same reason-rule
@@ -177,7 +177,7 @@ class OffboardingController extends Controller
         $selectedEmployee = null;
 
         if (in_array($role, ['admin', 'hr'], true)) {
-            $employees = User::where('status', '1')->orderBy('name')->get();
+            $employees = User::mine()->where('status', '1')->orderBy('name')->get();
             if ($request->filled('employee_id')) {
                 $selectedEmployee = User::find($request->employee_id);
             }

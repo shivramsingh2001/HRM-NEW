@@ -317,7 +317,7 @@
                     $attendancePercent = $data['employee_days'] > 0 ? round(($data['present'] / $data['employee_days']) * 100, 2) : 0;
                     $percentColor = $attendancePercent >= 80 ? 'success' : ($attendancePercent >= 60 ? 'warning' : 'danger');
                 @endphp
-                <a href="{{ route('report.attendance.branch-wise.detail', array_merge(request()->only(['branch_id', 'department', 'designation']), ['branchId' => $branchId, 'start_date' => $startDate, 'end_date' => $endDate])) }}" 
+                <a href="{{ route('report.attendance.branch-wise.detail', array_merge(request()->only(['company', 'branch_id', 'department', 'designation']), ['branchId' => $branchId, 'start_date' => $startDate, 'end_date' => $endDate])) }}" 
                    class="branch-card-item">
                     <div class="branch-header">
                         <div>

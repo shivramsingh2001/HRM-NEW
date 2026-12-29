@@ -8,6 +8,7 @@ use App\Models\CompanyBranch;
 use App\Models\Department;
 use App\Models\Designation;
 use App\Models\User;
+use App\Services\Company\EmployeeCompany;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -56,6 +57,8 @@ class BroadcastComposerService
             'designation_ids.*' => ['integer'],
             'branch_ids' => ['array'],
             'branch_ids.*' => ['integer'],
+            'company_ids' => ['array'],
+            'company_ids.*' => ['integer'],
             'user_ids' => ['array'],
             'user_ids.*' => ['integer'],
         ]);
@@ -96,6 +99,8 @@ class BroadcastComposerService
             'designation_ids.*' => ['integer'],
             'branch_ids' => ['array'],
             'branch_ids.*' => ['integer'],
+            'company_ids' => ['array'],
+            'company_ids.*' => ['integer'],
             'user_ids' => ['array'],
             'user_ids.*' => ['integer'],
         ]);
@@ -116,9 +121,10 @@ class BroadcastComposerService
         $departmentIds = array_values(array_filter($request->input('department_ids', [])));
         $designationIds = array_values(array_filter($request->input('designation_ids', [])));
         $branchIds = array_values(array_filter($request->input('branch_ids', [])));
+        $companyIds = array_values(array_filter($request->input('company_ids', [])));
         $userIds = array_values(array_filter($request->input('user_ids', [])));
 
-        $anyFilter = $role || $departmentIds || $designationIds || $branchIds || $userIds;
+        $anyFilter = $role || $departmentIds || $designationIds || $branchIds || $companyIds || $userIds;
 
         if ($all && $anyFilter) {
             $v->errors()->add('all', 'Choose either "All employees" or specific filters, not both.');
@@ -140,6 +146,9 @@ class BroadcastComposerService
         }
         if ($branchIds && CompanyBranch::whereIn('id', $branchIds)->count() !== count($branchIds)) {
             $v->errors()->add('branch_ids', 'One or more selected branches are invalid.');
+        }
+        if ($companyIds && array_diff($companyIds, app(EmployeeCompany::class)->choices()->keys()->all())) {
+            $v->errors()->add('company_ids', 'One or more selected companies are invalid.');
         }
         if ($userIds && User::whereIn('id', $userIds)->count() !== count($userIds)) {
             $v->errors()->add('user_ids', 'One or more selected employees are invalid.');
@@ -236,6 +245,8 @@ class BroadcastComposerService
 
     private function filtersFrom(array $validated): array
     {
+        $companyIds = array_values(array_filter($validated['company_ids'] ?? []));
+
         return [
             'all' => (bool) ($validated['all'] ?? false),
             'role' => array_values(array_filter($validated['role'] ?? [])),
@@ -243,6 +254,6 @@ class BroadcastComposerService
             'designation_ids' => array_values(array_filter($validated['designation_ids'] ?? [])),
             'branch_ids' => array_values(array_filter($validated['branch_ids'] ?? [])),
             'user_ids' => array_values(array_filter($validated['user_ids'] ?? [])),
-        ];
+        ] + ($companyIds ? ['company_ids' => $companyIds] : []);
     }
 }

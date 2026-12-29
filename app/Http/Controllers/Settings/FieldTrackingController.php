@@ -22,7 +22,7 @@ class FieldTrackingController extends Controller
         $tenantId = (int) Auth::user()->tenant_id;
         $tenant = Tenant::findOrFail($tenantId);
 
-        $enabledUsers = User::where('tenant_id', $tenantId)
+        $enabledUsers = User::mine()->where('tenant_id', $tenantId)
             ->where('status', 1)
             ->whereHas('jobDetails', fn ($q) => $q->where('location_tracking_enabled', 1))
             ->orderBy('name')
