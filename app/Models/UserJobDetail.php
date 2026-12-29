@@ -22,11 +22,13 @@ class UserJobDetail extends Model
     use TenantTrait;
      protected $guarded = [];
      
-      public function Designation()
+      /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<Designation, $this> */
+      public function Designation(): \Illuminate\Database\Eloquent\Relations\BelongsTo
      {
           return $this->belongsTo(Designation::class, 'designation');
      }
-     public function Department()
+     /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<Department, $this> */
+     public function Department(): \Illuminate\Database\Eloquent\Relations\BelongsTo
      {
           return $this->belongsTo(Department::class, 'department');
      }

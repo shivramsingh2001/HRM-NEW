@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Designation;
 
 use App\Http\Controllers\Controller;
 use App\Models\Designation;
-use App\Models\User;
+use App\Services\User\OrgGroupMembers;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,17 +18,14 @@ class DesignationController extends Controller
         $data['designations'] = Designation::withCount('activeEmployees as employees_count')->orderBy('name')->get();
         return view('client.designation.designation', $data);
     }
-    public function detail(Request $request, $id)
+    public function detail(OrgGroupMembers $members, $id)
     {
 
         $id = decrypt(value: $id);
         $data['designation'] = Designation::where('id', $id)->first();
-        $data['users'] = User::where('status', 1)
-            ->whereHas('jobDetails', function ($query) use ($id) {
-                $query->where('designation', $id);
-            })
-            ->with(['basicDetails', 'jobDetails', 'jobDetails.Designation', 'jobDetails.Department'])
-            ->get();
+        $data['users'] = $members->members('designation', (int) $id);
+        $data['canManage'] = in_array(Auth::user()->role, ['admin', 'hr'], true);
+        $data['candidates'] = $data['canManage'] && $data['designation']?->getAttribute('status') ? $members->candidates('designation', (int) $id) : collect();
         return view('client.designation.designation-detail', $data);
     }
     public function store(Request $request)

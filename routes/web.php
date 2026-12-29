@@ -296,6 +296,8 @@ Route::group(['middleware' => ['tenant']], function () {
                 Route::post('/bulk-update', 'update')->name('bulk-update');
                 Route::post('/bulk-values', 'values')->name('bulk-values');
                 Route::get('/bulk-ids', 'ids')->name('bulk-ids');
+                Route::get('/assignable-reportees/{manager}', 'assignableReportees')->whereNumber('manager')->name('assignable-reportees');
+                Route::post('/remove-from-group', 'removeFromGroup')->name('remove-from-group'); // department / designation page
             });
         });
 

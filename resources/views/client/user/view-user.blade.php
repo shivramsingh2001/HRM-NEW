@@ -1411,6 +1411,13 @@
                                                         onclick="openEditEmployeeDrawer('{{ encrypt($user->id) }}', '{{ $user->employee_id }}')">
                                                         <i class="feather-edit-3"></i>
                                                     </button>
+                                                    @if ($canBulkEdit && $user->role === 'manager' && $user->status)
+                                                        <button type="button" class="action-btn js-assign-reportees" title="Assign Reportees"
+                                                            data-bs-toggle="tooltip" data-id="{{ $user->id }}" data-name="{{ $user->name }}"
+                                                            data-url="{{ route('employee.assignable-reportees', $user->id) }}">
+                                                            <i class="feather-user-plus"></i>
+                                                        </button>
+                                                    @endif
                                                 </div>
                                             </td>
                                         </tr>
@@ -1486,11 +1493,13 @@
     @includeWhen(in_array(auth()->user()->role, ['admin', 'hr', 'manager'], true), 'client.user.partials.export')
     @if (in_array(auth()->user()->role, ['admin', 'hr'], true))
         @include('client.user.partials.bulk-edit')
+        @include('client.user.partials.assign-reportees')
     @endif
 @endsection
 
 @section('script-area')
     <script src="{{ asset('assets/js/employee-bulk-edit.js') }}?v={{ filemtime(public_path('assets/js/employee-bulk-edit.js')) }}"></script>
+    <script src="{{ asset('assets/js/assign-reportees.js') }}?v={{ filemtime(public_path('assets/js/assign-reportees.js')) }}"></script>
     <script>
         @if ($errors->any())
             document.addEventListener('DOMContentLoaded', () => toastr.error(@json($errors->first())));

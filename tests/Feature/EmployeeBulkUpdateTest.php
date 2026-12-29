@@ -317,4 +317,39 @@ class EmployeeBulkUpdateTest extends TestCase
         $this->assertSame([$this->heads[1]], app(EmployeeReportingHeads::class)->ids(User::find($id)));
         $this->assertSame($this->heads[1], (int) $this->job(0)->getAttribute('reporting_head'));
     }
+
+    public function test_assign_reportees_lists_the_right_people_and_adds_the_manager(): void
+    {
+        [$manager, $boss] = $this->heads;
+        $everyone = [...$this->ids(), $manager, $boss];
+        DB::table('user_reporting_heads')->whereIn('user_id', $everyone)->delete();
+        DB::table('user_job_details')->whereIn('user_id', $everyone)->update(['reporting_head' => null]);
+        $this->bulk('reporting_head', ['heads' => [$boss], 'mode' => 'replace'], [$manager, $this->ids()[0]])->assertOk();
+        $url = route('employee.assignable-reportees', $manager);
+        $options = fn () => collect($this->getJson($url)->assertOk()->json('options'))->keyBy('user_id');
+
+        $before = $options();
+        $this->assertFalse($before->has($manager), 'not themself');
+        $this->assertFalse($before->has($boss), 'not their own head');
+        $this->assertFalse($before->has($this->admin->id));
+        $this->assertSame(User::find($boss)->name, $before[$this->ids()[0]]['heads']);
+        $this->assertNull($before[$this->ids()[1]]['heads']);
+
+        $this->assertSame([2, 0, 0], $this->counts($this->bulk('reporting_head', ['heads' => [$manager], 'mode' => 'add'], [$this->ids()[0], $this->ids()[1]])));
+        $this->assertSame([$boss, $manager], app(EmployeeReportingHeads::class)->ids($this->staff[0]));
+        $this->assertSame($manager, (int) $this->job(1)->getAttribute('reporting_head'));
+        $this->assertFalse($options()->has($this->ids()[0]));
+        $this->assertContains($this->staff[1]->name, $this->getJson($url)->json('current'));
+
+        $page = $this->get(route('employee.index', ['role' => 'manager']))->assertOk()->getContent();
+        $this->assertStringContainsString($url.'"', $page);
+        $this->assertStringNotContainsString('assignable-reportees/'.$this->ids()[0].'"', $this->get(route('employee.index'))->getContent());
+
+        $this->getJson(route('employee.assignable-reportees', $this->ids()[0]))->assertNotFound(); // not a manager
+        DB::table('users')->where('id', $boss)->update(['tenant_id' => $this->otherTenantId]);
+        $this->getJson(route('employee.assignable-reportees', $boss))->assertNotFound();
+        app('auth')->forgetGuards();
+        $this->actingAs(User::find($manager))->withSession(['tenant_id' => $this->tenantId]);
+        $this->getJson($url)->assertForbidden();
+    }
 }

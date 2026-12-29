@@ -48,6 +48,8 @@
         return json;
     }
 
+    window.employeeSend = send; // also used by assign-reportees.js
+
     async function selectMatching(button) {
         button.disabled = true;
         try {

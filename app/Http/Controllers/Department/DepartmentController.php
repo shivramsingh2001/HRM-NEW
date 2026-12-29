@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Department;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Department\SaveDepartmentRequest;
 use App\Models\Department;
+use App\Services\User\OrgGroupMembers;
 use App\Models\User;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class DepartmentController extends Controller
 {
@@ -18,17 +20,14 @@ class DepartmentController extends Controller
         $data['users'] = User::where('status', 1)->orWhereIn('id', $data['departments']->pluck('department_head')->filter())->orderBy('name')->get();
         return view('client.department.department', $data);
     }
-    public function detail(Request $request, $id)
+    public function detail(OrgGroupMembers $members, $id)
     {
 
         $id = decrypt($id);
         $data['department'] = Department::with('head')->where('id', $id)->first();
-        $data['users'] = User::where('status', 1)
-            ->whereHas('jobDetails', function ($query) use ($id) {
-                $query->where('department', $id);
-            })
-            ->with(['basicDetails', 'jobDetails', 'jobDetails.Designation', 'jobDetails.Department'])
-            ->get();
+        $data['users'] = $members->members('department', (int) $id);
+        $data['canManage'] = in_array(Auth::user()->role, ['admin', 'hr'], true);
+        $data['candidates'] = $data['canManage'] && $data['department']?->getAttribute('status') ? $members->candidates('department', (int) $id) : collect();
         return view('client.department.department-detail', $data);
     }
     public function store(SaveDepartmentRequest $request)

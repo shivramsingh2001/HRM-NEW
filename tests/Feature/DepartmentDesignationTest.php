@@ -141,4 +141,63 @@ class DepartmentDesignationTest extends TestCase
             $this->postJson(route('designation.update', encrypt($id)), ['name' => 'PHPUnit edit me', 'status' => 1])->assertStatus($update);
         }
     }
+
+    public function test_employees_are_added_moved_and_removed_on_the_detail_pages(): void
+    {
+        $job = fn (string $field) => DB::table('user_job_details')->where('user_id', $this->person->id)->value($field);
+        $others = User::where('role', 'employee')->where('status', 1)->where('id', '!=', $this->person->id)->limit(2)->pluck('id')->all();
+        foreach (['department', 'designation'] as $field) {
+            $ids = [];
+            foreach (['one', 'two'] as $n) {
+                $ids[] = DB::table($field.'s')->insertGetId(['tenant_id' => $this->tenantId, 'name' => "PHPUnit {$field} {$n}", 'status' => 1]);
+            }
+            $add = fn (int $to, array $users) => $this->postJson(route('employee.bulk-update'), ['action' => $field, 'value' => $to, 'user_ids' => $users])->assertOk();
+            $page = fn (int $id) => $this->get(route("{$field}.detail", encrypt($id)))->assertOk()->getContent();
+            $remove = fn (int $from) => $this->postJson(route('employee.remove-from-group'), ['field' => $field, 'group_id' => $from, 'user_id' => $this->person->id]);
+            $row = 'data-user="'.$this->person->id.'"';
+            $option = '<option value="'.$this->person->id.'"';
+
+            $before = $page($ids[0]);
+            $this->assertStringContainsString($option, $before);
+            $this->assertStringNotContainsString($row, $before);
+            $add($ids[0], [$this->person->id, ...$others]);
+            $after = $page($ids[0]);
+            $this->assertStringContainsString('Total Members: 3', $after);
+            $this->assertStringContainsString($row, $after);
+            $this->assertStringNotContainsString($option, $after);
+            $this->assertStringContainsString("data-now=\"PHPUnit {$field} one\"", $page($ids[1]));
+
+            $add($ids[1], [$this->person->id]);
+            $remove($ids[0])->assertStatus(422); // moved meanwhile: the new one is kept
+            $this->assertSame($ids[1], (int) $job($field));
+            $other = $field === 'department' ? 'designation' : 'department';
+            $kept = $job($other);
+            $remove($ids[1])->assertOk();
+            $this->assertNull($job($field));
+            $this->assertSame($kept, $job($other));
+
+            DB::table($field.'s')->where('id', $ids[0])->update(['status' => 0]);
+            $this->assertStringNotContainsString('orgAddForm', $page($ids[0])); // inactive: only remove
+        }
+        $this->postJson(route('employee.remove-from-group'), ['field' => 'type', 'group_id' => 1, 'user_id' => $this->person->id])->assertStatus(422);
+    }
+
+    public function test_only_admin_and_hr_of_the_company_can_remove(): void
+    {
+        $id = DB::table('departments')->insertGetId(['tenant_id' => $this->tenantId, 'name' => 'PHPUnit guarded', 'status' => 1]);
+        $foreign = DB::table('user_job_details')->join('users', 'users.id', '=', 'user_job_details.user_id')
+            ->where('users.tenant_id', '!=', $this->tenantId)->where('users.role', 'employee')->whereNotNull('user_job_details.department')
+            ->first(['users.id', 'user_job_details.department']);
+        $this->assertNotNull($foreign);
+        $this->postJson(route('employee.remove-from-group'), ['field' => 'department', 'group_id' => $foreign->department, 'user_id' => $foreign->id])->assertStatus(422);
+        $this->assertSame((int) $foreign->department, (int) DB::table('user_job_details')->where('user_id', $foreign->id)->value('department'));
+
+        foreach (['employee' => 403, 'manager' => 403, 'hr' => 200] as $role => $status) {
+            DB::table('users')->where('id', $this->person->id)->update(['role' => $role]);
+            DB::table('user_job_details')->where('user_id', $this->person->id)->update(['department' => $id]);
+            app('auth')->forgetGuards();
+            $this->actingAs(User::find($this->person->id))->withSession(['tenant_id' => $this->tenantId]);
+            $this->postJson(route('employee.remove-from-group'), ['field' => 'department', 'group_id' => $id, 'user_id' => $this->person->id])->assertStatus($status);
+        }
+    }
 }

@@ -4,9 +4,12 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\BulkUpdateEmployeesRequest;
+use App\Models\User;
+use App\Services\User\AssignableReportees;
 use App\Services\User\EmployeeBulkUpdater;
 use App\Services\User\EmployeeBulkValues;
 use App\Services\User\EmployeeListQuery;
+use App\Services\User\OrgGroupMembers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +38,29 @@ class EmployeeBulkController extends Controller
         $ids = $employees->build($request->only(EmployeeListQuery::FILTERS))->pluck('users.id')->unique()->values();
 
         return response()->json(['status' => true, 'ids' => $ids, 'count' => $ids->count()]);
+    }
+
+    /** A manager's row → Assign Reportees: who reports to them and who can be added. */
+    public function assignableReportees(int $manager, AssignableReportees $reportees): JsonResponse
+    {
+        $user = User::where('tenant_id', Auth::user()->tenant_id)->where('role', 'manager')->where('status', 1)->findOrFail($manager);
+
+        return response()->json(['status' => true] + $reportees->for($user));
+    }
+
+    /** Department / designation page → Remove: the employee is left without one. */
+    public function removeFromGroup(Request $request, OrgGroupMembers $members): JsonResponse
+    {
+        $data = $request->validate([
+            'field' => ['required', 'string', Rule::in(OrgGroupMembers::FIELDS)],
+            'group_id' => ['required', 'integer'],
+            'user_id' => ['required', 'integer'],
+        ]);
+        if (! $members->remove($data['field'], (int) $data['group_id'], (int) $data['user_id'], Auth::user())) {
+            return response()->json(['status' => false, 'message' => "This employee is not in this {$data['field']} any more. Reload the page."], 422);
+        }
+
+        return response()->json(['status' => true, 'message' => "Employee removed from the {$data['field']}."]);
     }
 
     /** What the chosen employees have now, for the popup. */

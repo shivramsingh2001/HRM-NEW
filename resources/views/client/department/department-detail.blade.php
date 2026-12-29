@@ -143,6 +143,11 @@
                                         Total Members: {{ $users->count() }}
                                     </span>
                                 </h5>
+                                @if ($canManage && $department->status)
+                                    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#orgAddModal">
+                                        <i class="feather-plus me-2"></i>Add Employees
+                                    </button>
+                                @endif
                             </div>
 
                             <div class="row mb-4 align-items-center">
@@ -157,7 +162,9 @@
                                                     <th class="text-center">Employee ID</th>
                                                     <th class="text-center">Joining Date</th>
                                                     <th class="text-center">Status</th>
-                                                    <!--<th class="text-end">Action</th>-->
+                                                    @if ($canManage)
+                                                        <th class="text-center">Action</th>
+                                                    @endif
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -205,21 +212,14 @@
                                                                 <span class="badge bg-danger">Inactive</span>
                                                             @endif
                                                         </td>
-                                                        <!--<td class="text-end">-->
-                                                        <!--    <div class="dropdown">-->
-                                                        <!--        <a href="javascript:void(0);" class="avatar-text avatar-md ms-auto" data-bs-toggle="dropdown">-->
-                                                        <!--            <i class="feather-more-vertical"></i>-->
-                                                        <!--        </a>-->
-                                                        <!--        <div class="dropdown-menu dropdown-menu-end">-->
-                                                        <!--            <a href="{{ route('employee.show', encrypt($employee->id)) }}" class="dropdown-item">-->
-                                                        <!--                <i class="feather-eye me-2"></i> View Details-->
-                                                        <!--            </a>-->
-                                                        <!--            <a href="javascript:void(0);" class="dropdown-item" onclick="sendMessage({{ $employee->id }})">-->
-                                                        <!--                <i class="feather-message me-2"></i> Send Message-->
-                                                        <!--            </a>-->
-                                                        <!--        </div>-->
-                                                        <!--    </div>-->
-                                                        <!--</td>-->
+                                                        @if ($canManage)
+                                                            <td class="text-center">
+                                                                @if ($employee->role !== 'admin')
+                                                                    <button type="button" class="btn btn-outline-danger btn-sm org-remove-btn js-org-remove"
+                                                                        data-user="{{ $employee->id }}" data-name="{{ $employee->name }}">Remove</button>
+                                                                @endif
+                                                            </td>
+                                                        @endif
                                                     </tr>
                                                 @empty
                                                     <tr>
@@ -240,4 +240,16 @@
             </div>
         </div>
     </div>
+@endsection
+
+@section('create-modal')
+    @if ($canManage)
+        @include('client.partials.org-members', ['field' => 'department', 'group' => $department])
+    @endif
+@endsection
+
+@section('script-area')
+    @if ($canManage)
+        <script src="{{ asset('assets/js/org-members.js') }}?v={{ filemtime(public_path('assets/js/org-members.js')) }}"></script>
+    @endif
 @endsection
