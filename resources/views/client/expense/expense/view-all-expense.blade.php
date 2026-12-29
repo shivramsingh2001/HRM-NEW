@@ -1194,6 +1194,9 @@
                                                 <span class="badge {{ $statusClass }}">
                                                     {{ $expense->withdrawn_at ? 'Withdrawn' : ucfirst($expense->status) }}
                                                 </span>
+                                                @if ($expense->relationLoaded('financeReview') && $expense->financeReview)
+                                                    <div class="small text-muted" style="font-size:10px;max-width:160px">Finance: {{ $expense->financeReview->statusText() }}</div>
+                                                @endif
                                                 @if ($expense->withdrawn_at && $expense->withdrawn_reason)
                                                     <div class="small text-muted" style="font-size:10px;max-width:140px"
                                                         title="{{ $expense->withdrawn_reason }}">

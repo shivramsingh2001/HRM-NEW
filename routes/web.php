@@ -435,6 +435,72 @@ Route::group(['middleware' => ['tenant']], function () {
         });
 
 
+        // Finance (add-on access on top of the role; abilities: App\Services\Finance\FinanceAccess).
+        Route::prefix('finance')->name('finance.')->middleware('feature:finance_module')->group(function () {
+            Route::controller(\App\Http\Controllers\Finance\FinanceOverviewController::class)->group(function () {
+                Route::get('/', 'dashboard')->name('dashboard')->middleware('finance:access');
+                Route::get('/payments', 'payments')->name('payments.index')->middleware('finance:view_payments');
+                Route::get('/payments/csv', 'paymentsCsv')->name('payments.csv')->middleware('finance:export');
+            });
+            Route::controller(\App\Http\Controllers\Finance\FinanceReportController::class)->prefix('reports')->name('reports.')->group(function () {
+                Route::get('/', 'index')->name('index')->middleware('finance:view_payments');
+                Route::get('/excel', 'excel')->name('excel')->middleware('finance:export');
+                Route::get('/pdf', 'pdf')->name('pdf')->middleware('finance:export');
+            });
+            Route::middleware('finance:manage_team')->prefix('team')->name('team.')->controller(\App\Http\Controllers\Finance\FinanceTeamController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::post('/', 'store')->name('store');
+                Route::post('/{id}', 'update')->whereNumber('id')->name('update');
+                Route::post('/{id}/status', 'status')->whereNumber('id')->name('status');
+            });
+            Route::middleware(['feature:expense_management', 'finance:view_expense'])->group(function () {
+                Route::prefix('expense')->name('expense.')->group(function () {
+                    Route::controller(\App\Http\Controllers\Finance\ExpenseReviewController::class)->group(function () {
+                        Route::get('/', 'index')->name('index');
+                        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+                        Route::post('/verify', 'verify')->name('verify');
+                        Route::post('/hold', 'hold')->name('hold');
+                        Route::post('/release', 'release')->name('release');
+                        Route::post('/assign', 'assign')->name('assign')->middleware('finance:assign');
+                    });
+                    Route::controller(\App\Http\Controllers\Finance\ExpenseSettlementController::class)->middleware('finance:settle')->group(function () {
+                        Route::get('/pay', 'create')->name('pay');
+                        Route::post('/pay', 'store')->name('settle');
+                        Route::post('/direct', 'direct')->name('direct')->middleware('finance:pay_direct');
+                    });
+                });
+                Route::prefix('expense-vouchers')->name('expense-vouchers.')->middleware('finance:settle')->controller(PaymentBatchController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+                    Route::get('/{id}/csv', 'csv')->whereNumber('id')->name('csv');
+                    Route::get('/{id}/pdf', 'pdf')->whereNumber('id')->name('pdf');
+                    Route::post('/{id}/void', 'void')->whereNumber('id')->name('void')->middleware('finance:reverse');
+                });
+            });
+            Route::middleware(['feature:payroll', 'finance:view_salary'])->group(function () {
+                Route::prefix('salary')->name('salary.')->controller(\App\Http\Controllers\Finance\SalaryReviewController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+                    Route::get('/{id}/payslip', 'payslip')->whereNumber('id')->name('payslip');
+                    Route::post('/verify', 'verify')->name('verify');
+                    Route::post('/hold', 'hold')->name('hold');
+                    Route::post('/release', 'release')->name('release');
+                    Route::post('/assign', 'assign')->name('assign')->middleware('finance:assign');
+                });
+                Route::middleware('finance:settle')->controller(\App\Http\Controllers\Finance\SalarySettlementController::class)->group(function () {
+                    Route::get('/salary/pay', 'create')->name('salary.pay');
+                    Route::post('/salary/pay', 'store')->name('salary.settle');
+                    Route::get('/vouchers', 'index')->name('vouchers.index');
+                    Route::get('/vouchers/{id}', 'show')->whereNumber('id')->name('vouchers.show');
+                    Route::get('/vouchers/{id}/csv', 'csv')->whereNumber('id')->name('vouchers.csv');
+                    Route::get('/vouchers/{id}/pdf', 'pdf')->whereNumber('id')->name('vouchers.pdf');
+                    Route::get('/vouchers/{id}/proof', 'proof')->whereNumber('id')->name('vouchers.proof');
+                    Route::post('/vouchers/{id}/reverse', 'reverse')->whereNumber('id')->name('vouchers.reverse')->middleware('finance:reverse');
+                });
+            });
+            Route::put('/settings', [\App\Http\Controllers\Finance\FinanceTeamController::class, 'settings'])->name('settings.update')->middleware('finance:settings');
+        });
+
         //Expense Route
         // Self-service routes need at least expenses:view (every default role
         // has it). `create` is NOT used as the gate on purpose: the default

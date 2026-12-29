@@ -5,10 +5,10 @@
 @endsection
 
 @section('content-area')
-    <x-ui.page-header title="Payment Vouchers" current="Vouchers" :crumbs="[['label' => 'Payments', 'url' => route('expense.payments.index')]]" :back="route('expense.payments.index')">
+    <x-ui.page-header title="Payment Vouchers" current="Vouchers" :crumbs="[['label' => $inFinance ? 'Expense Check' : 'Payments', 'url' => $inFinance ? route('finance.expense.index') : route('expense.payments.index')]]" :back="$inFinance ? route('finance.expense.index') : route('expense.payments.index')">
         <x-slot:actions>
             <div class="d-flex gap-2">
-                <a href="{{ route('expense.payments.batch') }}" class="btn btn-primary btn-sm"><i
+                <a href="{{ ($inFinance ? route('finance.expense.pay') : route('expense.payments.batch')) }}" class="btn btn-primary btn-sm"><i
                         class="feather-layers me-2"></i>Pay Batch</a>
             </div>
         </x-slot:actions>
@@ -21,7 +21,7 @@
             $postedCount = (int) $stats->c - $voidedCount;
             $filterKeys = ['search', 'status', 'payment_mode', 'from_date', 'to_date'];
             $activeFilterCount = collect(request()->only($filterKeys))->filter()->count();
-            $tagUrl = fn(array $drop) => route('expense.vouchers.index', request()->except(array_merge($drop, ['page'])));
+            $tagUrl = fn(array $drop) => route($routes.'index', request()->except(array_merge($drop, ['page'])));
         @endphp
 
         {{-- Overview tiles (same small cards as Payment Management) --}}
@@ -67,7 +67,7 @@
 
         {{-- Filter Section --}}
         <x-ui.filter-card title="Filter Vouchers">
-            <form action="{{ route('expense.vouchers.index') }}" method="GET" id="filterForm">
+            <form action="{{ route($routes.'index') }}" method="GET" id="filterForm">
                 <div class="filter-row">
                     <div class="filter-item search">
                         <div class="search-wrapper">
@@ -105,7 +105,7 @@
                     </div>
 
                     <div class="filter-item reset">
-                        <a href="{{ route('expense.vouchers.index') }}" class="reset-btn" title="Reset all filters">
+                        <a href="{{ route($routes.'index') }}" class="reset-btn" title="Reset all filters">
                             <i class="feather-refresh-cw"></i>
                         </a>
                     </div>
@@ -135,7 +135,7 @@
                         <span class="filter-tag"><i class="feather-calendar"></i> To: {{ request('to_date') }}
                             <a href="{{ $tagUrl(['to_date']) }}" class="remove-tag"><i class="feather-x"></i></a></span>
                     @endif
-                    <a href="{{ route('expense.vouchers.index') }}" class="filter-tag clear-all"><i class="feather-refresh-cw"></i> Clear All</a>
+                    <a href="{{ route($routes.'index') }}" class="filter-tag clear-all"><i class="feather-refresh-cw"></i> Clear All</a>
                 </div>
             @endif
         </x-ui.filter-card>
@@ -163,7 +163,7 @@
                             @forelse ($batches as $b)
                                 <tr>
                                     <td class="col-sr">{{ $batches->firstItem() + $loop->index }}</td>
-                                    <td><a class="code-link" href="{{ route('expense.vouchers.show', $b->id) }}">{{ $b->voucher_number }}</a></td>
+                                    <td><a class="code-link" href="{{ route($routes.'show', $b->id) }}">{{ $b->voucher_number }}</a></td>
                                     <td class="text-nowrap">{{ $b->payment_date?->format('d M Y') }}</td>
                                     <td><span class="badge bg-primary">{{ $modeLabel($b->payment_mode) }}</span></td>
                                     <td>{{ $b->reference_number ?: '-' }}</td>
@@ -179,11 +179,11 @@
                                     </td>
                                     <td>
                                         <div class="d-flex gap-2 justify-content-center flex-nowrap">
-                                            <a class="action-btn primary" href="{{ route('expense.vouchers.show', $b->id) }}"
+                                            <a class="action-btn primary" href="{{ route($routes.'show', $b->id) }}"
                                                 title="View voucher"><i class="feather-eye"></i></a>
-                                            <a class="action-btn" href="{{ route('expense.vouchers.pdf', $b->id) }}"
+                                            <a class="action-btn" href="{{ route($routes.'pdf', $b->id) }}"
                                                 title="Download PDF"><i class="feather-file-text"></i></a>
-                                            <a class="action-btn" href="{{ route('expense.vouchers.csv', $b->id) }}"
+                                            <a class="action-btn" href="{{ route($routes.'csv', $b->id) }}"
                                                 title="Bank-transfer CSV"><i class="feather-download"></i></a>
                                         </div>
                                     </td>
@@ -192,7 +192,7 @@
                                 <tr>
                                     <td colspan="10" class="text-center py-5 text-muted">
                                         <i class="feather-file-text d-block mb-2" style="font-size: 40px; color: #cbd5e1;"></i>
-                                        No vouchers found. <a href="{{ route('expense.payments.batch') }}">Pay a batch</a> to
+                                        No vouchers found. <a href="{{ ($inFinance ? route('finance.expense.pay') : route('expense.payments.batch')) }}">Pay a batch</a> to
                                         create one.
                                     </td>
                                 </tr>

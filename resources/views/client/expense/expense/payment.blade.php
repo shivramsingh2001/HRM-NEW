@@ -173,6 +173,9 @@
     </x-ui.page-header>
 
     <div class="main-content ex-page" style="padding: 20px !important;">
+        @if ($canManage ?? false)
+            @include('client.expense._finance-notice')
+        @endif
         {{-- Success/Error Messages --}}
         @if (session('success'))
             <div class="alert alert-success alert-dismissible fade show mb-3">

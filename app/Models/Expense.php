@@ -17,6 +17,8 @@ use App\Traits\TenantTrait;
  * @property-read User|null $rejector
  * @property-read Expense|null $possibleDuplicateOf
  * @property-read \Illuminate\Database\Eloquent\Collection<int, ExpensePayment> $payments  posted payments only
+ * @property-read FinanceReview|null $financeReview
+ * @property bool $is_direct_payment
  * @property string|null $paid_amount   cached sum of posted payments
  * @property int|null $created_by     set when admin / HR raised it on behalf
  * @property string|null $quantity   per-unit claims only (e.g. km), see ExpensePolicyService::price()
@@ -134,8 +136,10 @@ class Expense extends Model
 
     /**
      * Get the project associated with this expense
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<Project, $this>
      */
-    public function project()
+    public function project(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Project::class);
     }
@@ -176,8 +180,8 @@ class Expense extends Model
             ->where('expense_payments.status', ExpensePayment::STATUS_POSTED);
     }
 
-    /** Every payment including voided ones (audit / history display). */
-    public function allPayments()
+    /** Every payment including voided ones (audit / history display). @return \Illuminate\Database\Eloquent\Relations\HasMany<ExpensePayment, $this> */
+    public function allPayments(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(ExpensePayment::class, 'expense_id');
     }
@@ -289,6 +293,13 @@ class Expense extends Model
     public function possibleDuplicateOf(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(self::class, 'possible_duplicate_of')->withTrashed();
+    }
+
+    /** Where this expense stands in Finance (only for companies using the Finance module). @return \Illuminate\Database\Eloquent\Relations\HasOne<FinanceReview, $this> */
+    public function financeReview(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(FinanceReview::class, 'subject_id')->where('subject_type', FinanceReview::EXPENSE)
+            ->where('finance_reviews.status', '!=', FinanceReview::RETURNED);
     }
 
     /** Payroll links of this reimbursement (history + the one active link, if any). */

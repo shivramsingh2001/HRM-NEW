@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Models\User;
 use App\Services\FeatureService;
+use App\Services\Finance\FinanceAccess;
+use App\Services\Finance\FinancePaymentHistory;
 use App\Services\RbacService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Route;
@@ -24,7 +26,7 @@ use Illuminate\Support\Facades\Route;
  * from_date/to_date) — each report reads only the ones it knows.
  *
  * Who may see an entry is read from the route's own `feature:` / `permission:`
- * / `role:` middleware, so it never drifts from what the Reports page allows.
+ * / `role:` / `finance:` middleware, so it never drifts from what the Reports page allows.
  */
 class ReportCatalog
 {
@@ -86,6 +88,9 @@ class ReportCatalog
 
         'asset.register' => ['Asset', 'Asset Register', 'report.asset.register.export', [], [], 'none'],
 
+        'finance.all' => ['Finance', 'Salary + Expense Payments', 'finance.reports.excel', [], ['type' => 'all'], 'range'],
+        'finance.salary' => ['Finance', 'Salary Payments', 'finance.reports.excel', [], ['type' => 'salary'], 'range'],
+        'finance.expense' => ['Finance', 'Expense Payments', 'finance.reports.excel', [], ['type' => 'expense'], 'range'],
         'site-visit.day-wise' => ['Outlet Visits', 'Day-wise Visits', 'report.site-visit.day-wise.export', [], [], 'day'],
         'site-visit.monthly' => ['Outlet Visits', 'Monthly Visits', 'report.site-visit.monthly.export', [], [], 'month'],
     ];
@@ -165,8 +170,17 @@ class ReportCatalog
                     return 'This report\'s module is not in the company\'s plan any more.';
                 }
             }
+            if ($name === 'finance' && ! app(FinanceAccess::class)->can($user, $args[0])) {
+                return 'You do not have finance access for this report.';
+            }
             if ($name === 'permission' && ! app(RbacService::class)->can($user, $args[0], $args[1] ?? 'view')) {
                 return 'You no longer have permission to open this report.';
+            }
+        }
+        if (str_starts_with($key, 'finance.')) {
+            $needed = $entry['query']['type'] === 'all' ? ['salary', 'expense'] : [$entry['query']['type']];
+            if (array_diff($needed, app(FinancePaymentHistory::class)->kindsFor($user)) !== []) {
+                return 'You do not have finance access for this report.';
             }
         }
         // Payroll reports are company-wide only (same rule as the Reports page / PayrollReportController).
