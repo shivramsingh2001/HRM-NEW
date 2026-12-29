@@ -4,7 +4,7 @@
  */
 (function () {
     const CHUNK = 100;
-    const KEEP = 'employeeBulkSelection'; // ids to tick again after the reload that follows a save
+    const KEEP = 'employeeBulkSelection'; // ticked ids, kept while moving between pages / filters of this list
     const selected = new Set();
     const $id = id => document.getElementById(id);
     const rows = () => [...document.querySelectorAll('.lt-row-sel')];
@@ -14,7 +14,24 @@
     window.ltSelectedIds = () => rows().filter(c => c.checked).map(c => c.value);
     window.ltClearSelection = function () { selected.clear(); refresh(); };
 
+    function remember() {
+        try { sessionStorage.setItem(KEEP, JSON.stringify([...selected])); } catch (e) { /* the selection is only a convenience */ }
+    }
+
+    /* Only when this list opened itself (next page, filter, reload): coming from any other page starts empty. */
+    function recall() {
+        const type = (performance.getEntriesByType('navigation')[0] || {}).type;
+        let fromList = false;
+        try {
+            const from = new URL(document.referrer);
+            fromList = from.origin === location.origin && from.pathname === location.pathname;
+        } catch (e) { /* no referrer */ }
+        if (type !== 'reload' && !(type === 'navigate' && fromList)) return;
+        try { JSON.parse(sessionStorage.getItem(KEEP) || '[]').forEach(id => selected.add(String(id))); } catch (e) { /* no storage */ }
+    }
+
     function refresh() {
+        remember();
         const boxes = rows(), bar = $id('ltBulkBar'), all = $id('ltSelectAll');
         boxes.forEach(c => { c.checked = selected.has(c.value); });
         const onPage = boxes.filter(c => c.checked).length;
@@ -25,7 +42,8 @@
         if (!bar) return;
         bar.classList.toggle('d-none', selected.size === 0);
         bar.classList.toggle('d-flex', selected.size > 0);
-        $id('ltBulkCount').textContent = selected.size + ' selected';
+        const elsewhere = selected.size - onPage;
+        $id('ltBulkCount').textContent = selected.size + ' selected' + (elsewhere ? ' (' + elsewhere + ' on other pages)' : '');
         const matching = $id('beSelectMatching');
         if (matching) matching.classList.toggle('d-none', !(all && all.checked) || selected.size >= Number(matching.dataset.total));
         bar.querySelectorAll('.js-page-only').forEach(b => {
@@ -265,17 +283,13 @@
         modal.addEventListener('hide.bs.modal', e => { if (saving) e.preventDefault(); });
         modal.addEventListener('hidden.bs.modal', () => {
             if (!changed) return;
-            try { sessionStorage.setItem(KEEP, JSON.stringify(ids)); } catch (e) { /* the selection is only a convenience */ }
             location.reload();
         });
         document.querySelectorAll('[data-bulk-edit]').forEach(b => b.addEventListener('click', () => open(b)));
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        try {
-            JSON.parse(sessionStorage.getItem(KEEP) || '[]').forEach(id => selected.add(String(id)));
-            sessionStorage.removeItem(KEEP);
-        } catch (e) { /* no storage */ }
+        recall();
         rows().forEach(c => c.addEventListener('change', () => { selected[c.checked ? 'add' : 'delete'](c.value); refresh(); }));
         const all = $id('ltSelectAll');
         if (all) all.addEventListener('change', () => { rows().forEach(c => selected[all.checked ? 'add' : 'delete'](c.value)); refresh(); });
