@@ -48,14 +48,16 @@ class EmployeeBulkController extends Controller
         return response()->json(['status' => true] + $reportees->for($user));
     }
 
-    /** Department / designation page → Remove: the employee is left without one. */
+    /** Department / designation / branch page → Remove: the employee is left without one. */
     public function removeFromGroup(Request $request, OrgGroupMembers $members): JsonResponse
     {
         $data = $request->validate([
-            'field' => ['required', 'string', Rule::in(OrgGroupMembers::FIELDS)],
+            'field' => ['required', 'string', Rule::in(array_keys(OrgGroupMembers::FIELDS))],
             'group_id' => ['required', 'integer'],
             'user_id' => ['required', 'integer'],
         ]);
+        // Branches are a plan module with their own permission; the other two are open to every admin / HR.
+        abort_if($data['field'] === 'branch' && ! $members->canManageBranches(Auth::user()), 403, 'You do not have permission for this action.');
         if (! $members->remove($data['field'], (int) $data['group_id'], (int) $data['user_id'], Auth::user())) {
             return response()->json(['status' => false, 'message' => "This employee is not in this {$data['field']} any more. Reload the page."], 422);
         }

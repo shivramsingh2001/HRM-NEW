@@ -1,6 +1,7 @@
 {{--
-    "Add Employees" popup and "Remove" confirmation of the department / designation detail pages.
-    $field ('department' | 'designation'), $group (the record), $candidates; admin / HR only.
+    "Add Employees" popup and "Remove" confirmation of the department / designation / branch detail pages.
+    $field ('department' | 'designation' | 'branch'), $group (the record), $candidates; admin / HR only.
+    Branch also has "Choose quickly": everyone, or everyone of one department.
     Add = employee.bulk-update, remove = employee.remove-from-group; script: public/assets/js/org-members.js
 --}}
 @include('client.partials.people-select-style')
@@ -10,11 +11,23 @@
 @if ($group->status)
     <x-ui.modal id="orgAddModal" title="Add Employees to {{ $group->name }}" size="md">
         <form id="orgAddForm" data-url="{{ route('employee.bulk-update') }}" data-field="{{ $field }}" data-group="{{ $group->id }}">
+            @if ($field === 'branch')
+                <label class="fw-semibold" for="orgQuick">Choose quickly</label>
+                <select id="orgQuick" class="form-control mb-2">
+                    <option value="">-- Optional --</option>
+                    <option value="all">Everyone ({{ $candidates->count() }})</option>
+                    <optgroup label="Everyone in department">
+                    @foreach ($candidates->groupBy(fn ($person) => $person->jobDetails?->Department?->name ?? '')->forget('')->sortKeys() as $name => $people)
+                        <option value="{{ $people->first()->jobDetails->Department->id }}">{{ $name }} ({{ $people->count() }})</option>
+                    @endforeach
+                    </optgroup>
+                </select>
+            @endif
             <label class="fw-semibold" for="orgAddEmployees">Employees *</label>
             <div class="people-select"><select id="orgAddEmployees" class="form-control" multiple>
                 @foreach ($candidates as $person)
-                    @php $now = $person->jobDetails?->{ucfirst($field)}?->name; @endphp
-                    <option value="{{ $person->id }}" data-name="{{ $person->name }}" data-empid="{{ $person->employee_id }}" data-now="{{ $now }}">{{ $person->name }} {{ $person->employee_id }} {{ $person->email }}</option>
+                    @php $now = $person->jobDetails?->{$field === 'branch' ? 'branch' : ucfirst($field)}?->name; @endphp
+                    <option value="{{ $person->id }}" data-name="{{ $person->name }}" data-empid="{{ $person->employee_id }}" data-now="{{ $now }}" data-department="{{ $person->jobDetails?->Department?->id }}">{{ $person->name }} {{ $person->employee_id }} {{ $person->email }}</option>
                 @endforeach
             </select></div>
             <p class="fs-11 text-muted mt-2 mb-0">Choose one or more. An employee has only one {{ $field }}.</p>

@@ -297,7 +297,7 @@ Route::group(['middleware' => ['tenant']], function () {
                 Route::post('/bulk-values', 'values')->name('bulk-values');
                 Route::get('/bulk-ids', 'ids')->name('bulk-ids');
                 Route::get('/assignable-reportees/{manager}', 'assignableReportees')->whereNumber('manager')->name('assignable-reportees');
-                Route::post('/remove-from-group', 'removeFromGroup')->name('remove-from-group'); // department / designation page
+                Route::post('/remove-from-group', 'removeFromGroup')->name('remove-from-group'); // department / designation / branch page
             });
         });
 
@@ -578,7 +578,6 @@ Route::group(['middleware' => ['tenant']], function () {
             Route::post('/store', [BranchController::class, 'store'])->name('store')->middleware(['role:admin,hr', 'permission:branches,create']);
             Route::post('/update/{id}', [BranchController::class, 'update'])->name('update')->middleware(['role:admin,hr', 'permission:branches,edit']);
             Route::delete('/delete/{id}', [BranchController::class, 'destroy'])->name('delete')->middleware(['role:admin,hr', 'permission:branches,delete']);
-            Route::post('/assign-employees/{id}', [BranchController::class, 'assignEmployees'])->name('assign-employees')->middleware(['role:admin,hr', 'permission:branches,manage']);
         });
 
         // Sites — company site master (admin / HR). Employees and managers only

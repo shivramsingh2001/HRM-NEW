@@ -46,7 +46,8 @@ class UserJobDetail extends Model
       * Organizational Branch membership — separate from attendanceLocation()
       * above. Optional; only used by multi-location companies.
       */
-     public function branch()
+     /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<CompanyBranch, $this> */
+     public function branch(): \Illuminate\Database\Eloquent\Relations\BelongsTo
      {
           return $this->belongsTo(CompanyBranch::class, 'branch_id');
      }

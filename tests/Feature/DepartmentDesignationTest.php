@@ -200,4 +200,30 @@ class DepartmentDesignationTest extends TestCase
             $this->postJson(route('employee.remove-from-group'), ['field' => 'department', 'group_id' => $id, 'user_id' => $this->person->id])->assertStatus($status);
         }
     }
+
+    public function test_branch_page_adds_and_removes_employees_too(): void
+    {
+        $this->mock(\App\Services\FeatureService::class, function ($mock) {
+            $mock->shouldReceive('enabledForCurrentTenant')->andReturnUsing(fn () => $this->branches);
+            $mock->shouldIgnoreMissing(true);
+        });
+        [$one, $two] = array_map(fn ($n) => (int) DB::table('company_branches')->insertGetId(['tenant_id' => $this->tenantId, 'name' => "PHPUnit branch {$n}", 'status' => 1]), ['one', 'two']);
+        DB::table('user_job_details')->where('user_id', $this->person->id)->update(['branch_id' => $one]);
+        $current = fn () => DB::table('user_job_details')->where('user_id', $this->person->id)->value('branch_id');
+        $remove = fn (int $from) => $this->postJson(route('employee.remove-from-group'), ['field' => 'branch', 'group_id' => $from, 'user_id' => $this->person->id]);
+
+        $this->get(route('branch.detail', encrypt($two)))->assertOk()->assertSee('id="orgQuick"', false)
+            ->assertSee('<option value="'.$this->person->id.'"', false)->assertSee('data-now="PHPUnit branch one"', false);
+        $this->postJson(route('employee.bulk-update'), ['action' => 'branch', 'value' => $two, 'user_ids' => [$this->person->id]])->assertOk();
+        $this->assertSame($two, (int) $current());
+        $this->get(route('branch.detail', encrypt($two)))->assertOk()->assertSee('Total Members: 1')->assertSee('data-user="'.$this->person->id.'"', false);
+        $remove($one)->assertStatus(422);
+        $remove($two)->assertOk();
+        $this->assertNull($current());
+
+        $this->branches = false; // not in the plan
+        $remove($two)->assertForbidden();
+    }
+
+    private bool $branches = true;
 }

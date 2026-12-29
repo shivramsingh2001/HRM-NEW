@@ -6,8 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\CompanyBranch;
 use App\Models\User;
 use App\Models\UserJobDetail;
+use App\Services\User\OrgGroupMembers;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 /**
@@ -29,18 +30,15 @@ class BranchController extends Controller
         return view('client.branch.branch', compact('branches', 'users'));
     }
 
-    public function detail(Request $request, $id)
+    public function detail(OrgGroupMembers $members, $id)
     {
-        $id = decrypt($id);
+        $id = (int) decrypt($id);
         $branch = CompanyBranch::with('branchHead')->findOrFail($id);
-        $users = User::where('status', 1)
-            ->whereHas('jobDetails', function ($query) use ($id) {
-                $query->where('branch_id', $id);
-            })
-            ->with(['basicDetails', 'jobDetails', 'jobDetails.Designation', 'jobDetails.Department'])
-            ->get();
+        $users = $members->members('branch', $id);
+        $canManage = $members->canManageBranches(Auth::user());
+        $candidates = $canManage && $branch->status ? $members->candidates('branch', $id) : collect();
 
-        return view('client.branch.branch-detail', compact('branch', 'users'));
+        return view('client.branch.branch-detail', compact('branch', 'users', 'canManage', 'candidates'));
     }
 
     public function store(Request $request)
@@ -170,55 +168,4 @@ class BranchController extends Controller
      * is for attendance geofencing). Mirrors Shift Roster's assign_type
      * (user/department/all) pattern.
      */
-    public function assignEmployees(Request $request, $id)
-    {
-        $id = decrypt($id);
-        $branch = CompanyBranch::findOrFail($id);
-
-        $request->validate([
-            'assign_type' => 'required|in:user,department,all',
-            'user_ids' => 'required_if:assign_type,user|array',
-            'user_ids.*' => 'exists:users,id',
-            'department_id' => 'required_if:assign_type,department|exists:departments,id',
-        ]);
-
-        $userIds = $this->getUserIdsForAssignment($request);
-
-        DB::beginTransaction();
-        try {
-            // One model save per employee so each change is in the audit log (old → new branch).
-            $assignedCount = 0;
-            foreach (UserJobDetail::whereIn('user_id', $userIds)->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', '!=', $branch->id))->get() as $job) {
-                $job->update(['branch_id' => $branch->id]);
-                $assignedCount++;
-            }
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => "{$assignedCount} employee(s) assigned to {$branch->name}.",
-                'assigned_count' => $assignedCount,
-            ], 200);
-        } catch (\Exception $e) {
-            report($e);
-            DB::rollBack();
-            return response()->json(['success' => false, 'message' => 'Something went wrong. Please try again later.'], 500);
-        }
-    }
-
-    private function getUserIdsForAssignment(Request $request): array
-    {
-        if ($request->assign_type === 'all') {
-            return User::where('status', 1)->pluck('id')->toArray();
-        }
-
-        if ($request->assign_type === 'department') {
-            return User::whereHas('jobDetails', fn ($q) => $q->where('department', $request->department_id))
-                ->where('status', 1)
-                ->pluck('id')
-                ->toArray();
-        }
-
-        return $request->user_ids ?? [];
-    }
 }

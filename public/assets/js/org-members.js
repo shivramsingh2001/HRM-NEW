@@ -1,5 +1,5 @@
 /*
- * Department / designation detail page: add several employees, remove one.
+ * Department / designation / branch detail page: add several employees, remove one.
  * Markup: client/partials/org-members.
  */
 (function () {
@@ -49,6 +49,15 @@
             note.textContent = people(moving) + ' will be moved here from another ' + form.dataset.field + '.';
         }
         select.on('change', refresh);
+
+        // Branch page: adds everyone, or one department, to those already chosen.
+        const quick = $id('orgQuick');
+        if (quick) quick.addEventListener('change', () => {
+            if (!quick.value) return;
+            [...select[0].options].forEach(o => { if (quick.value === 'all' || o.dataset.department === quick.value) o.selected = true; });
+            quick.value = '';
+            select.trigger('change');
+        });
 
         form.addEventListener('submit', async event => {
             event.preventDefault();

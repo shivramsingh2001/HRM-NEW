@@ -216,8 +216,8 @@ class AuditableTraitTest extends TestCase
         $this->assertSame('branch.created', DB::table('audit_logs')->where('entity_type', 'company_branches')->where('entity_id', $branch->id)->value('action'));
 
         $this->withSession(['tenant_id' => $this->tenantId])
-            ->postJson(route('branch.assign-employees', encrypt($branch->id)), ['assign_type' => 'user', 'user_ids' => [$this->employee->id]])
-            ->assertOk()->assertJson(['assigned_count' => 1]);
+            ->postJson(route('employee.bulk-update'), ['action' => 'branch', 'value' => $branch->id, 'user_ids' => [$this->employee->id]])
+            ->assertOk()->assertJsonCount(1, 'data.updated');
 
         $row = $this->rows('user_job_details', $job->id)->last();
         $this->assertEquals($branch->id, json_decode($row->new_values, true)['branch_id']);

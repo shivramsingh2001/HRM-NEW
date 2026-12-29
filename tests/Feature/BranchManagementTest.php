@@ -67,7 +67,6 @@ class BranchManagementTest extends TestCase
     public function test_assign_employees_bulk_updates_branch_id_not_office_branch(): void
     {
         $this->actingAdmin();
-        $controller = app(BranchController::class);
         $tenantId = $this->tenantId();
 
         $branch = CompanyBranch::create([
@@ -76,20 +75,13 @@ class BranchManagementTest extends TestCase
             'status' => 1,
         ]);
 
-        $employee = User::where('tenant_id', $tenantId)->where('status', 1)->first();
+        $employee = User::where('tenant_id', $tenantId)->where('status', 1)->where('role', '!=', 'admin')->whereHas('jobDetails')->first();
         $jobDetail = UserJobDetail::where('user_id', $employee->id)->first();
         $originalBranchId = $jobDetail->branch_id;
         $originalOfficeBranch = $jobDetail->office_branch;
 
-        $req = Request::create('/x', 'POST', [
-            'assign_type' => 'user',
-            'user_ids' => [$employee->id],
-        ]);
-
-        $resp = $controller->assignEmployees($req, encrypt($branch->id));
-        $data = json_decode($resp->getContent(), true);
-        $this->assertTrue($data['success']);
-        $this->assertSame(1, $data['assigned_count']);
+        $result = app(\App\Services\User\EmployeeBulkUpdater::class)->update('branch', [$employee->id], ['value' => $branch->id], Auth::user());
+        $this->assertCount(1, $result['updated']);
 
         $jobDetail->refresh();
         $this->assertSame($branch->id, $jobDetail->branch_id);
@@ -153,7 +145,7 @@ class BranchManagementTest extends TestCase
         $jobDetail->branch_id = $branch->id;
         $jobDetail->save();
 
-        $view = $controller->detail(new Request(), encrypt($branch->id));
+        $view = $controller->detail(app(\App\Services\User\OrgGroupMembers::class), encrypt($branch->id));
         $viewData = $view->getData();
         $this->assertSame($branch->id, $viewData['branch']->id);
         $this->assertTrue($viewData['users']->contains('id', $employee->id));

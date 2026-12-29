@@ -56,11 +56,6 @@
     </style>
 @endsection
 
-@php
-    $user = Auth::user();
-    $role = $user->role;
-@endphp
-
 @section('content-area')
     <x-ui.page-header class="content-area-header sticky-top" title="Branch Management" current="Branch Details" :crumbs="[['label' => 'Branch', 'url' => route('branch.index')]]">
         <x-slot:actions>
@@ -199,11 +194,10 @@
                                             Total Members: {{ $users->count() }}
                                         </span>
                                     </h5>
-                                    @if (in_array($role, ['admin', 'hr']))
-                                        <a href="javascript:void(0);" class="btn btn-primary btn-sm" data-bs-toggle="modal"
-                                            data-bs-target="#assignEmployeesModal">
-                                            <i class="feather-users me-2"></i>Assign Employees
-                                        </a>
+                                    @if ($canManage && $branch->status)
+                                        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#orgAddModal">
+                                            <i class="feather-plus me-2"></i>Add Employees
+                                        </button>
                                     @endif
                                 </div>
 
@@ -218,6 +212,9 @@
                                                         <th class="text-center">Employee ID</th>
                                                         <th class="text-center">Joining Date</th>
                                                         <th class="text-center">Status</th>
+                                                        @if ($canManage)
+                                                            <th class="text-center">Action</th>
+                                                        @endif
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -258,10 +255,18 @@
                                                                     <span class="badge bg-danger">Inactive</span>
                                                                 @endif
                                                             </td>
+                                                            @if ($canManage)
+                                                                <td class="text-center">
+                                                                    @if ($employee->role !== 'admin')
+                                                                        <button type="button" class="btn btn-outline-danger btn-sm org-remove-btn js-org-remove"
+                                                                            data-user="{{ $employee->id }}" data-name="{{ $employee->name }}">Remove</button>
+                                                                    @endif
+                                                                </td>
+                                                            @endif
                                                         </tr>
                                                     @empty
                                                         <tr>
-                                                            <td colspan="5" class="text-center text-muted py-4">
+                                                            <td colspan="6" class="text-center text-muted py-4">
                                                                 <i class="feather-users fs-1 d-block mb-2"></i>
                                                                 No members found in this branch.
                                                             </td>
@@ -282,131 +287,13 @@
 @endsection
 
 @section('create-modal')
-    @if (in_array($role, ['admin', 'hr']))
-        <!-- Assign Employees Modal -->
-        <div class="modal fade-scale" id="assignEmployeesModal" tabindex="-1" aria-labelledby="assignEmployeesModal" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-md compact-modal" role="document">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h2 class="d-flex flex-column mb-0">
-                            <span class="fs-18 fw-bold mb-1">Assign Employees</span>
-                            <small class="d-block fs-11 fw-normal text-muted">Assign employees to {{ $branch->name }}</small>
-                        </h2>
-                        <a href="javascript:void(0)" class="avatar-text avatar-md bg-soft-danger close-icon" data-bs-dismiss="modal">
-                            <i class="feather-x text-danger"></i>
-                        </a>
-                    </div>
-                    <div class="modal-body p-0">
-                        <div class="card m-0">
-                            <div class="card-body">
-                                <form action="{{ route('branch.assign-employees', ['id' => encrypt($branch->id)]) }}" method="POST" id="assignEmployeesForm">
-                                    @csrf
-                                    <div id="assignFormError" class="alert alert-danger d-none"></div>
-                                    <div class="row">
-                                        <div class="col-12 mb-3">
-                                            <label class="fw-semibold d-block mb-2">Assign</label>
-                                            <div class="d-flex gap-3">
-                                                <div class="form-check">
-                                                    <input class="form-check-input assign-type-radio" type="radio" name="assign_type"
-                                                        id="assign_type_user" value="user" checked>
-                                                    <label class="form-check-label" for="assign_type_user">Selected employees</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input assign-type-radio" type="radio" name="assign_type"
-                                                        id="assign_type_department" value="department">
-                                                    <label class="form-check-label" for="assign_type_department">By department</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input assign-type-radio" type="radio" name="assign_type"
-                                                        id="assign_type_all" value="all">
-                                                    <label class="form-check-label" for="assign_type_all">Everyone</label>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="col-12 mb-3 assign-type-panel" id="assign_panel_user">
-                                            <label class="fw-semibold" for="assign_user_ids">Employees *</label>
-                                            <select class="form-control select2" name="user_ids[]" id="assign_user_ids" multiple>
-                                                @foreach (\App\Models\User::where('status', 1)->orderBy('name')->get() as $employee)
-                                                    <option value="{{ $employee->id }}">{{ $employee->name }}</option>
-                                                @endforeach
-                                            </select>
-                                            <small class="text-danger error-text user_ids_error"></small>
-                                        </div>
-
-                                        <div class="col-12 mb-3 assign-type-panel d-none" id="assign_panel_department">
-                                            <label class="fw-semibold" for="assign_department_id">Department *</label>
-                                            <select class="form-control" name="department_id" id="assign_department_id">
-                                                <option value="">-- Select Department --</option>
-                                                @foreach (\App\Models\Department::where('status', 1)->orderBy('name')->get() as $department)
-                                                    <option value="{{ $department->id }}">{{ $department->name }}</option>
-                                                @endforeach
-                                            </select>
-                                            <small class="text-danger error-text department_id_error"></small>
-                                        </div>
-
-                                        <div class="col-6">
-                                            <button class="btn btn-primary" type="submit">
-                                                <i class="feather-users me-2"></i>Assign
-                                            </button>
-                                        </div>
-                                        <div class="col-6">
-                                            <a href="javascript:void(0)" class="btn btn-modal-cancel float-end" data-bs-dismiss="modal">
-                                                <i class="feather-x me-2"></i>Cancel
-                                            </a>
-                                        </div>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+    @if ($canManage)
+        @include('client.partials.org-members', ['field' => 'branch', 'group' => $branch])
     @endif
 @endsection
 
 @section('script-area')
-    <script>
-        $(document).ready(function() {
-            $('.assign-type-radio').on('change', function() {
-                $('.assign-type-panel').addClass('d-none');
-                $('#assign_panel_' + $(this).val()).removeClass('d-none');
-            });
-
-            $('#assignEmployeesForm').on('submit', function(e) {
-                e.preventDefault();
-                $('.error-text').text('');
-                $('#assignFormError').addClass('d-none').text('');
-
-                $.ajax({
-                    url: $(this).attr('action'),
-                    type: 'POST',
-                    data: $(this).serialize(),
-                    headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
-                    success: function(response) {
-                        if (response.success) {
-                            $('#assignEmployeesModal').modal('hide');
-                            toastr.success(response.message);
-                            setTimeout(() => location.reload(), 1000);
-                        }
-                    },
-                    error: function(xhr) {
-                        if (xhr.status === 422) {
-                            let errors = xhr.responseJSON.errors;
-                            $.each(errors, function(key, value) { $('.' + key + '_error').text(value[0]); });
-                            toastr.error('Please fix the validation errors');
-                        } else {
-                            $('#assignFormError').removeClass('d-none').text(xhr.responseJSON?.message || 'Something went wrong.');
-                            toastr.error(xhr.responseJSON?.message || 'Something went wrong');
-                        }
-                    }
-                });
-            });
-
-            if (typeof toastr !== 'undefined') {
-                toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 3000 };
-            }
-        });
-    </script>
+    @if ($canManage)
+        <script src="{{ asset('assets/js/org-members.js') }}?v={{ filemtime(public_path('assets/js/org-members.js')) }}"></script>
+    @endif
 @endsection

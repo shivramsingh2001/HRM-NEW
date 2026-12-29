@@ -4,24 +4,26 @@ namespace App\Services\User;
 
 use App\Models\User;
 use App\Models\UserJobDetail;
+use App\Services\FeatureService;
+use App\Services\RbacService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Department and designation detail pages: who is in it, who can be added, and
+ * Department, designation and branch detail pages: who is in it, who can be added, and
  * removing one person. Adding is the ordinary bulk update (EmployeeBulkUpdater).
- * An employee has one department and one designation, so adding moves them.
+ * An employee has one of each, so adding moves them.
  */
 class OrgGroupMembers
 {
-    /** Columns of user_job_details this works on */
-    public const FIELDS = ['department', 'designation'];
+    /** field => its column in user_job_details */
+    public const FIELDS = ['department' => 'department', 'designation' => 'designation', 'branch' => 'branch_id'];
 
     /** @return Collection<int, User> active people in it, A–Z */
     public function members(string $field, int $groupId): Collection
     {
         return $this->withJobs(User::where('status', 1)
-            ->whereIn('id', UserJobDetail::where($field, $groupId)->select('user_id'))
+            ->whereIn('id', UserJobDetail::where(self::FIELDS[$field], $groupId)->select('user_id'))
             ->orderBy('name')->get());
     }
 
@@ -29,7 +31,7 @@ class OrgGroupMembers
     public function candidates(string $field, int $groupId): Collection
     {
         return $this->withJobs(User::where('status', 1)->where('role', '!=', 'admin')
-            ->whereNotIn('id', UserJobDetail::where($field, $groupId)->whereNotNull('user_id')->select('user_id'))
+            ->whereNotIn('id', UserJobDetail::where(self::FIELDS[$field], $groupId)->whereNotNull('user_id')->select('user_id'))
             ->orderBy('name')->get());
     }
 
@@ -39,9 +41,17 @@ class OrgGroupMembers
      */
     private function withJobs(Collection $users): Collection
     {
-        $jobs = UserJobDetail::with(['Designation', 'Department'])->whereIn('user_id', $users->pluck('id'))->get()->keyBy('user_id');
+        $jobs = UserJobDetail::with(['Designation', 'Department', 'branch'])->whereIn('user_id', $users->pluck('id'))->get()->keyBy('user_id');
 
         return $users->each(fn (User $user) => $user->setRelation('jobDetails', $jobs->get($user->id)));
+    }
+
+    /** The branch page's Add / Remove: admin or HR with the branch permission, in a plan with branches. */
+    public function canManageBranches(User $user): bool
+    {
+        return in_array($user->role, ['admin', 'hr'], true)
+            && app(FeatureService::class)->enabledForCurrentTenant('branches')
+            && app(RbacService::class)->can($user, 'branches', 'manage');
     }
 
     /** False when the employee is not in it (any more), e.g. moved meanwhile by someone else. */
@@ -49,10 +59,10 @@ class OrgGroupMembers
     {
         return DB::transaction(function () use ($field, $groupId, $userId, $actor) {
             $user = User::where('tenant_id', $actor->tenant_id)->where('role', '!=', 'admin')->lockForUpdate()->find($userId);
-            $job = $user ? UserJobDetail::where('user_id', $user->id)->where($field, $groupId)->first() : null;
+            $job = $user ? UserJobDetail::where('user_id', $user->id)->where(self::FIELDS[$field], $groupId)->first() : null;
 
             // Saved through the model: the audit log records old → new.
-            return $job !== null && $job->setAttribute($field, null)->save();
+            return $job !== null && $job->setAttribute(self::FIELDS[$field], null)->save();
         });
     }
 }
