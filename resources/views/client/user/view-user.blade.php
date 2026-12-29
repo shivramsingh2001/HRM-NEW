@@ -217,6 +217,13 @@
 
 
 
+        /* Seven filters in one row: on laptop widths use tighter boxes so the text does not run under the arrow */
+        @media (min-width: 1200px) and (max-width: 1599px) {
+            #filterForm .filter-item.search { flex-grow: 1.1; }
+            #filterForm .filter-item select { padding: 6px 20px 6px 8px !important; background-position: right 5px center; font-size: 11px !important; text-overflow: ellipsis; }
+            #filterForm #employeeDropdown { padding-left: 8px; padding-right: 6px; font-size: 11px; }
+        }
+
         /* Select Dropdowns */
         .filter-select {
             width: 100%;
@@ -983,7 +990,7 @@
                     Filter Employees
                     @php
                         $activeFilterCount = collect(
-                            request()->only(['search', 'department', 'role', 'status', 'designation']),
+                            request()->only(['search', 'department', 'role', 'status', 'designation', 'attendance_type']),
                         )
                             ->filter()
                             ->count();
@@ -992,7 +999,7 @@
                         <span>{{ $activeFilterCount }} active</span>
                     @endif
                 </div>
-                @if (request()->hasAny(['search', 'department', 'role', 'status', 'designation']))
+                @if (request()->hasAny(['search', 'department', 'role', 'status', 'designation', 'attendance_type']))
                     <a href="{{ route('employee.index') }}" class="clear-all-link">
                         <i class="feather-x"></i>
                         Clear All
@@ -1102,6 +1109,21 @@
                         </select>
                     </div>
 
+                    <!-- Attendance Type Filter: the methods in the company's plan -->
+                    @php
+                        $attendanceMethods = app(\App\Services\Attendance\AttendanceMethods::class);
+                    @endphp
+                    <div class="filter-item">
+                        <select class="filter-select" name="attendance_type" aria-label="Attendance type">
+                            <option value="">All Attendance</option>
+                            @foreach (\App\Services\Attendance\AttendanceMethods::LABELS as $method => $label)
+                                @if ($attendanceMethods->inPlan($method) || request('attendance_type') === $method)
+                                    <option value="{{ $method }}" @selected(request('attendance_type') === $method)>{{ $label }}</option>
+                                @endif
+                            @endforeach
+                        </select>
+                    </div>
+
                     <!-- Action Buttons -->
                     {{-- <div class="filter-item" style="min-width: auto;">
                         <button type="submit" class="apply-btn">
@@ -1119,7 +1141,7 @@
             </form>
 
             <!-- Active Filter Tags -->
-            @if (request()->hasAny(['search', 'department', 'role', 'status']))
+            @if (request()->hasAny(['search', 'department', 'role', 'status', 'attendance_type']))
                 <div class="active-filters">
                     <span class="active-filters-label">Active:</span>
 
@@ -1162,6 +1184,16 @@
                             {{ request('status') == '1' ? 'Active' : 'Inactive' }}
                             <a href="{{ route('employee.index', array_merge(request()->except(['status', 'page']))) }}"
                                 class="remove-tag">
+                                <i class="feather-x"></i>
+                            </a>
+                        </span>
+                    @endif
+
+                    @if ($attendanceTypeLabel = \App\Services\Attendance\AttendanceMethods::LABELS[(string) request('attendance_type')] ?? null)
+                        <span class="filter-tag">
+                            <i class="feather-clock"></i>
+                            {{ $attendanceTypeLabel }}
+                            <a href="{{ route('employee.index', request()->except(['attendance_type', 'page'])) }}" class="remove-tag">
                                 <i class="feather-x"></i>
                             </a>
                         </span>
@@ -1330,6 +1362,10 @@
                                                     ]);
                                                     if (empty($attendanceTypeOptions)) {
                                                         $attendanceTypeOptions = ['manual_attendance' => '📝 Manual'];
+                                                    }
+                                                    // A saved method that is no longer in the plan is still what the employee has.
+                                                    if ($user->attendance_type && ! isset($attendanceTypeOptions[$user->attendance_type])) {
+                                                        $attendanceTypeOptions[$user->attendance_type] = (\App\Services\Attendance\AttendanceMethods::LABELS[$user->attendance_type] ?? $user->attendance_type).' (not in plan)';
                                                     }
                                                 @endphp
                                                 @if (count($attendanceTypeOptions) > 1)

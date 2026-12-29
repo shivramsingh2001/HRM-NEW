@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class EmployeeListQuery
 {
-    public const FILTERS = ['search', 'department', 'designation', 'role', 'status', 'user_id'];
+    public const FILTERS = ['search', 'department', 'designation', 'role', 'status', 'attendance_type', 'user_id'];
 
     /**
      * @param  array<string, mixed>  $filters
@@ -35,6 +35,8 @@ class EmployeeListQuery
             ->when($filled('designation'), fn ($q, $id) => $q->where('user_job_details.designation', $id))
             ->when($filled('role'), fn ($q, $role) => $q->where('users.role', $role))
             ->when($given('status') !== null, fn ($q) => $q->where('users.status', $filters['status']))
+            ->when($filled('attendance_type'), fn ($query, $type) => $query->where(fn ($q) => $q->where('user_job_details.attendance_type', $type)
+                ->when($type === 'manual_attendance', fn ($q) => $q->orWhereNull('user_job_details.attendance_type')))) // no job row yet = the default, as the list shows
             ->when($given('user_id') !== null, fn ($q) => $q->where('users.id', $filters['user_id']))
             ->orderBy('users.name', 'ASC');
     }

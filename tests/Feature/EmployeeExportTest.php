@@ -139,4 +139,23 @@ class EmployeeExportTest extends TestCase
         $this->get(route('employee.index', ['search' => 'a']))->assertOk()->assertSee('id="employeeExportForm"', false)
             ->assertSee('name="search" value="a"', false)->assertSee('id="employeeExportModal"', false)->assertDontSee('exportToCSV', false);
     }
+
+    public function test_attendance_type_filter_is_the_same_for_page_select_all_and_download(): void
+    {
+        $people = User::where('role', 'employee')->whereHas('jobDetails')->orderBy('id')->take(3)->pluck('id')->all();
+        DB::table('user_job_details')->where('tenant_id', $this->tenantId)->update(['attendance_type' => 'manual_attendance']);
+        DB::table('user_job_details')->whereIn('user_id', array_slice($people, 0, 2))->update(['attendance_type' => 'face_verification']);
+        DB::table('user_job_details')->where('user_id', $people[2])->delete();
+        $total = DB::table('users')->where('tenant_id', $this->tenantId)->where('role', '!=', 'admin')->count();
+
+        foreach (['face_verification' => 2, 'manual_attendance' => $total - 2, 'biometric_only' => 0, '' => $total] as $type => $expected) {
+            $this->assertSame($expected, $this->getJson(route('employee.bulk-ids', ['attendance_type' => $type]))->assertOk()->json('count'), "select all: {$type}");
+            $page = $this->get(route('employee.index', ['attendance_type' => $type]))->assertOk();
+            $this->assertSame($expected, $page->viewData('users')->total(), "page: {$type}");
+        }
+        $page = $this->get(route('employee.index', ['attendance_type' => 'face_verification']));
+        $page->assertSee('<option value="face_verification" selected>', false)->assertSee('name="attendance_type" value="face_verification"', false);
+        $rows = $this->csv($this->export(['format' => 'list', 'attendance_type' => 'face_verification']));
+        $this->assertSame(['Face Verification', 'Face Verification'], array_column($rows, 'Attendance Type'));
+    }
 }
