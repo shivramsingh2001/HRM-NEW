@@ -1,12 +1,13 @@
 {{--
-    Body of the department / designation detail pages: small information cards and the members table.
-    $field ('department' | 'designation'), $group (the record), $users, $canManage,
-    $cards: list of [icon, label, value]. Add / Remove popups: client/partials/org-members
+    Body of the department / designation / branch detail pages: small information cards and the members table.
+    $field ('department' | 'designation' | 'branch'), $group (the record), $users, $canManage,
+    $cards: list of [icon, label, value], $notes: the same for longer texts (full width, shown only when filled). Add / Remove popups: client/partials/org-members
 --}}
-@php $other = $field === 'department' ? 'Designation' : 'Department'; @endphp
+@php $other = $field === 'designation' ? 'Department' : 'Designation'; @endphp
 <style>
     .org-detail { padding: 12px !important; }
     .org-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 8px; }
+    @media (min-width: 1200px) { .org-cards.is-many { grid-template-columns: repeat(4, 1fr); } }
     .org-card { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; background: #fff; border: 1px solid #eaeef5; border-radius: 8px; }
     .org-card-icon { flex: none; width: 28px; height: 28px; border-radius: 7px; background: #EFF6FF; color: #0D6EFD; font-size: 13px; display: flex; align-items: center; justify-content: center; }
     .org-card-label { font-size: 10px; line-height: 1.3; color: #64748b; }
@@ -20,7 +21,7 @@
     .org-avatar { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #0D6EFD; color: #fff; font-size: 10.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
 </style>
 <div class="main-content org-detail">
-    <div class="org-cards">
+    <div class="org-cards {{ count($cards) > 4 ? 'is-many' : '' }}">
         @foreach ($cards as [$icon, $label, $value])
             <div class="org-card">
                 <span class="org-card-icon"><i class="feather-{{ $icon }}"></i></span>
@@ -31,15 +32,17 @@
             </div>
         @endforeach
     </div>
-    @if (filled($group->description))
-        <div class="org-card mb-2">
-            <span class="org-card-icon"><i class="feather-file-text"></i></span>
-            <div class="min-w-0">
-                <div class="org-card-label">Description</div>
-                <div class="org-card-value org-card-text">{{ $group->description }}</div>
+    @foreach ([...($notes ?? []), ['file-text', 'Description', $group->description]] as [$icon, $label, $text])
+        @if (filled($text))
+            <div class="org-card mb-2">
+                <span class="org-card-icon"><i class="feather-{{ $icon }}"></i></span>
+                <div class="min-w-0">
+                    <div class="org-card-label">{{ $label }}</div>
+                    <div class="org-card-value org-card-text">{{ $text }}</div>
+                </div>
             </div>
-        </div>
-    @endif
+        @endif
+    @endforeach
 
     <div class="card mb-2">
         <div class="org-members-head">
