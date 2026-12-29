@@ -296,7 +296,7 @@
                     <label class="form-label">Work Type</label>
                     <select name="type" class="form-control">
                         <option value="office">Office</option>
-                        <option value="field">Field</option>
+                        <option value="field" selected>Field</option>
                     </select>
                 </div>
 

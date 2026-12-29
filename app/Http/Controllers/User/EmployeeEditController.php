@@ -205,7 +205,7 @@ class EmployeeEditController extends Controller
                 'reporting_head' => $primaryReportingHeadId,
                 'employment_type' => $validated['employment_type'] ?? null,
                 'salary' => $validated['salary'] ?? null,
-                'type' => $validated['type'] ?? 'office',
+                'type' => $validated['type'] ?? $user->jobDetails->type ?? UserJobDetail::DEFAULT_TYPE,
                 'office_branch' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->sync($user, $validated['branch'] ?? []),
                 'branch_id' => $validated['company_branch'] ?? null,
             ];
@@ -461,7 +461,7 @@ class EmployeeEditController extends Controller
             'designation' => $validated['designation'] ?? null,
             'reporting_head' => $primaryReportingHeadId,
             'employment_type' => $validated['employment_type'] ?? 'full-time',
-            'type' => $validated['type'] ?? 'office',
+            'type' => $validated['type'] ?? $jobDetails->type,
             'office_branch' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->sync($user, $validated['branch'] ?? []),
             'branch_id' => $validated['company_branch'] ?? null,
             'joining_date' => $validated['joining_date'] ?? null,

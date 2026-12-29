@@ -214,7 +214,7 @@
                                     <label class="form-label small">Employee Type</label>
                                     <select name="type" class="form-select form-select-sm">
                                         <option value="office">Office</option>
-                                        <option value="field">Field</option>
+                                        <option value="field" selected>Field</option>
                                     </select>
                                 </div>
                                 <div class="mb-2">

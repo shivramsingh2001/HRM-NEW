@@ -896,7 +896,7 @@
                                             {{ old('type', $user->jobDetails->type ?? '') == 'office' ? 'selected' : '' }}>
                                             Office</option>
                                         <option value="field"
-                                            {{ old('type', $user->jobDetails->type ?? '') == 'field' ? 'selected' : '' }}>
+                                            {{ old('type', $user->jobDetails->type ?? 'field') == 'field' ? 'selected' : '' }}>
                                             Field</option>
                                     </select>
                                     @error('type')

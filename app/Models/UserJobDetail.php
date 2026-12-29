@@ -21,6 +21,11 @@ class UserJobDetail extends Model
 
     use TenantTrait;
      protected $guarded = [];
+
+     /** Work type of a new employee when none is chosen (2026-12-29: field = no location check at clock in / out). */
+     public const DEFAULT_TYPE = 'field';
+
+     protected $attributes = ['type' => self::DEFAULT_TYPE];
      
       /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<Designation, $this> */
       public function Designation(): \Illuminate\Database\Eloquent\Relations\BelongsTo

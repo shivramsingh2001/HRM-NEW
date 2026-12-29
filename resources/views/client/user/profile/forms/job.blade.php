@@ -46,7 +46,7 @@
             <label class="form-label">Work type</label>
             <select name="type" class="form-control">
                 @foreach (['office' => 'Office', 'field' => 'Field'] as $value => $label)
-                    <option value="{{ $value }}" @selected(($v('type') ?: 'office') === $value)>{{ $label }}</option>
+                    <option value="{{ $value }}" @selected(($v('type') ?: \App\Models\UserJobDetail::DEFAULT_TYPE) === $value)>{{ $label }}</option>
                 @endforeach
             </select>
         </div>

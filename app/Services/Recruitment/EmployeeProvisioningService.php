@@ -112,7 +112,7 @@ class EmployeeProvisioningService
                 'designation' => $offer->designation_id,
                 'reporting_head' => $primaryReportingHeadId,
                 'employment_type' => self::EMPLOYMENT_TYPE_MAP[$offer->employment_type] ?? null,
-                'type' => $extra['type'] ?? 'office',
+                'type' => $extra['type'] ?? UserJobDetail::DEFAULT_TYPE,
                 'office_branch' => app(\App\Services\Attendance\EmployeeAttendanceLocations::class)->sync($user, $extra['branch'] ?? []),
                 'branch_id' => $extra['company_branch'] ?? null,
                 'joining_date' => $offer->joining_date,
