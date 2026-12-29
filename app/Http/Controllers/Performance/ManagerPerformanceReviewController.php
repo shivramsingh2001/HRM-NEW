@@ -99,7 +99,7 @@ class ManagerPerformanceReviewController extends Controller
         }
 
         // Get departments for filter
-        $departments = Department::where('status', 1)->get();
+        $departments = Department::where('status', 1)->orderBy('name')->get();
 
         // Calculate statistics from all employees (not just paginated)
         $allEmployeesList = $query->clone()->get();

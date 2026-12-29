@@ -138,6 +138,19 @@
  $role = $user->role;
  @endphp
 
+@php
+    // What org-list.js searches, filters and sorts by (escaped here: the attribute bag does not).
+    $itemData = fn ($department) => new \Illuminate\View\ComponentAttributeBag(collect([
+        'name' => mb_strtolower($department->name),
+        'search' => mb_strtolower($department->name.' '.$department->description.' '.$department->head?->name),
+        'status' => $department->status ? 1 : 0,
+        'headname' => mb_strtolower((string) $department->head?->name),
+        'head' => $department->head ? 1 : 0,
+        'employees' => (int) $department->employees_count,
+        'created' => $department->created_at?->timestamp ?? 0,
+    ])->mapWithKeys(fn ($value, $key) => ['data-'.$key => e((string) $value)])->all());
+@endphp
+
 @section('content-area')
     <!-- [ Main Content ] start -->
 
@@ -154,10 +167,44 @@
         </x-slot:actions>
     </x-ui.page-header>
     <div class="content-area-body pb-0 h-100">
-        <div class="row note-has-grid" id="note-full-container">
+        @include('client.partials.org-list-toolbar', ['label' => 'Departments', 'total' => $departments->count(), 'withHead' => true,
+            'searchHint' => 'Search by name, head, description...'])
+        <div id="orgList">
+            @if ($departments->isNotEmpty())
+                <div class="card mb-3" data-org-pane="table">
+                    <x-ui.data-table class="mb-0">
+                        <thead>
+                            <tr>
+                                <th width="50">#</th>
+                                <th data-org-sort="name" aria-sort="ascending"><button type="button">Name</button></th>
+                                <th data-org-sort="headname" aria-sort="none"><button type="button">Head</button></th>
+                                <th data-org-sort="employees" aria-sort="none"><button type="button">Employees</button></th>
+                                <th data-org-sort="status" aria-sort="none"><button type="button">Status</button></th>
+                                <th data-org-sort="created" aria-sort="none"><button type="button">Created</button></th>
+                                <th class="text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="js-org-items">
+                            @foreach ($departments as $department)
+                                <tr class="js-org-item" {{ $itemData($department) }}>
+                                    <td class="js-org-number">{{ $loop->iteration }}</td>
+                                    <td class="org-name">{{ $department->name }}</td>
+                                    <td>{{ $department->head->name ?? 'Not assigned' }}</td>
+                                    <td>{{ $department->employees_count }}</td>
+                                    <td><x-ui.status-badge :status="$department->status ? 'active' : 'inactive'" /></td>
+                                    <td class="text-nowrap">{{ $department->created_at?->format('d M Y') ?? '—' }}</td>
+                                    <td class="text-center"><span class="org-actions">@include('client.department._actions')</span></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </x-ui.data-table>
+                </div>
+            @endif
+            <div id="orgNone" class="d-none"><x-ui.empty-state icon="search" title="No matching departments" subtitle="Change the search or reset the filters." /></div>
+        <div class="row note-has-grid js-org-items {{ $departments->isNotEmpty() ? 'd-none' : '' }}" data-org-pane="cards" id="note-full-container">
             <!--! BEGIN: [Single Note Item] !-->
             @forelse ($departments as $department)
-                <div class="col-xxl-3 col-xl-3 col-lg-3 col-md-6 col-sm-6 single-note-item">
+                <div class="col-xxl-3 col-xl-3 col-lg-3 col-md-6 col-sm-6 single-note-item js-org-item" {{ $itemData($department) }}>
                     <div class="card department-card card-body mb-2 stretch stretch-full position-relative border-0">
 
                         <span class="side-stick"></span>
@@ -179,9 +226,6 @@
                             <i class="bi bi-calendar-event me-1"></i>
                             {{ date('d M Y', strtotime($department->created_at)) }}
                         </p>
-                        @php
-                            $depthead = DB::table('users')->where('id',$department->department_head)->first();
-                        @endphp
                         <!-- Info Row -->
                         <div class="dept-info-row mb-1">
 
@@ -190,7 +234,7 @@
                                 <small class="dept-info-label d-block">Department Head</small>
                                 <span class="dept-info-value">
                                     <i class="bi bi-person-badge me-1"></i>
-                                    {{ $depthead->name ?? 'NA' }}
+                                    {{ $department->head->name ?? 'Not assigned' }}
                                 </span>
                             </div>
 
@@ -211,23 +255,9 @@
                             </p>
                         </div>
 
-                        @if(in_array($role,['admin','hr']))
+                        @if (in_array($role, ['admin', 'hr'], true))
                             <div class="dept-card-footer">
-                                <!-- View Icon -->
-                                <a href="{{ route('department.detail', ['id' => encrypt($department->id)]) }}"
-                                    class="action-btn" title="View Details">
-                                    <i class="bi bi-eye-fill"></i>
-                                </a>
-
-                                <!-- Edit Icon -->
-                                <a href="javascript:void(0)" class="action-btn edit-department" title="Edit Department"
-                                    data-update-url="{{ route('department.update', ['id' => encrypt($department->id)]) }}"
-                                    data-name="{{ $department->name }}"
-                                    data-head="{{ $department->department_head }}"
-                                    data-description="{{ $department->description }}"
-                                    data-status="{{ $department->status }}">
-                                    <i class="bi bi-pencil-square"></i>
-                                </a>
+                                @include('client.department._actions')
                             </div>
                         @endif
 
@@ -245,6 +275,7 @@
             <!--! BEGIN: [Single Note Item] !-->
 
         </div>
+        </div>
     </div>
 @endsection
 @section('create-modal')
@@ -256,7 +287,7 @@
                 <div class="modal-header">
                     <h2 class="d-flex flex-column mb-0">
                         <span class="fs-18 fw-bold mb-1">Add Department</span>
-                        <small class="d-block fs-11 fw-normal text-muted">Department must have a head!</small>
+                        <small class="d-block fs-11 fw-normal text-muted">The head is optional</small>
                     </h2>
                     <a href="javascript:void(0)" class="avatar-text avatar-md bg-soft-danger close-icon"
                         data-bs-dismiss="modal">
@@ -280,14 +311,12 @@
                                     </div>
                                     <div class="col-12 mb-3">
                                         <div class="form-group">
-                                            <label class="fw-semibold" for="department_head">Department Head *</label>
-                                            <select class="form-control" name="department_head" id="department_head"
-                                                required>
-                                                <option value="" disabled selected>-- Select Department Head --
-                                                </option>
+                                            <label class="fw-semibold" for="department_head">Department Head</label>
+                                            <select class="form-control" name="department_head" id="department_head">
+                                                <option value="" selected>-- No head --</option>
                                                 @foreach ($users as $u)
                                                     <option value="{{ $u->id }}" data-icon="feather-user">
-                                                        {{ $u->name }}</option>
+                                                        {{ $u->name }}{{ (string) $u->status === '1' ? '' : ' (Inactive)' }}</option>
                                                 @endforeach
                                             </select>
                                             <small class="text-danger error-text department_head_error"></small>
@@ -358,13 +387,12 @@
                                     </div>
                                     <div class="col-12 mb-3">
                                         <div class="form-group">
-                                            <label class="fw-semibold" for="edit_department_head">Department Head *</label>
-                                            <select class="form-control" name="department_head" id="edit_department_head"
-                                                required>
-                                                <option value="" disabled>-- Select Department Head --</option>
+                                            <label class="fw-semibold" for="edit_department_head">Department Head</label>
+                                            <select class="form-control" name="department_head" id="edit_department_head">
+                                                <option value="">-- No head --</option>
                                                 @foreach ($users as $u)
                                                     <option value="{{ $u->id }}" data-icon="feather-user">
-                                                        {{ $u->name }}</option>
+                                                        {{ $u->name }}{{ (string) $u->status === '1' ? '' : ' (Inactive)' }}</option>
                                                 @endforeach
                                             </select>
                                             <small class="text-danger error-text department_head_error"></small>
@@ -416,6 +444,7 @@
 
 
 @section('script-area')
+    <script src="{{ asset('assets/js/org-list.js') }}?v={{ filemtime(public_path('assets/js/org-list.js')) }}"></script>
     <script>
         $(document).ready(function() {
 
@@ -525,6 +554,7 @@
 
             $('#addDepartments').on('hidden.bs.modal', function() {
                 $('#addDepartmentForm')[0].reset();
+                $('#department_head').val('').trigger('change');
                 $('.error-text').text('');
                 $('#formError').addClass('d-none').text('');
             });

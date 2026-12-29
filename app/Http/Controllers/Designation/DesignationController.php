@@ -8,7 +8,6 @@ use App\Models\User;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 
@@ -16,25 +15,7 @@ class DesignationController extends Controller
 {
     public function index(Request $request)
     {
-        $data['designations'] = Designation::select(
-            'designations.id',
-            'designations.name',
-            'designations.description',
-            'designations.status',
-            'designations.created_at',
-            'designations.updated_at',
-            DB::raw('COUNT(user_job_details.user_id) as employees_count')
-        )
-            ->leftJoin('user_job_details', 'user_job_details.designation', '=', 'designations.id')
-            ->groupBy(
-                'designations.id',
-                'designations.name',
-                'designations.description',
-                'designations.status',
-                'designations.created_at',
-                'designations.updated_at'
-            )
-            ->get();
+        $data['designations'] = Designation::withCount('activeEmployees as employees_count')->orderBy('name')->get();
         return view('client.designation.designation', $data);
     }
     public function detail(Request $request, $id)

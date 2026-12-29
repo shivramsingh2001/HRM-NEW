@@ -3,48 +3,26 @@
 namespace App\Http\Controllers\Department;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Department\SaveDepartmentRequest;
 use App\Models\Department;
 use App\Models\User;
 use Exception;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 class DepartmentController extends Controller
 {
     public function index(Request $request)
     {
-        $userId = Auth::id();
-        $data['users'] = User::where('status', 1)->get();
-        $data['departments'] = Department::select(
-            'departments.id',
-            'departments.name',
-            'departments.description',
-            'departments.department_head',
-            'departments.status',
-            'departments.created_at',
-            'departments.updated_at',
-            DB::raw('COUNT(user_job_details.user_id) as employees_count')
-        )
-            ->leftJoin('user_job_details', 'user_job_details.department', '=', 'departments.id')
-            ->groupBy(
-                'departments.id',
-                'departments.name',
-                'departments.description',
-                'departments.department_head',
-                'departments.status',
-                'departments.created_at',
-                'departments.updated_at'
-            )
-            ->get();
+        $data['departments'] = Department::with('head')->withCount('activeEmployees as employees_count')->orderBy('name')->get();
+        // Active people, plus anyone who is a head now: otherwise saving the edit form would drop an inactive head.
+        $data['users'] = User::where('status', 1)->orWhereIn('id', $data['departments']->pluck('department_head')->filter())->orderBy('name')->get();
         return view('client.department.department', $data);
     }
     public function detail(Request $request, $id)
     {
 
         $id = decrypt($id);
-        $data['department'] = Department::where('id', $id)->first();
+        $data['department'] = Department::with('head')->where('id', $id)->first();
         $data['users'] = User::where('status', 1)
             ->whereHas('jobDetails', function ($query) use ($id) {
                 $query->where('department', $id);
@@ -53,62 +31,22 @@ class DepartmentController extends Controller
             ->get();
         return view('client.department.department-detail', $data);
     }
-    public function store(Request $request)
+    public function store(SaveDepartmentRequest $request)
     {
-        $tenantId = Session('tenant_id');
-        $request->validate([
-            'name' => [
-                'required',
-                'max:255',
-                'string',
-                Rule::unique('departments', 'name')->where(function ($query) use ($tenantId) {
-                    return $query->where('tenant_id', $tenantId);
-                }),
-            ],
-            'department_head' => 'required|exists:users,id|unique:departments,department_head',
-            'description' => 'nullable|string|max:1000',
-            'status' => 'nullable|in:0,1',
-        ]);
-        $user = Auth::id();
         try {
-            $department = new Department();
-            $department->name = $request->name;
-            $department->department_head = $request->department_head;
-            $department->description = $request->description;
-
-            $department->save();
+            Department::create($request->safe()->only(['name', 'department_head', 'description']));
             return response()->json(['success' => true, 'message' => 'Department Created Successfully!!!'], 200);
         } catch (Exception $e) {
             report($e);
-            return response()->json(['success' => false, 'message' => 'Something went wrong. Please try again later.' . $e->getMessage()], 500);
+            return response()->json(['success' => false, 'message' => 'Something went wrong. Please try again later.'], 500);
         }
     }
-    
-    public function update(Request $request, $id)
+
+    public function update(SaveDepartmentRequest $request, $id)
     {
-        $id = decrypt($id);
-        $request->validate([
-            'name' => [
-                'required',
-                'max:255',
-                'string',
-                Rule::unique('departments', 'name')
-                    ->where(function ($query) {
-                        return $query->where('tenant_id', session('tenant_id'));
-                    })
-                    ->ignore($id)
-            ],
-            'department_head' => 'required|exists:users,id',
-            'description' => 'nullable|string|max:1000',
-            'status' => 'nullable|in:0,1',
-        ]);
         try {
-            $department = Department::findOrFail($id);
-            $department->name = $request->name;
-            $department->description = $request->description;
-            $department->status = $request->status;
-            $department->department_head = $request->department_head;
-            $department->save();
+            // Only what was sent: an empty head clears it, a head that was not sent stays.
+            Department::findOrFail(decrypt($id))->update($request->validated());
             return response()->json(['success' => true, 'message' => 'Department Updated Successfully!'], 200);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return response()->json(['success' => false, 'message' => 'Department not found.'], 404);

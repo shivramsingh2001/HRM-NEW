@@ -248,8 +248,8 @@ Route::group(['middleware' => ['tenant']], function () {
         //Designation Route
         Route::prefix('designation')->name('designation.')->group(function () {
             Route::get('/', [DesignationController::class, 'index'])->name('index');
-            Route::post('/create', [DesignationController::class, 'store'])->name('create');
-            Route::post('/update/{id}', [DesignationController::class, 'update'])->name('update');
+            Route::post('/create', [DesignationController::class, 'store'])->name('create')->middleware('role:admin,hr');
+            Route::post('/update/{id}', [DesignationController::class, 'update'])->name('update')->middleware('role:admin,hr,manager'); // same as the page's edit icon, plus HR
             Route::get('/detail/{id}', [DesignationController::class, 'detail'])->name('detail');
         });
 

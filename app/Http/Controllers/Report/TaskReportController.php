@@ -83,7 +83,7 @@ class TaskReportController extends Controller
             ->limit(10)
             ->get();
 
-        $departments = Department::where('tenant_id', $tenantId)->select('id', 'name')->get();
+        $departments = Department::where('tenant_id', $tenantId)->select('id', 'name')->orderBy('name')->get();
 
         return view('client.report.task-project', compact(
             'totalTasks',

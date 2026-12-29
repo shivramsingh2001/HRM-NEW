@@ -57,8 +57,8 @@ class EmployeeEditController extends Controller
                 'currentPayroll' => $currentPayroll,
                 'leave_types' => $leave_types,
                 'selectedLeaveTypes' => $selectedLeaveTypes,
-                'departments' => Department::where('status', 1)->get(),
-                'designations' => Designation::where('status', 1)->get(),
+                'departments' => Department::where('status', 1)->orderBy('name')->get(),
+                'designations' => Designation::where('status', 1)->orderBy('name')->get(),
                 'employees' => User::where('role', '!=', 'employee')
                     ->where('id', '!=', $id)
                     ->where('status', 1)

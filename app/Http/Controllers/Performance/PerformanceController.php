@@ -399,7 +399,7 @@ class PerformanceController extends Controller
         ];
 
         if (in_array($user->role, ['admin', 'hr'])) {
-            $departments = Department::where('status', 1)->get();
+            $departments = Department::where('status', 1)->orderBy('name')->get();
         } else {
             $managerDept = $user->jobDetails?->department;
             $departments = $managerDept ? Department::where('id', $managerDept)->get() : collect();

@@ -79,7 +79,7 @@ Regenerate this doc's source data any time with:
 | `user_expense_balances` | Running wallet balance per employee for advances/settlements/reimbursements. | `current_balance`, `advance_balance`, `settlement_balance`, `reimbursement_balance` |
 | `attendance_locations` | Geofenced check-in points (lat/long + `radius` meters + `geofence_enabled` toggle, 2026-09-20) used for attendance location verification. Renamed from `branches` — purely an attendance concept, not organizational structure. `App\Models\AttendanceLocation`. | renamed via migration (was DB-only, no prior migration) |
 | `company_branches` | The real organizational Branch (2026-09-20): name, address/city/state/country/postal_code, phone/email, `branch_head` (FK → `users`, nullOnDelete), status. Optional — only used by companies with multiple physical offices; `App\Models\CompanyBranch`. | `branch_head` FK-enforced |
-| `departments` | | `department_head` (user id, not FK-enforced) |
+| `departments` | | `department_head` (user id, not FK-enforced; nullable since 2026_12_29_000001 — a department may have no head) |
 | `designations` | | |
 | `employement_types` | (sic — typo preserved from original schema) | |
 | `roles` / `role_permissions` | Newer per-tenant custom RBAC (module+action+scope grid), layered on top of the legacy `users.role` string. | `role_permissions.scope` enum(own/team/company), `action` enum(view/create/edit/delete/approve/export/manage) |

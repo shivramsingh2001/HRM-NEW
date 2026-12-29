@@ -40,8 +40,8 @@ class EmployeeCreateController extends Controller
     public function create()
     {
         session()->forget('employee_id');
-        $data['departments'] = Department::where('status', 1)->get();
-        $data['designations'] = Designation::where('status', 1)->get();
+        $data['departments'] = Department::where('status', 1)->orderBy('name')->get();
+        $data['designations'] = Designation::where('status', 1)->orderBy('name')->get();
         $data['employement_types'] = EmployementType::where('status', 1)->get();
         $data['employees'] = User::where('status', 1)->where('role', '!=', 'employee')->get();
         $data['countries'] = Country::where('status', 1)->get();

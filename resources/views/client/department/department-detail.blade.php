@@ -109,10 +109,6 @@
                                         </div>
                                     </div>
                                 </div>
-                                @php
-                                    $user =
-                                        DB::table('users')->where('id', $department->department_head)->first() ?? [];
-                                @endphp
                                 <div class="row mb-4 align-items-center">
                                     <div class="col-lg-4">
                                         <label for="aboutInput" class="fw-semibold">Department Head: </label>
@@ -120,7 +116,7 @@
                                     <div class="col-lg-8">
                                         <div class="input-group">
                                             <div class="input-group-text"><i class="feather-user"></i></div>
-                                            <input type="text" id="departmentHead" value="{{ $user->name ?? '' }}"
+                                            <input type="text" id="departmentHead" value="{{ $department->head->name ?? 'Not assigned' }}"
                                                 class="form-control" readonly placeholder="Department Head">
                                         </div>
                                     </div>
