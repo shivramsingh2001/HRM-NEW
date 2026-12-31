@@ -190,7 +190,7 @@
                         </select>
                     </div>
 
-                    @if (in_array($report, ['balance', 'register']))
+                    @if (in_array($report, ['balance', 'balance-matrix', 'register']))
                         <div class="filter-item">
                             <select name="leave_type_id" class="form-control-sm-custom auto-submit">
                                 <option value="">-- All Leave Types --</option>
@@ -201,7 +201,7 @@
                         </div>
                     @endif
 
-                    @if ($report === 'balance' && $branchesEnabled)
+                    @if (in_array($report, ['balance', 'balance-matrix']) && $branchesEnabled)
                         <div class="filter-item">
                             <select name="branch_id" class="form-control-sm-custom auto-submit">
                                 <option value="">-- All Branches --</option>
@@ -212,7 +212,7 @@
                         </div>
                     @endif
 
-                    @if ($report === 'balance')
+                    @if (in_array($report, ['balance', 'balance-matrix']))
                         <div class="filter-item">
                             <input type="text" name="search" onchange="this.form.submit()" onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.form.submit(); }" class="form-control-sm-custom" style="width: 200px;"
                                 placeholder="Search employee, ID or email…" value="{{ $filters['search'] ?? '' }}">
@@ -331,6 +331,8 @@
                     <x-ui.pagination-footer :paginator="$balanceRows" label="rows" />
                 </div>
             </div>
+        @elseif ($report === 'balance-matrix')
+            @include('client.report.leave.partials.balance-matrix')
         @else
             <div class="card stretch stretch-full">
                 <div class="card-body p-0">

@@ -1312,7 +1312,7 @@ Route::group(['middleware' => ['tenant']], function () {
             // Leave Reports (leave balance/register/summary, regularization, WFH & Travel)
             Route::middleware('feature:leave_management')->group(function () {
                 Route::get('/leave/{report}', [LeaveReportController::class, 'show'])->name('leave.show')
-                    ->where('report', 'balance|register|summary|regularization|wfh-travel');
+                    ->where('report', 'balance|balance-matrix|register|summary|regularization|wfh-travel');
             });
         });
 

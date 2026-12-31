@@ -14,6 +14,7 @@ use App\Models\Request as WorkRequest;
 use App\Models\RequestType;
 use App\Models\User;
 use App\Services\FeatureService;
+use App\Services\Leave\LeaveBalanceMatrix;
 use App\Services\RbacService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -31,6 +32,7 @@ class LeaveReportController extends Controller
 
     public const REPORTS = [
         'balance' => 'Leave Balance',
+        'balance-matrix' => 'Leave Balance (Type-wise)',
         'register' => 'Leave Report',
         'summary' => 'Leave Summary',
         'regularization' => 'Regularization Report',
@@ -45,6 +47,7 @@ class LeaveReportController extends Controller
 
         $data = match ($report) {
             'balance' => $this->balance($request, $user),
+            'balance-matrix' => $this->balanceMatrix($request, $user),
             'register' => $this->register($request, $user),
             'summary' => $this->summary($request, $user),
             'regularization' => $this->regularization($request, $user),
@@ -165,6 +168,49 @@ class LeaveReportController extends Controller
                 'Employees' => $employees,
                 'Rows' => $balanceRows->total(),
                 'Total balance days' => number_format($totalBalance, 1),
+            ],
+        ];
+    }
+
+    /** One row per employee, one column per leave type; NA = type not assigned (LeaveBalanceMatrix). */
+    private function balanceMatrix(Request $request, User $user): array
+    {
+        $matrix = app(LeaveBalanceMatrix::class);
+        $branchesEnabled = app(FeatureService::class)->enabledForCurrentTenant('branches');
+        $types = $matrix->types((int) $request->query('leave_type_id') ?: null);
+        $typeIds = $types->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $filters = $request->only(['department_id', 'search']) + ($branchesEnabled ? $request->only('branch_id') : []);
+        $query = $matrix->employees((int) $user->tenant_id, $this->visibleUserIds($user, 'leave'), $filters);
+
+        // Tiles cover everyone who matches, not just this page.
+        $cells = $matrix->cells((clone $query)->pluck('users.id')->map(fn ($id) => (int) $id)->all(), $typeIds);
+        $export = $request->query('export') === 'csv';
+        $employees = $export ? $query->get() : $query->paginate(config('app.per_page'))->withQueryString();
+
+        $rows = [];
+        foreach ($export ? $employees : [] as $e) {
+            $days = $cells[$e->id] ?? [];
+            $rows[] = array_merge(
+                [$e->employee_id, $e->name, $e->department ?? '—', $e->designation ?? '—'],
+                $branchesEnabled ? [$e->branch ?? '—'] : [],
+                array_map(fn ($d) => $d === null ? LeaveBalanceMatrix::NOT_ASSIGNED : number_format($d, 2, '.', ''), array_values($days)),
+                [number_format(array_sum($days), 2, '.', '')],
+            );
+        }
+
+        return [
+            'title' => 'Leave Balance (Type-wise)',
+            'headers' => array_merge(['Employee ID', 'Employee', 'Department', 'Designation'], $branchesEnabled ? ['Branch'] : [], $types->pluck('name')->all(), ['Total']),
+            'rows' => $rows,
+            'employees' => $employees,
+            'types' => $types,
+            'cells' => $cells,
+            'summary' => [
+                'Employees' => count($cells),
+                'Leave types' => $types->count(),
+                'Total balance days' => number_format(array_sum(array_map('array_sum', $cells)), 1),
+                'Employees with all NA' => count(array_filter($cells, fn ($c) => array_filter($c, fn ($d) => $d !== null) === [])),
             ],
         ];
     }
@@ -342,6 +388,19 @@ class LeaveReportController extends Controller
     }
 
     // ==================== helpers ====================
+
+    /** @return int[]|null the people the caller may see (null = whole company); no permission aborts 403 */
+    private function visibleUserIds(User $user, string $module): ?array
+    {
+        $scope = app(RbacService::class)->scopeFor($user, $module, 'view');
+        abort_if($scope === null, 403, 'You do not have permission to view this report.');
+
+        return match ($scope) {
+            'company' => null,
+            'own' => [$user->id],
+            default => User::managedBy($user->id)->pluck('id')->push($user->id)->unique()->values()->all(),
+        };
+    }
 
     /** null scope (no permission) aborts 403; 'company' = no filter, else scoped to the user's own/team ids. */
     private function scopeByUser($query, string $column, User $user, string $module): void

@@ -60,6 +60,7 @@ class ReportCatalog
         'attendance.shift-requests' => ['Attendance', 'Shift Requests Register', 'report.attendance.shift-requests.export', [], [], 'range'],
 
         'leave.balance' => ['Leave', 'Leave Balance Report', 'report.leave.show', ['report' => 'balance'], ['export' => 'csv'], 'none'],
+        'leave.balance-matrix' => ['Leave', 'Leave Balance (Type-wise)', 'report.leave.show', ['report' => 'balance-matrix'], ['export' => 'csv'], 'none'],
         'leave.register' => ['Leave', 'Leave Report', 'report.leave.show', ['report' => 'register'], ['export' => 'csv'], 'range'],
         'leave.summary' => ['Leave', 'Leave Summary', 'report.leave.show', ['report' => 'summary'], ['export' => 'csv'], 'range'],
         'leave.regularization' => ['Leave', 'Regularization Report', 'report.leave.show', ['report' => 'regularization'], ['export' => 'csv'], 'range'],

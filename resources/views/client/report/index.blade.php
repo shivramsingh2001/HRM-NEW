@@ -1050,6 +1050,20 @@
                             </a>
                         </div>
                     </div>
+                    <!-- Leave Balance (Type-wise) Report -->
+                    <div class="report-card">
+                        <div class="card-icon primary">
+                            <i class="feather-grid"></i>
+                        </div>
+                        <h6 class="card-title">Leave Balance (Type-wise)</h6>
+                        <p class="card-description">One row per employee with every leave type in its own column. NA means the leave type is not assigned.</p>
+                        <div class="card-footer">
+                            <span class="badge badge-primary">Balance</span>
+                            <a href="{{ route('report.leave.show', 'balance-matrix') }}" class="btn-generate">
+                                <i class="feather-arrow-right"></i> Generate
+                            </a>
+                        </div>
+                    </div>
                     <!-- Leave Report (register) -->
                     <div class="report-card">
                         <div class="card-icon primary">

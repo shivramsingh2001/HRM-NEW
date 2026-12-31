@@ -71,6 +71,29 @@ class LeaveReportTest extends TestCase
         $this->get(route('report.leave.show', 'balance'))->assertOk()->assertSee('Leave Balance')->assertSee((string) $expected);
     }
 
+    public function test_type_wise_balance_has_one_row_per_employee_and_na_for_unassigned_types(): void
+    {
+        $this->actingAdmin();
+        $types = DB::table('leave_types')->where('tenant_id', $this->tenantId)->where('status', 1)->orderBy('name')->get(['id', 'name']);
+        $people = DB::table('users')->where('tenant_id', $this->tenantId)->where('status', 1)->where('role', '!=', 'admin')->pluck('id')->all();
+
+        $this->get(route('report.leave.show', 'balance-matrix'))->assertOk()->assertSee('Leave Balance (Type-wise)');
+
+        $body = $this->get(route('report.leave.show', ['report' => 'balance-matrix', 'export' => 'csv']))->assertOk()->getContent();
+        $lines = array_map('str_getcsv', explode("\n", trim(substr($body, 3))));
+        $this->assertCount(count($people), array_slice($lines, 1), 'one row per active employee');
+        $this->assertSame([...$types->pluck('name')->all(), 'Total'], array_slice($lines[0], -count($types) - 1));
+
+        $cells = app(\App\Services\Leave\LeaveBalanceMatrix::class)->cells($people, $types->pluck('id')->all());
+        foreach (\App\Models\UserJobDetail::whereIn('user_id', $people)->get() as $job) {
+            foreach ($types as $type) {
+                $balance = (float) DB::table('leave_balances')->where('user_id', $job->user_id)->where('leave_type_id', $type->id)->sum('balance');
+                $assigned = in_array((int) $type->id, $job->assignedLeaveTypeIds(), true);
+                $this->assertSame($assigned || $balance != 0.0 ? $balance : null, $cells[$job->user_id][$type->id]);
+            }
+        }
+    }
+
     public function test_leave_register_filters_by_status_and_exports_csv(): void
     {
         $this->actingAdmin();
