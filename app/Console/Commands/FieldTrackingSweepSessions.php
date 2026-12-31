@@ -2,12 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AttendanceTrackingPoint;
 use App\Services\FieldTracking\ArchivingPruner;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Two-table sibling of field-tracking:prune, for attendance_tracking_sessions
+ * Nightly clean-up of attendance_tracking_sessions
  * + attendance_tracking_points (replaces attendance_tracks going forward — see
  * the two-table GPS tracking plan). Two responsibilities, one daily job:
  *
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  *     appended to an NDJSON month file first (ArchivingPruner, partial months
  *     included) — then deletes the now-empty closed sessions that window has aged out.
  *
- * attendance_tracks itself is untouched here (legacy; see field-tracking:prune).
+ * The old attendance_tracks table is untouched here (see field-tracking:retire-legacy).
  */
 class FieldTrackingSweepSessions extends Command
 {
@@ -50,7 +51,7 @@ class FieldTrackingSweepSessions extends Command
             $days = max($floor, (int) ($t->field_tracking_retention_days ?: 90));
             $cutoff = now()->subDays($days);
 
-            $duePoints = DB::table('attendance_tracking_points')->where('tenant_id', $t->id)
+            $duePoints = DB::table(AttendanceTrackingPoint::table())->where('tenant_id', $t->id)
                 ->where('track_time', '<', $cutoff)->count();
             $dueSessions = DB::table('attendance_tracking_sessions')->where('tenant_id', $t->id)
                 ->where('status', 'closed')->where('ended_at', '<', $cutoff)->count();
@@ -67,7 +68,7 @@ class FieldTrackingSweepSessions extends Command
             }
 
             $totalDeletedPoints += $pruner->prune(
-                'attendance_tracking_points',
+                AttendanceTrackingPoint::table(),
                 (int) $t->id,
                 $cutoff,
                 $chunk,

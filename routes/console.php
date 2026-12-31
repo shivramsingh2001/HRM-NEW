@@ -174,9 +174,20 @@ Schedule::command('field-tracking:meter')
     ->runInBackground()
     ->appendOutputTo(storage_path('logs/field-tracking-meter.log'));
 
-// field-tracking:prune (legacy attendance_tracks) is no longer scheduled: that table is
-// frozen and its rows were migrated into attendance_tracking_points (2026-10-11).
-// Run it by hand only if the old table ever needs cleaning.
+// Coming months' partitions of the GPS points table (nothing to do until field-tracking:move-points was used).
+Schedule::command('field-tracking:partitions')
+    ->dailyAt('00:40')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/field-tracking-partitions.log'));
+
+// GPS day summary (km, first / last place, short route). Must stay BEFORE the 03:45 sweep below, which
+// deletes points past a company's retention.
+Schedule::command('field-tracking:summarize')
+    ->dailyAt('01:20')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/field-tracking-summarize.log'));
 
 // Two-table GPS tracking (sessions + points) — stale-session close + prune.
 Schedule::command('field-tracking:sweep-sessions')
@@ -184,6 +195,13 @@ Schedule::command('field-tracking:sweep-sessions')
     ->withoutOverlapping()
     ->runInBackground()
     ->appendOutputTo(storage_path('logs/field-tracking-sweep-sessions.log'));
+
+// Old months of GPS points to compressed files; does nothing until LOCATION_RAW_MONTHS is set. After the sweep above.
+Schedule::command('field-tracking:archive-months')
+    ->dailyAt('04:30')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/field-tracking-archive-months.log'));
 
 // Biometric-terminal integration — retry stuck punches; prune settled ones.
 Schedule::command('biometric:reprocess --remap')
@@ -254,6 +272,13 @@ Schedule::command('broadcast:expire')
     ->withoutOverlapping()
     ->runInBackground()
     ->appendOutputTo(storage_path('logs/broadcast-expire.log'));
+
+// Read notifications past NOTIFICATION_RETENTION_DAYS; off until that is set.
+Schedule::command('notifications:prune')
+    ->dailyAt('02:20')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/notifications-prune.log'));
 
 // Audit log Phase 4 (2026-12-09): activity log (views & exports) keeps 90 days by default
 // (ACTIVITY_LOG_RETENTION_DAYS); audit_logs retention is off unless AUDIT_LOG_RETENTION_DAYS is set.

@@ -10,8 +10,7 @@ use Illuminate\Support\Facades\File;
  * Deletes a tenant's GPS rows older than a cutoff, archiving EVERY row it
  * deletes first (NDJSON, one file per calendar month of track_time, appended).
  *
- * Used by field-tracking:prune (attendance_tracks) and field-tracking:sweep-sessions
- * (attendance_tracking_points). Replaces the old "dump whole months, then delete
+ * Used by field-tracking:sweep-sessions (attendance_tracking_points). Replaces the old "dump whole months, then delete
  * everything older than the cutoff" logic, which deleted the cutoff's partial month
  * without any archive (54,014 rows lost that way on 2026-10-11).
  *

@@ -101,6 +101,9 @@ class TenantPurge extends Command
             DB::statement('SET FOREIGN_KEY_CHECKS=1');
         });
 
+        // Archived GPS points of the tenant are its data too.
+        \Illuminate\Support\Facades\File::deleteDirectory(\App\Services\FieldTracking\PointFiles::directory($tenantId));
+
         $this->tombstone($tenantId, $tenant->uuid ?? null, 'hard', $counts);
         $this->info("Hard purge complete. {$total} rows removed; tombstone written to tenant_purges.");
 

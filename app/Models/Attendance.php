@@ -58,11 +58,6 @@ class Attendance extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function tracks(): HasMany
-    {
-        return $this->hasMany(AttendanceTrack::class, 'attendance_id');
-    }
-
     public function shift(): BelongsTo
     {
         return $this->belongsTo(Shift::class);

@@ -26,6 +26,17 @@ class AttendanceTrackingPoint extends Model
         'created_at' => 'datetime',
     ];
 
+    /** The points table for DB::table(); may be in another database (config location.points_table). Never write its name by hand. */
+    public static function table(): string
+    {
+        return (string) config('location.points_table', 'attendance_tracking_points');
+    }
+
+    public function getTable(): string
+    {
+        return self::table();
+    }
+
     public function session(): BelongsTo
     {
         return $this->belongsTo(AttendanceTrackingSession::class, 'session_id');
@@ -43,7 +54,7 @@ class AttendanceTrackingPoint extends Model
         $query = static::whereIn('session_id', $sessionIds)->orderBy('track_time', 'asc');
 
         if ($date) {
-            $query->whereDate('track_time', $date);
+            $query->whereBetween('track_time', ["{$date} 00:00:00", "{$date} 23:59:59"]);
         }
 
         return $query;
@@ -60,16 +71,18 @@ class AttendanceTrackingPoint extends Model
      */
     public static function forAttendanceIds(array $attendanceIds): \Illuminate\Support\Collection
     {
+        $points = self::table();
+
         return static::query()
-            ->join('attendance_tracking_sessions', 'attendance_tracking_sessions.id', '=', 'attendance_tracking_points.session_id')
+            ->join('attendance_tracking_sessions', 'attendance_tracking_sessions.id', '=', "{$points}.session_id")
             ->whereIn('attendance_tracking_sessions.attendance_id', $attendanceIds)
-            ->orderBy('attendance_tracking_points.track_time')
+            ->orderBy("{$points}.track_time")
             ->get([
-                'attendance_tracking_points.track_time',
-                'attendance_tracking_points.lat',
-                'attendance_tracking_points.long',
-                'attendance_tracking_points.address',
-                'attendance_tracking_points.battery_per',
+                "{$points}.track_time",
+                "{$points}.lat",
+                "{$points}.long",
+                "{$points}.address",
+                "{$points}.battery_per",
                 'attendance_tracking_sessions.attendance_id',
             ]);
     }

@@ -52,13 +52,15 @@ class TenantExport extends Command
             $handle = fopen($path, 'w');
             $n = 0;
 
-            DB::table($table)->where('tenant_id', $tenantId)->orderBy('id')
-                ->chunk($chunk, function ($rows) use ($handle, &$n) {
-                    foreach ($rows as $row) {
-                        fwrite($handle, json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
-                        $n++;
-                    }
-                });
+            $write = function ($rows) use ($handle, &$n) {
+                foreach ($rows as $row) {
+                    fwrite($handle, json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+                    $n++;
+                }
+            };
+            $query = DB::table($table)->where('tenant_id', $tenantId);
+            // A few small tables (number sequences) have no id to read in parts by.
+            DB::getSchemaBuilder()->hasColumn($table, 'id') ? $query->orderBy('id')->chunk($chunk, $write) : $write($query->get());
 
             fclose($handle);
             if ($n === 0) {
@@ -67,6 +69,14 @@ class TenantExport extends Command
                 $counts[$table] = $n;
             }
             $bar->advance();
+        }
+
+        // GPS points that were already moved out of the database.
+        $gpsArchive = \App\Services\FieldTracking\PointFiles::directory($tenantId);
+        if (File::isDirectory($gpsArchive) && ! File::copyDirectory($gpsArchive, "{$dir}/gps-archive")) {
+            $this->error("Could not copy {$gpsArchive}");
+
+            return self::FAILURE;
         }
 
         $bar->finish();

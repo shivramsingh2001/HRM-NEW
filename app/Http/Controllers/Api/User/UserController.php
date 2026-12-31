@@ -1011,12 +1011,11 @@ class UserController extends Controller
             }
 
             // Get location tracks
-            $locationTracks = AttendanceTrackingPoint::forAttendanceId($attendance->id, $date)
-                ->get()
+            $locationTracks = app(\App\Services\FieldTracking\TrackHistory::class)->forAttendance((int) $attendance->id, $date)
                 ->map(function ($track) {
                     return [
                         'id' => $track->id,
-                        'track_time' => $track->track_time?->format('Y-m-d H:i:s'),
+                        'track_time' => $track->track_time->format('Y-m-d H:i:s'),
                         'latitude' => $track->lat,
                         'longitude' => $track->long,
                         'address' => $track->address,

@@ -4,6 +4,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Where the GPS points are
+    |--------------------------------------------------------------------------
+    |
+    | "database.table" on the same MySQL server once the points have their own
+    | database (field-tracking:move-points): hrm_tracking.attendance_tracking_points.
+    | Read it only through AttendanceTrackingPoint::table().
+    |
+    */
+    'points_table' => env('LOCATION_POINTS_TABLE') ?: 'attendance_tracking_points',
+
+    /*
+    |--------------------------------------------------------------------------
     | Field GPS tracking — cadence
     |--------------------------------------------------------------------------
     |
@@ -64,13 +76,27 @@ return [
     | Retention
     |--------------------------------------------------------------------------
     |
-    | field-tracking:prune deletes attendance_tracks older than the tenant's
+    | field-tracking:sweep-sessions deletes GPS points older than the tenant's
     | field_tracking_retention_days, never newer than retention_floor_days.
     | archive_before_prune writes each whole month to NDJSON before deleting it.
     |
     */
     'retention_floor_days' => (int) env('LOCATION_RETENTION_FLOOR_DAYS', 30),
     'archive_before_prune' => (bool) env('LOCATION_ARCHIVE_BEFORE_PRUNE', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Monthly archive (field-tracking:archive-months, needs monthly partitions)
+    |--------------------------------------------------------------------------
+    |
+    | raw_months: full months of raw points kept in the database besides the
+    | current one, for ALL companies; older months go to compressed files. Km and
+    | a short route stay in attendance_tracking_daily. 0 = never (default).
+    | archive_months: archive files older than this are deleted. 0 = never.
+    |
+    */
+    'raw_months' => (int) env('LOCATION_RAW_MONTHS', 0),
+    'archive_months' => (int) env('LOCATION_ARCHIVE_MONTHS', 0),
 
     /*
     |--------------------------------------------------------------------------
@@ -84,5 +110,16 @@ return [
     |
     */
     'late_point_grace_minutes' => (int) env('LOCATION_LATE_POINT_GRACE_MINUTES', 15),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Daily summary (attendance_tracking_daily, field-tracking:summarize)
+    |--------------------------------------------------------------------------
+    |
+    | Most points kept in the short route of one employee-day. Only the drawn
+    | route: the km are always calculated from all points.
+    |
+    */
+    'daily_route_points' => (int) env('LOCATION_DAILY_ROUTE_POINTS', 120),
 
 ];

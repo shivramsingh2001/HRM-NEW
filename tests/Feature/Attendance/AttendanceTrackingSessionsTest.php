@@ -250,6 +250,10 @@ class AttendanceTrackingSessionsTest extends TestCase
         $sessionId = $this->sessionsForDate()->first()->id;
         $ids = AttendanceTrackingPoint::withoutGlobalScopes()->where('session_id', $sessionId)->pluck('point_id');
         $this->assertCount(2, $ids);
+
+        // A time sent as a number is saved in our own time, not UTC.
+        $ingest->ingestBatch($this->tenantId, $this->userId, [['point_id' => 'epoch', 'lat' => 28.62, 'long' => 77.2, 'track_time' => Carbon::parse($this->date . ' 09:03:00')->getTimestamp()]]);
+        $this->assertSame($this->date . ' 09:03:00', AttendanceTrackingPoint::withoutGlobalScopes()->where('session_id', $sessionId)->where('point_id', 'epoch')->first()->track_time->format('Y-m-d H:i:s'));
         $ids->each(fn ($id) => $this->assertMatchesRegularExpression('/^[0-9a-f]{40}$/', $id));
     }
 

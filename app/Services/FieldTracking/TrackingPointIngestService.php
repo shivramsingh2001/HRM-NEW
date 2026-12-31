@@ -2,6 +2,7 @@
 
 namespace App\Services\FieldTracking;
 
+use App\Models\AttendanceTrackingPoint;
 use App\Models\AttendanceTrackingSession;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -120,21 +121,23 @@ class TrackingPointIngestService
 
         $inserted = 0;
         foreach (array_chunk($rows, self::CHUNK_SIZE) as $chunk) {
-            $inserted += DB::table('attendance_tracking_points')->insertOrIgnore($chunk);
+            $inserted += DB::table(AttendanceTrackingPoint::table())->insertOrIgnore($chunk);
         }
 
-        $this->refreshSessionStats(array_values(array_unique(array_column($rows, 'session_id'))));
+        $this->refreshSessionStats((int) $rows[0]['tenant_id'], array_values(array_unique(array_column($rows, 'session_id'))));
 
         return $inserted;
     }
 
     /** @param  array<int,int>  $sessionIds */
-    private function refreshSessionStats(array $sessionIds): void
+    private function refreshSessionStats(int $tenantId, array $sessionIds): void
     {
         foreach ($sessionIds as $sessionId) {
+            // tenant_id first: without it no index fits and every ping reads the whole table.
+            $points = DB::table(AttendanceTrackingPoint::table())->where('tenant_id', $tenantId)->where('session_id', $sessionId);
             DB::table('attendance_tracking_sessions')->where('id', $sessionId)->update([
-                'point_count' => DB::table('attendance_tracking_points')->where('session_id', $sessionId)->count(),
-                'last_point_at' => DB::table('attendance_tracking_points')->where('session_id', $sessionId)->max('track_time'),
+                'point_count' => (clone $points)->count(),
+                'last_point_at' => (clone $points)->max('track_time'),
             ]);
         }
     }
@@ -170,7 +173,8 @@ class TrackingPointIngestService
             if (is_numeric($value)) {
                 $seconds = strlen((string) $value) > 10 ? $value / 1000 : $value;
 
-                return Carbon::createFromTimestamp((int) $seconds);
+                // In the app's timezone: Carbon's own default is UTC, which saved these points 5:30 hours early.
+                return Carbon::createFromTimestamp((int) $seconds, config('app.timezone'));
             }
 
             return Carbon::parse($value);

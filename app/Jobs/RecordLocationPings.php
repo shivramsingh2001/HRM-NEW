@@ -35,7 +35,7 @@ class RecordLocationPings implements ShouldQueue
     public function handle(): void
     {
         foreach (array_chunk($this->rows, 500) as $chunk) {
-            DB::table('attendance_tracking_points')->insertOrIgnore($chunk);
+            DB::table(\App\Models\AttendanceTrackingPoint::table())->insertOrIgnore($chunk);
         }
     }
 }

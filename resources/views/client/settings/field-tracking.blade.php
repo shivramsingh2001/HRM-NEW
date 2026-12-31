@@ -98,6 +98,9 @@
                                id="retention" name="field_tracking_retention_days"
                                min="{{ config('location.retention_floor_days', 30) }}" max="730"
                                value="{{ old('field_tracking_retention_days', $tenant->field_tracking_retention_days) }}">
+                        @if (config('location.raw_months') > 0)
+                            <small class="text-muted d-block">Full GPS points are kept for {{ config('location.raw_months') }} months plus the current one, then archived. Km and a short route stay.</small>
+                        @endif
                         <div class="form-text">
                             Movement breadcrumbs older than this are removed nightly (a backup is
                             taken first). Clock-in / clock-out locations are never removed.

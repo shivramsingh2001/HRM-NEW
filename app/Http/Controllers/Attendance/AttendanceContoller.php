@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use App\Models\User;
 use App\Models\Attendance;
-use App\Models\AttendanceTrackingPoint;
 use App\Models\Leave;
 use App\Models\Holiday;
 use App\Models\UserWeekoffs;
@@ -693,12 +692,12 @@ class AttendanceContoller extends Controller
             }
 
             // Get location tracks
-            $locationTracks = AttendanceTrackingPoint::forAttendanceId($attendance->id, $date)
-                ->get()
+            $archived = ($history = app(\App\Services\FieldTracking\TrackHistory::class))->archivedDay((int) $attendance->id);
+            $locationTracks = $history->forAttendance((int) $attendance->id, $date)
                 ->map(function ($track) {
                     return [
                         'id' => $track->id,
-                        'track_time' => $track->track_time?->format('Y-m-d H:i:s'),
+                        'track_time' => $track->track_time->format('Y-m-d H:i:s'),
                         'latitude' => $track->lat,
                         'longitude' => $track->long,
                         'address' => $track->address,
@@ -737,13 +736,13 @@ class AttendanceContoller extends Controller
             $totalMinutes = $firstTime->diffInMinutes($lastTime);
 
             $statistics = [
-                'total_tracks' => $locationTracks->count(),
+                'total_tracks' => $archived->point_count ?? $locationTracks->count(),
                 'first_track_time' => $firstTrack['track_time'],
                 'last_track_time' => $lastTrack['track_time'],
                 'tracking_duration_hours' => round($totalMinutes / 60, 2),
                 'tracking_duration_minutes' => $totalMinutes,
                 // Same maths as the attendance reports' Distance column.
-                'distance_km' => app(\App\Services\FieldTracking\TravelDistanceService::class)
+                'distance_km' => $archived->km ?? app(\App\Services\FieldTracking\TravelDistanceService::class)
                     ->routeKm($locationTracks->map(fn ($t) => [$t['latitude'], $t['longitude']])),
             ];
 
@@ -758,7 +757,7 @@ class AttendanceContoller extends Controller
                 'taskCounts' => $taskCounts,
                 'hasAttendance' => true,
                 'hasTracks' => true,
-                'message' => null
+                'message' => $archived ? 'Older day: the map and list show a shortened route. Distance and number of locations are of the full route.' : null
             ]);
         } catch (Exception $e) {
             Log::error('Error in viewAttendanceSessions: ' . $e->getMessage());

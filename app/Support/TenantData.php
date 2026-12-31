@@ -44,9 +44,12 @@ class TenantData
             [$db]
         );
 
-        return self::$tables = array_values(array_filter(
+        $tables = array_values(array_filter(
             array_map(fn ($r) => $r->t, $rows),
             fn ($t) => ! in_array($t, self::EXCLUDE, true)
         ));
+
+        // The GPS points may be in their own database (config location.points_table).
+        return self::$tables = array_values(array_unique([...$tables, \App\Models\AttendanceTrackingPoint::table()]));
     }
 }
